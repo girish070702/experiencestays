@@ -1,0 +1,28 @@
+{
+  "name": "experiencestays",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Experience Stays — Multi-Vertical Hospitality & Rental Platform",
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"@experiencestays/*\" dev",
+    "dev:web": "pnpm --filter @experiencestays/web dev",
+    "dev:api": "pnpm --filter @experiencestays/api dev",
+    "build": "pnpm --filter @experiencestays/types build && pnpm --filter @experiencestays/database build && pnpm --filter @experiencestays/api build && pnpm --filter @experiencestays/web build",
+    "build:web": "pnpm --filter @experiencestays/web build",
+    "build:api": "pnpm --filter @experiencestays/api build",
+    "lint": "pnpm --recursive lint",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,json,md,yml,yaml}\"",
+    "typecheck": "pnpm --recursive typecheck",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

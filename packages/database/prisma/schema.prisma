@@ -1,0 +1,19 @@
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pgcrypto, btree_gist]
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+// Foundational Health/Probe model for Phase 00 connectivity check
+model SystemHealthCheck {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  status    String   @default("HEALTHY") @db.VarChar(50)
+  checkedAt DateTime @default(now()) @map("checked_at") @db.Timestamptz
+
+  @@map("system_health_checks")
+}
