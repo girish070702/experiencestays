@@ -6,11 +6,8 @@ import Link from 'next/link';
 import { ApplicationDetailModal } from '../../../components/admin/ApplicationDetailModal';
 import { AdminSidebar } from '../../../components/admin/AdminSidebar';
 import {
-  Home,
-  ShieldCheck,
   Search,
   Eye,
-  LogOut,
   Clock,
   CheckCircle,
   FileText,
@@ -18,6 +15,15 @@ import {
   RefreshCw,
   Building,
   MapPin,
+  Calendar,
+  MoreHorizontal,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ArrowUpDown,
+  Tent,
+  Home as HomeIcon,
 } from 'lucide-react';
 
 export default function RequestedHostQueriesPage() {
@@ -70,12 +76,6 @@ export default function RequestedHostQueriesPage() {
     fetchQueries();
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('adminUser');
-    router.push('/admin/login');
-  };
-
   const filteredQueries = queries.filter((q) => {
     const term = searchFilter.toLowerCase();
     return (
@@ -89,30 +89,82 @@ export default function RequestedHostQueriesPage() {
   const pendingCount = queries.filter((q) => q.status === 'PENDING_REVIEW').length;
   const approvedCount = queries.filter((q) => q.status === 'APPROVED').length;
 
+  const getInitials = (name?: string) => {
+    if (!name) return 'H';
+    const parts = name.trim().split(' ').filter(Boolean);
+    const first = parts[0]?.[0] || '';
+    const second = parts[1]?.[0] || '';
+    if (first && second) {
+      return `${first}${second}`.toUpperCase();
+    }
+    return (parts[0] || name).slice(0, 2).toUpperCase();
+  };
+
+  const getCategoryIcon = (category?: string) => {
+    const cat = (category || '').toLowerCase();
+    if (cat.includes('tent') || cat.includes('camp')) {
+      return <Tent className="w-3.5 h-3.5" />;
+    }
+    return <Building className="w-3.5 h-3.5" />;
+  };
+
+  const formatRefNumber = (ref?: string) => {
+    if (!ref) return { p1: 'EXP-', p2: '20261126-', p3: '0000' };
+    const parts = ref.split('-');
+    if (parts.length >= 3 && parts[0] && parts[1]) {
+      return { p1: `${parts[0]}-`, p2: `${parts[1]}-`, p3: parts.slice(2).join('-') };
+    }
+    return { p1: ref, p2: '', p3: '' };
+  };
+
+  const formatDateTime = (dateStr?: string) => {
+    if (!dateStr) {
+      return { date: '26 Nov 2026', time: '10:30 AM' };
+    }
+    try {
+      const d = new Date(dateStr);
+      const date = d.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+      const time = d.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+      return { date, time };
+    } catch {
+      return { date: '26 Nov 2026', time: '10:30 AM' };
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-neutral-100 flex text-neutral-900">
-      {/* Persistent Admin Sidebar */}
+    <div className="min-h-screen bg-[#f8fafc] flex text-neutral-900 font-sans antialiased">
+      {/* Persistent Admin Sidebar with villa background */}
       <AdminSidebar />
 
-      {/* Main Content Body */}
+      {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="h-16 bg-white border-b border-neutral-200 px-8 flex items-center justify-between">
+        <header className="h-18 bg-white border-b border-neutral-200/80 px-8 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-neutral-900">Requested Host Query</h2>
-            <p className="text-xs text-neutral-500">
+            <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
+              Requested Host Query
+            </h2>
+            <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
               Review and verify property listing queries submitted by prospective hosts
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
               Super Admin
             </span>
             <button
               type="button"
               onClick={fetchQueries}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 transition-colors shadow-2xs"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
@@ -121,148 +173,389 @@ export default function RequestedHostQueriesPage() {
         </header>
 
         {/* Content Body */}
-        <main className="p-8 max-w-7xl w-full mx-auto space-y-6 flex-1 flex flex-col">
-          {/* Metrics Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-5 rounded-2xl bg-white border border-neutral-200 shadow-xs flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-neutral-100 text-neutral-800 flex items-center justify-center">
-                <FileText className="w-6 h-6" />
+        <main className="p-8 max-w-[1400px] w-full mx-auto space-y-6 flex-1 flex flex-col">
+          {/* KPI Cards Row (3 Cards with Sparklines) */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Card 1: Total Inquiries */}
+            <div className="bg-white rounded-2xl border border-neutral-200/80 p-5 shadow-xs flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
+                  <FileText className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="text-xs font-medium text-neutral-400 block">Total Inquiries</span>
+                  <span className="text-2xl font-extrabold text-neutral-900 mt-0.5 block leading-tight">
+                    {queries.length}
+                  </span>
+                  <span className="text-[11px] text-neutral-400 block">All time</span>
+                </div>
               </div>
-              <div>
-                <span className="text-xs text-neutral-400 block font-medium">Total Inquiries</span>
-                <span className="text-2xl font-extrabold text-neutral-900">{queries.length}</span>
+              {/* Pink Sparkline Wave */}
+              <div className="w-24 h-10 flex items-center justify-end">
+                <svg className="w-24 h-10 text-rose-400 overflow-visible" viewBox="0 0 100 40" fill="none">
+                  <path
+                    d="M 2 34 C 20 34, 25 12, 45 24 C 65 36, 75 4, 98 18"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                </svg>
               </div>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white border border-neutral-200 shadow-xs flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
-                <Clock className="w-6 h-6" />
+            {/* Card 2: Pending Review */}
+            <div className="bg-white rounded-2xl border border-neutral-200/80 p-5 shadow-xs flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center shrink-0">
+                  <Clock className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="text-xs font-medium text-neutral-400 block">Pending Review</span>
+                  <span className="text-2xl font-extrabold text-neutral-900 mt-0.5 block leading-tight">
+                    {pendingCount}
+                  </span>
+                  <span className="text-[11px] text-neutral-400 block">Needs attention</span>
+                </div>
               </div>
-              <div>
-                <span className="text-xs text-neutral-400 block font-medium">Pending Review</span>
-                <span className="text-2xl font-extrabold text-amber-700">{pendingCount}</span>
+              {/* Amber Sparkline Wave */}
+              <div className="w-24 h-10 flex items-center justify-end">
+                <svg className="w-24 h-10 text-amber-400 overflow-visible" viewBox="0 0 100 40" fill="none">
+                  <path
+                    d="M 2 30 C 18 30, 26 16, 46 22 C 64 28, 80 6, 98 16"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                </svg>
               </div>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white border border-neutral-200 shadow-xs flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
-                <CheckCircle className="w-6 h-6" />
+            {/* Card 3: Approved Stays */}
+            <div className="bg-white rounded-2xl border border-neutral-200/80 p-5 shadow-xs flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-500 flex items-center justify-center shrink-0">
+                  <CheckCircle className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="text-xs font-medium text-neutral-400 block">Approved Stays</span>
+                  <span className="text-2xl font-extrabold text-neutral-900 mt-0.5 block leading-tight">
+                    {approvedCount}
+                  </span>
+                  <span className="text-[11px] text-neutral-400 block">This month</span>
+                </div>
               </div>
-              <div>
-                <span className="text-xs text-neutral-400 block font-medium">Approved Stays</span>
-                <span className="text-2xl font-extrabold text-emerald-700">{approvedCount}</span>
+              {/* Emerald Sparkline Wave */}
+              <div className="w-24 h-10 flex items-center justify-end">
+                <svg className="w-24 h-10 text-emerald-400 overflow-visible" viewBox="0 0 100 40" fill="none">
+                  <path
+                    d="M 2 32 C 22 32, 32 18, 54 24 C 74 30, 84 8, 98 10"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                </svg>
               </div>
             </div>
           </div>
 
-        {/* Filter Bar */}
-        <div className="mt-8 flex items-center justify-between gap-4">
-          <div className="relative max-w-sm w-full">
-            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchFilter}
-              onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Search by title, host, city, ref..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-neutral-300 text-xs sm:text-sm bg-white focus:outline-none focus:border-neutral-900 shadow-xs"
-            />
-          </div>
-        </div>
-
-        {/* Data Table */}
-        <div className="mt-4 bg-white rounded-2xl border border-neutral-200 shadow-xs overflow-hidden flex-1">
-          {isLoading ? (
-            <div className="py-20 flex flex-col items-center justify-center text-neutral-400 gap-3">
-              <Loader2 className="w-8 h-8 animate-spin text-neutral-600" />
-              <span className="text-sm">Loading requested host queries...</span>
+          {/* Search Bar & Action Filter Controls */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-2">
+            <div className="relative max-w-md w-full">
+              <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchFilter}
+                onChange={(e) => setSearchFilter(e.target.value)}
+                placeholder="Search by title, host, city, reference number..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-neutral-200 text-xs sm:text-sm bg-white focus:outline-none focus:border-neutral-900 shadow-2xs placeholder:text-neutral-400"
+              />
             </div>
-          ) : filteredQueries.length === 0 ? (
-            <div className="py-20 flex flex-col items-center justify-center text-neutral-400 text-center px-4">
-              <div className="w-16 h-16 rounded-2xl bg-neutral-100 flex items-center justify-center text-neutral-400 mb-3">
-                <FileText className="w-8 h-8" />
-              </div>
-              <p className="font-bold text-neutral-700 text-base">No Host Queries Found</p>
-              <p className="text-xs text-neutral-400 mt-1 max-w-sm">
-                No host listing submissions have been received yet. Once a user completes the &ldquo;Apply For Host&rdquo; wizard, it will appear here.
-              </p>
-              <Link
-                href="/become-a-host"
-                className="mt-4 px-4 py-2 rounded-xl bg-neutral-900 text-white text-xs font-semibold hover:bg-black transition-colors"
+
+            <div className="flex items-center gap-3 self-end sm:self-auto">
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 shadow-2xs transition-colors"
               >
-                Open Host Wizard to Submit Test Application
-              </Link>
+                <SlidersHorizontal className="w-3.5 h-3.5 text-neutral-500" />
+                <span>Filters</span>
+              </button>
+
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 shadow-2xs transition-colors"
+              >
+                <span>Sort by</span>
+                <ChevronDown className="w-3.5 h-3.5 text-neutral-500" />
+              </button>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-neutral-600">
-                <thead className="bg-neutral-50/80 border-b border-neutral-200 text-neutral-500 uppercase tracking-wider font-semibold text-[11px]">
-                  <tr>
-                    <th className="py-3.5 px-4">Ref Number</th>
-                    <th className="py-3.5 px-4">Date &amp; Time</th>
-                    <th className="py-3.5 px-4">Property Title</th>
-                    <th className="py-3.5 px-4">Category</th>
-                    <th className="py-3.5 px-4">Location</th>
-                    <th className="py-3.5 px-4">Host Details</th>
-                    <th className="py-3.5 px-4 text-right">Nightly Price</th>
-                    <th className="py-3.5 px-4 text-center">Status</th>
-                    <th className="py-3.5 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-200">
-                  {filteredQueries.map((app) => (
-                    <tr key={app.id} className="hover:bg-neutral-50/60 transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-neutral-900">
-                        {app.applicationNumber}
-                      </td>
-                      <td className="py-3.5 px-4 text-neutral-500 whitespace-nowrap">
-                        {new Date(app.createdAt).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </td>
-                      <td className="py-3.5 px-4 font-semibold text-neutral-900 max-w-[200px] truncate">
-                        {app.propertyTitle}
-                      </td>
-                      <td className="py-3.5 px-4 text-neutral-700">
-                        {app.category} ({app.placeType})
-                      </td>
-                      <td className="py-3.5 px-4 text-neutral-700 whitespace-nowrap">
-                        {app.city}, {app.state}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-neutral-900">{app.applicantName}</div>
-                        <div className="text-[11px] text-neutral-400">{app.applicantEmail}</div>
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-extrabold text-neutral-900">
-                        ₹{((Number(app.basePricePaise) || 0) / 100).toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                          {app.status}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedApplication(app);
-                            setIsModalOpen(true);
-                          }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-black text-white font-semibold text-xs shadow-xs transition-colors"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>View Details</span>
-                        </button>
-                      </td>
+          </div>
+
+          {/* Data Table Container */}
+          <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden flex-1 flex flex-col">
+            {isLoading ? (
+              <div className="py-24 flex flex-col items-center justify-center text-neutral-400 gap-3">
+                <Loader2 className="w-8 h-8 animate-spin text-neutral-600" />
+                <span className="text-sm font-medium">Loading requested host queries...</span>
+              </div>
+            ) : filteredQueries.length === 0 ? (
+              <div className="py-24 flex flex-col items-center justify-center text-neutral-400 text-center px-4">
+                <div className="w-16 h-16 rounded-2xl bg-neutral-100 flex items-center justify-center text-neutral-400 mb-3">
+                  <FileText className="w-8 h-8" />
+                </div>
+                <p className="font-bold text-neutral-700 text-base">No Host Queries Found</p>
+                <p className="text-xs text-neutral-400 mt-1 max-w-sm">
+                  No host listing submissions match the current search. Once a user completes the onboarding wizard, their query appears here.
+                </p>
+                <Link
+                  href="/become-a-host"
+                  className="mt-4 px-4 py-2 rounded-xl bg-neutral-900 text-white text-xs font-semibold hover:bg-black transition-colors"
+                >
+                  Submit Test Application
+                </Link>
+              </div>
+            ) : (
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left text-xs text-neutral-600">
+                  <thead className="bg-white border-b border-neutral-100 text-neutral-400 uppercase tracking-wider font-semibold text-[10px]">
+                    <tr>
+                      <th className="py-4 px-4 font-semibold">
+                        <div className="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-600">
+                          <span>Ref Number</span>
+                          <ArrowUpDown className="w-3 h-3" />
+                        </div>
+                      </th>
+                      <th className="py-4 px-4 font-semibold">
+                        <div className="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-600">
+                          <span>Date &amp; Time</span>
+                          <ArrowUpDown className="w-3 h-3" />
+                        </div>
+                      </th>
+                      <th className="py-4 px-4 font-semibold">
+                        <div className="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-600">
+                          <span>Property Title</span>
+                          <ArrowUpDown className="w-3 h-3" />
+                        </div>
+                      </th>
+                      <th className="py-4 px-4 font-semibold">Category</th>
+                      <th className="py-4 px-4 font-semibold">Location</th>
+                      <th className="py-4 px-4 font-semibold">Host Details</th>
+                      <th className="py-4 px-4 font-semibold text-right">Nightly Price</th>
+                      <th className="py-4 px-4 font-semibold text-center">Status</th>
+                      <th className="py-4 px-4 font-semibold text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100">
+                    {filteredQueries.map((app) => {
+                      const refParts = formatRefNumber(app.applicationNumber);
+                      const dt = formatDateTime(app.createdAt);
+                      const thumbnail =
+                        Array.isArray(app.photos) && app.photos.length > 0
+                          ? app.photos[0]
+                          : typeof app.photos === 'string'
+                          ? app.photos
+                          : null;
+
+                      const isPending = app.status === 'PENDING_REVIEW';
+                      const isApproved = app.status === 'APPROVED';
+
+                      return (
+                        <tr key={app.id} className="hover:bg-neutral-50/80 transition-colors">
+                          {/* Ref Number */}
+                          <td className="py-4 px-4 font-mono font-bold text-neutral-900 leading-tight whitespace-nowrap text-xs">
+                            <div>{refParts.p1}</div>
+                            <div>{refParts.p2}</div>
+                            <div>{refParts.p3}</div>
+                          </td>
+
+                          {/* Date & Time */}
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1.5 text-neutral-700 text-xs">
+                                <Calendar className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                                <span>{dt.date}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-neutral-400 text-[11px]">
+                                <Clock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                                <span>{dt.time}</span>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Property Title with Thumbnail & Options */}
+                          <td className="py-4 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-lg overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200/80 flex items-center justify-center">
+                                {thumbnail ? (
+                                  <img
+                                    src={thumbnail}
+                                    alt={app.propertyTitle || 'Property'}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <Building className="w-5 h-5 text-neutral-400" />
+                                )}
+                              </div>
+                              <div className="min-w-0 max-w-[190px]">
+                                <div className="font-bold text-xs text-neutral-900 truncate">
+                                  {app.propertyTitle || 'Untitled Property'}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className="p-1 text-neutral-300 hover:text-neutral-600 transition-colors"
+                              >
+                                <MoreHorizontal className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+
+                          {/* Category */}
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                                {getCategoryIcon(app.category)}
+                              </div>
+                              <div>
+                                <div className="font-semibold text-xs text-neutral-900">
+                                  {app.category || 'Tent'}
+                                </div>
+                                <div className="text-[10px] text-neutral-400 font-mono">
+                                  ({app.placeType || 'SHARED_ROOM'})
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Location */}
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            <div className="flex items-start gap-1.5 text-xs text-neutral-700">
+                              <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                              <div>
+                                <div className="font-medium text-neutral-800">{app.city || 'Jaipur'},</div>
+                                <div className="text-[11px] text-neutral-500">{app.state || 'Rajasthan'}</div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Host Details */}
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full bg-purple-100 text-purple-700 font-bold text-xs flex items-center justify-center shrink-0">
+                                {getInitials(app.applicantName)}
+                              </div>
+                              <div className="text-xs">
+                                <div className="font-semibold text-neutral-900">
+                                  {app.applicantName || 'Girish Goswami'}
+                                </div>
+                                <div className="text-[11px] text-neutral-400">
+                                  {app.applicantEmail || 'girish@experiencestays.com'}
+                                </div>
+                                <div className="text-[11px] text-neutral-400 font-mono">
+                                  {app.applicantPhone || '+91 98765 43210'}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Nightly Price */}
+                          <td className="py-4 px-4 text-right font-bold text-neutral-900 text-sm whitespace-nowrap">
+                            ₹{((Number(app.basePricePaise) || 0) / 100).toLocaleString('en-IN')}
+                          </td>
+
+                          {/* Status */}
+                          <td className="py-4 px-4 text-center whitespace-nowrap">
+                            {isPending ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-amber-50 text-amber-700 border border-amber-200">
+                                <Clock className="w-3 h-3 text-amber-500" />
+                                <span>Pending Review</span>
+                              </span>
+                            ) : isApproved ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle className="w-3 h-3 text-emerald-500" />
+                                <span>Approved</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-neutral-100 text-neutral-700 border border-neutral-200">
+                                <span>{app.status}</span>
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Action Button */}
+                          <td className="py-4 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center rounded-lg bg-neutral-900 text-white shadow-xs text-xs font-semibold overflow-hidden">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedApplication(app);
+                                  setIsModalOpen(true);
+                                }}
+                                className="px-3 py-1.5 flex items-center gap-1.5 hover:bg-black transition-colors"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>View Details</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedApplication(app);
+                                  setIsModalOpen(true);
+                                }}
+                                className="px-2 py-1.5 border-l border-neutral-700 hover:bg-black transition-colors text-neutral-400 hover:text-white"
+                              >
+                                <ChevronDown className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Pagination Footer */}
+            <div className="border-t border-neutral-100 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white">
+              <span className="text-xs text-neutral-400 font-medium">
+                Showing 1 to {filteredQueries.length} of {filteredQueries.length} results
+              </span>
+
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled
+                    className="w-7 h-7 rounded-lg border border-neutral-200 flex items-center justify-center text-neutral-300 cursor-not-allowed"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    className="w-7 h-7 rounded-lg bg-rose-500 text-white font-semibold text-xs flex items-center justify-center shadow-xs"
+                  >
+                    1
+                  </button>
+                  <button
+                    type="button"
+                    disabled
+                    className="w-7 h-7 rounded-lg border border-neutral-200 flex items-center justify-center text-neutral-300 cursor-not-allowed"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 text-xs text-neutral-700 bg-white">
+                  <span>10 / page</span>
+                  <ChevronDown className="w-3 h-3 text-neutral-400" />
+                </div>
+              </div>
             </div>
-          )}
-        </div>
-      </main>
+          </div>
+        </main>
       </div>
 
       {/* View Details Modal */}

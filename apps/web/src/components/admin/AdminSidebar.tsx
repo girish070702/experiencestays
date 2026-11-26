@@ -38,22 +38,35 @@ export const AdminSidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-64 bg-neutral-900 text-white shrink-0 min-h-screen border-r border-neutral-800 flex flex-col justify-between">
-      <div>
+    <aside className="relative w-64 bg-[#0a0f1d] text-white shrink-0 min-h-screen border-r border-neutral-800 flex flex-col justify-between overflow-hidden">
+      {/* Background Villa Image */}
+      <div
+        className="absolute inset-0 bg-cover bg-bottom pointer-events-none z-0"
+        style={{
+          backgroundImage: "url('/images/sidebarbackgroundimage.png')",
+          backgroundPosition: 'bottom center',
+          backgroundRepeat: 'no-repeat',
+        }}
+      />
+      {/* Gradient Overlay for high text contrast */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0a0f1d] via-[#0a0f1d]/90 to-[#0a0f1d]/50 pointer-events-none z-0" />
+
+      {/* Main Navigation Area */}
+      <div className="relative z-10">
         {/* Brand Header */}
-        <div className="h-16 px-6 border-b border-neutral-800 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-rose-600 flex items-center justify-center text-white font-bold">
+        <div className="h-16 px-6 border-b border-white/10 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-rose-600 flex items-center justify-center text-white shadow-md shadow-rose-500/20 shrink-0">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
             <h1 className="font-bold text-sm text-white tracking-tight">Admin Portal</h1>
-            <p className="text-[10px] text-neutral-400 font-mono">Experience Stays</p>
+            <p className="text-[10px] text-neutral-400 font-medium">Experience Stays</p>
           </div>
         </div>
 
         {/* Navigation Tabs */}
         <div className="p-4 space-y-1.5">
-          <p className="px-3 text-[10px] uppercase font-bold tracking-wider text-neutral-500 mb-2">
+          <p className="px-3 text-[10px] uppercase font-bold tracking-wider text-neutral-400 mb-2">
             Governance
           </p>
 
@@ -67,15 +80,15 @@ export const AdminSidebar: React.FC = () => {
                 href={item.href}
                 className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition-all ${
                   isActive
-                    ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30 font-semibold'
-                    : 'text-neutral-300 hover:text-white hover:bg-neutral-800/80'
+                    ? 'bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-lg shadow-rose-600/30 font-semibold'
+                    : 'text-neutral-300 hover:text-white hover:bg-white/5'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
                   <span>{item.label}</span>
                 </div>
-                {isActive && <ChevronRight className="w-4 h-4 text-white/70" />}
+                {isActive && <ChevronRight className="w-4 h-4 text-white" />}
               </Link>
             );
           })}
@@ -83,12 +96,12 @@ export const AdminSidebar: React.FC = () => {
       </div>
 
       {/* Footer Info & Logout */}
-      <div className="p-4 border-t border-neutral-800 space-y-3">
+      <div className="p-4 border-t border-white/10 space-y-2 relative z-10">
         <Link
           href="/"
-          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-300 hover:text-white hover:bg-white/10 transition-colors"
         >
-          <Home className="w-4 h-4" />
+          <Home className="w-4 h-4 text-neutral-400" />
           <span>Back to Main Website</span>
         </Link>
 
@@ -97,7 +110,7 @@ export const AdminSidebar: React.FC = () => {
           onClick={handleLogout}
           className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition-colors"
         >
-          <LogOut className="w-4 h-4" />
+          <LogOut className="w-4 h-4 text-rose-400" />
           <span>Sign Out</span>
         </button>
       </div>
