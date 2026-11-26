@@ -128,8 +128,8 @@ export default function AdminLoginPage() {
             </button>
           </div>
 
-          {/* Remember me & Forgot Password */}
-          <div className="flex items-center justify-between text-xs text-neutral-600 pt-1 pb-1">
+          {/* Remember me */}
+          <div className="flex items-center text-xs text-neutral-600 pt-1 pb-1">
             <label className="flex items-center gap-2 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -139,9 +139,6 @@ export default function AdminLoginPage() {
               />
               <span className="text-neutral-600">Remember me</span>
             </label>
-            <span className="text-neutral-400 hover:text-neutral-700 cursor-pointer transition-colors">
-              Forgot Password?
-            </span>
           </div>
 
           {/* Submit Button */}
