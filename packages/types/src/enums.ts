@@ -12,7 +12,13 @@ export enum RoleType {
 export enum UserStatus {
   ACTIVE = 'ACTIVE',
   SUSPENDED = 'SUSPENDED',
-  DEACTIVATED = 'DEACTIVATED',
+  DELETED = 'DELETED',
+}
+
+export enum ApplicationStatus {
+  PENDING_REVIEW = 'PENDING_REVIEW',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
 }
 
 export enum CohostPermissionType {

@@ -1,0 +1,106 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  FileText,
+  Users,
+  ShieldCheck,
+  LogOut,
+  Home,
+  ChevronRight,
+} from 'lucide-react';
+
+export const AdminSidebar: React.FC = () => {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('adminUser');
+    router.push('/admin/login');
+  };
+
+  const navItems = [
+    {
+      label: 'Requested Host Query',
+      href: '/admin/host-queries',
+      icon: FileText,
+      description: 'Review property onboarding submissions',
+    },
+    {
+      label: 'Users',
+      href: '/admin/users',
+      icon: Users,
+      description: 'Manage registered platform accounts',
+    },
+  ];
+
+  return (
+    <aside className="w-64 bg-neutral-900 text-white shrink-0 min-h-screen border-r border-neutral-800 flex flex-col justify-between">
+      <div>
+        {/* Brand Header */}
+        <div className="h-16 px-6 border-b border-neutral-800 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-rose-600 flex items-center justify-center text-white font-bold">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="font-bold text-sm text-white tracking-tight">Admin Portal</h1>
+            <p className="text-[10px] text-neutral-400 font-mono">Experience Stays</p>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="p-4 space-y-1.5">
+          <p className="px-3 text-[10px] uppercase font-bold tracking-wider text-neutral-500 mb-2">
+            Governance
+          </p>
+
+          {navItems.map((item) => {
+            const isActive = pathname === item.href;
+            const Icon = item.icon;
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition-all ${
+                  isActive
+                    ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30 font-semibold'
+                    : 'text-neutral-300 hover:text-white hover:bg-neutral-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
+                  <span>{item.label}</span>
+                </div>
+                {isActive && <ChevronRight className="w-4 h-4 text-white/70" />}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Footer Info & Logout */}
+      <div className="p-4 border-t border-neutral-800 space-y-3">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+        >
+          <Home className="w-4 h-4" />
+          <span>Back to Main Website</span>
+        </Link>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </aside>
+  );
+};

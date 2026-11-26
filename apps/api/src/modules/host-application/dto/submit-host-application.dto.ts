@@ -1,0 +1,192 @@
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsEmail,
+  IsArray,
+  IsNumber,
+  IsBoolean,
+  Min,
+  Max,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class PhotoItemDto {
+  @IsString()
+  @IsNotEmpty()
+  url!: string;
+
+  @IsBoolean()
+  isCover!: boolean;
+
+  @IsNumber()
+  orderIndex!: number;
+}
+
+export class ResidentialAddressDto {
+  @IsString()
+  @IsNotEmpty()
+  country!: string;
+
+  @IsString()
+  @IsOptional()
+  flatHouse?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  streetAddress!: string;
+
+  @IsString()
+  @IsOptional()
+  landmark?: string;
+
+  @IsString()
+  @IsOptional()
+  districtLocality?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  city!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  state!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  pinCode!: string;
+}
+
+export class SubmitHostApplicationDto {
+  // Phase 02.1 Fields
+  @IsString()
+  @IsNotEmpty()
+  category!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  placeType!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  propertyTitle!: string;
+
+  @IsString()
+  @IsOptional()
+  propertyDescription?: string;
+
+  @IsArray()
+  @IsOptional()
+  highlights?: string[];
+
+  @IsString()
+  @IsNotEmpty()
+  formattedAddress!: string;
+
+  @IsNumber()
+  @IsOptional()
+  latitude?: number;
+
+  @IsNumber()
+  @IsOptional()
+  longitude?: number;
+
+  @IsString()
+  @IsNotEmpty()
+  city!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  state!: string;
+
+  @IsString()
+  @IsOptional()
+  country?: string;
+
+  @IsString()
+  @IsOptional()
+  postalCode?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  isPreciseLocation?: boolean;
+
+  @IsNumber()
+  @Min(1)
+  @IsOptional()
+  guestCapacity?: number;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  bedrooms?: number;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  beds?: number;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  bathrooms?: number;
+
+  @IsArray()
+  @IsOptional()
+  amenityIds?: string[];
+
+  // Phase 02.2 Fields
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PhotoItemDto)
+  photos!: PhotoItemDto[];
+
+  @IsString()
+  @IsOptional()
+  bookingType?: string;
+
+  @IsNumber()
+  @Min(0)
+  basePricePaise!: number;
+
+  @IsBoolean()
+  @IsOptional()
+  hasWeekendSurcharge?: boolean;
+
+  @IsNumber()
+  @IsOptional()
+  weekendSurchargeRate?: number;
+
+  @IsOptional()
+  discounts?: Record<string, any>;
+
+  @IsOptional()
+  safetyDisclosures?: Record<string, any>;
+
+  // Phase 02.3 Fields
+  @ValidateNested()
+  @Type(() => ResidentialAddressDto)
+  residentialAddress!: ResidentialAddressDto;
+
+  @IsBoolean()
+  @IsOptional()
+  isBusinessEntity?: boolean;
+
+  // Applicant Contact
+  @IsString()
+  @IsNotEmpty()
+  applicantName!: string;
+
+  @IsEmail()
+  @IsNotEmpty()
+  applicantEmail!: string;
+
+  @IsString()
+  @IsOptional()
+  applicantPhone?: string;
+
+  @IsString()
+  @IsOptional()
+  queryNotes?: string;
+}

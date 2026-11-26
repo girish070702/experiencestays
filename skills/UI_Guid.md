@@ -214,6 +214,11 @@ This section establishes non-negotiable negative constraints. Any implementation
 * **MUST NOT eliminate accessible focus outlines:** Never write `outline: none` or `focus:outline-none` without providing an immediate, high-contrast accessible replacement (e.g., `focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-primary`).
 * **MUST NOT ignore semantic HTML tags:** Never build clickable buttons out of generic `<div onClick={...}>` tags. Use native `<button>`, `<a>`, `<nav>`, `<header>`, `<main>`, `<section>`, and `<article>` elements.
 
+### 3.13 Dead Code & Obsolete UI Prohibition (Single Source of Truth UI Rule)
+* **MUST NOT retain obsolete or prototype UI variants ("Dead UI"):** When a user interaction, modal, or form is approved and redesigned (such as migrating from prototype green "Demo OTP Code" boxes and pink continue buttons to the clean Airbnb-standard dash-box OTP confirmation), all legacy variants across different dialogs, modals, or routes MUST be immediately upgraded or eliminated. Leaving obsolete, dead UI components or half-migrated copies in the codebase is strictly prohibited.
+* **MUST NOT maintain conflicting UI patterns for identical user actions:** If a standard OTP verification pattern (`Confirm it's you`, 6-digit auto-advancing dash-box, resend link, and `Try another way`) is approved for authentication, that exact pattern MUST be universally and consistently used across all login pages, modal dialogs, and verification touchpoints.
+* **MUST NOT leave dead, commented-out JSX or orphaned handlers:** Remove obsolete state variables, unused test/demo cards, and legacy form handlers as soon as a design standard is established. Every UI surface must reflect the current approved design baseline.
+
 ---
 
 ## 4. PROFESSIONAL UI DESIGN PROCESS
@@ -433,6 +438,13 @@ Buttons must have unmistakably distinct visual identities across their 4 hierarc
 
 ### 10.2 Input & Form Control Specifications
 * **Standard Form Field Heights:** Exactly **40px (h-10)** for desktop/tablet; **44px (h-11)** for mobile touch optimization.
+* **Mandatory Mobile Number Input Rule (Universal Across Platform):**
+  * Everywhere a mobile/phone number input field exists across the entire project (Guest registration, Host application, Profile settings, Admin view), the input MUST strictly enforce a maximum length of exactly 10 digits (`maxLength={10}`).
+  * Only numeric characters `0-9` are permitted (`e.target.value.replace(/[^0-9]/g, '').slice(0, 10)`).
+  * Country code prefixes (e.g. `+91`) must be displayed as a clean static prefix or badge, keeping the editable input to strictly 10 digits.
+* **Clean Mandatory Form Fields (Zero Asterisk Policy):**
+  * Do NOT place red asterisks (`*`) in form field labels across consumer-facing authentication and onboarding forms (e.g. `First name`, `Last name`, `Date of birth`, `Phone number`, `Password`). Keep labels typographic, elegant, and clean.
+  * Every essential field MUST be made strictly mandatory via HTML5 `required`, robust client-side validation (disabling primary submission buttons until all fields satisfy their rules), and server-side DTO enforcement.
 * **Input State Lifecycle:**
   * *Default:* 1px border (#D1D5DB), clean white background (#FFFFFF), neutral placeholder text (#9CA3AF).
   * *Hover:* Border shifts smoothly to darker neutral (#9CA3AF).

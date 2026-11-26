@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Experience Stays | Phase-Wise Scope & Phase 1 Detailed Deliverables</title>
+<style>
+:root{
+  --navy:#17365d;
+  --blue:#2868a8;
+  --pale:#eaf3fb;
+  --ink:#243247;
+  --muted:#64748b;
+  --line:#dce5ef;
+  --bg:#f5f8fc;
+  --green:#16845b;
+  --greenbg:#e9f7f0;
+  --amber:#a76512;
+  --amberbg:#fff5e5;
+  --purple:#6b21a8;
+  --purplebg:#f3e8ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,Segoe UI,-apple-system,BlinkMacSystemFont,Arial,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:28px 20px 60px}
+.hero{background:linear-gradient(125deg,#17365d 0%,#2868a8 100%);color:#fff;border-radius:22px;padding:36px;box-shadow:0 12px 30px #17365d22}
+.eyebrow{text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700;opacity:.88}
+h1{font-size:32px;line-height:1.2;margin:10px 0 8px}
+.hero p{color:#eaf2fb;margin:0;max-width:820px;font-size:15px}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.meta span{border:1px solid #ffffff55;border-radius:24px;padding:6px 13px;font-size:12px;background:#ffffff15;font-weight:500}
+section{margin-top:32px}
+.head{margin-bottom:14px}
+h2{color:var(--navy);font-size:22px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 5px 20px #203c5a08}
+.tag{display:inline-block;padding:4px 10px;border-radius:20px;background:var(--pale);color:var(--blue);font-size:11px;font-weight:700}
+.tag.green{background:var(--greenbg);color:var(--green)}
+.tag.orange{background:var(--amberbg);color:var(--amber)}
+.tag.purple{background:var(--purplebg);color:var(--purple)}
+
+/* Phase Overview Table */
+table.phase-table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+table.phase-table th{background:var(--navy);color:#fff;text-align:left;padding:12px 14px;font-weight:650;font-size:13px}
+table.phase-table td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+table.phase-table tr:nth-child(even) td{background:#f8fbfe}
+table.phase-table tr.highlight td{background:#f0f7ff;font-weight:600}
+.badge-pill{padding:3px 9px;border-radius:12px;font-size:11px;font-weight:700;display:inline-block}
+
+/* Detailed Timeline */
+.timeline{display:grid}
+.item{display:grid;grid-template-columns:160px 30px 1fr;gap:14px;min-height:115px}
+.date{font-weight:750;color:var(--blue);font-size:13px;padding-top:14px;line-height:1.4}
+.rail{display:flex;align-items:center;flex-direction:column}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--blue);border:3px solid #d8e9f8;margin:14px auto 0;z-index:1}
+.dot.active{background:var(--green);border-color:#c8ebd8}
+.stem{width:2px;background:#cbd9e8;flex:1;margin:0 auto}
+.item:last-child .stem{display:none}
+.detail{padding:10px 0 24px}
+.detail h3{margin:0 0 6px;color:var(--navy);font-size:17px}
+.detail p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+.feature-list{margin:10px 0 0;padding-left:18px;font-size:13px;color:var(--ink)}
+.feature-list li{margin:5px 0}
+
+/* Grid Layouts */
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.phase-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column}
+.phase-card.active-phase{border:2px solid var(--blue);box-shadow:0 8px 24px #2868a815}
+.phase-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.phase-card h3{margin:0;color:var(--navy);font-size:17px}
+.phase-card .date-badge{font-size:12px;color:var(--blue);font-weight:700;background:var(--pale);padding:4px 10px;border-radius:20px}
+.phase-card p{color:var(--muted);font-size:13px;margin:6px 0 12px;line-height:1.5}
+.phase-card ul{margin:0;padding-left:18px;font-size:13px;color:var(--ink);flex-grow:1}
+.phase-card li{margin:6px 0}
+
+.callout{padding:16px 18px;border-radius:14px;font-size:13.5px;line-height:1.55;background:var(--greenbg);border:1px solid #ccebdc;color:#1d5a42}
+.warning{padding:16px 18px;border-radius:14px;font-size:13.5px;line-height:1.55;background:var(--amberbg);border:1px solid #f0dfbd;color:#70480f}
+.info-box{padding:16px 18px;border-radius:14px;font-size:13.5px;line-height:1.55;background:var(--pale);border:1px solid #c7dcf0;color:var(--navy)}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
+.kpi-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
+.kpi-val{font-size:24px;font-weight:800;color:var(--navy);margin-bottom:4px}
+.kpi-lbl{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+
+.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+
+@media(max-width:768px){
+  .wrap{padding:16px 12px 40px}
+  .hero{padding:26px 20px}
+  h1{font-size:25px}
+  .grid-2,.grid-3,.kpi-row{grid-template-columns:1fr}
+  .item{grid-template-columns:110px 24px 1fr;gap:10px}
+  .date{font-size:12px}
+  .detail h3{font-size:15px}
+}
+@media print{
+  body{background:#fff}
+  .wrap{max-width:none;padding:0}
+  .hero,.card,.phase-card{box-shadow:none;break-inside:avoid}
+  section{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER / HERO -->
+<header class="hero">
+  <div class="eyebrow">Client Delivery Document • Phase-Wise Roadmap</div>
+  <h1>EXPERIENCE STAYS</h1>
+  <p>Detailed breakdown of development phases, exact deliverable scope for <strong>Phase 1 (26 Nov – 04 Dec 2026)</strong>, and target deployment of Initial App Version <strong>v1.1.1</strong> for Google Play Store onboarding.</p>
+  <div class="meta">
+    <span>Project: Experience Stays</span>
+    <span>Document: Phase-Wise Scope Matrix</span>
+    <span>Date: 26 November 2026</span>
+    <span>Target Release: v1.1.1 on 04 Dec 2026</span>
+  </div>
+</header>
+
+<!-- QUICK KPI HIGHLIGHTS -->
+<section>
+  <div class="kpi-row">
+    <div class="kpi-box">
+      <div class="kpi-val" style="color:var(--blue)">4 Phases</div>
+      <div class="kpi-lbl">Total Project Roadmap</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-val" style="color:var(--green)">v1.1.1</div>
+      <div class="kpi-lbl">Phase 1 Target Release</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-val" style="color:var(--purple)">04 Dec 2026</div>
+      <div class="kpi-lbl">Initial App Live Date</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-val" style="color:var(--navy)">26 Jan 2027</div>
+      <div class="kpi-lbl">Complete Handover Target</div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 1: MASTER PHASE-WISE SCOPE TABLE -->
+<section>
+  <div class="head">
+    <h2>1. "Kis Phase Me Kitna Kaam" — Master Phase-Wise Summary</h2>
+    <div class="sub">High-level comparison answering the client query across all 4 delivery milestones</div>
+  </div>
+  <div class="card">
+    <table class="phase-table">
+      <thead>
+        <tr>
+          <th style="width:130px">Phase</th>
+          <th style="width:170px">Timeline / Target</th>
+          <th>Deliverable Scope & Features Built</th>
+          <th style="width:150px">Milestone Output</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="highlight">
+          <td><strong>Phase 1<br>(Active Scope)</strong></td>
+          <td><strong>26 Nov – 04 Dec 2026</strong><br><span class="badge-pill" style="background:#e0edfc;color:var(--blue)">~8 Working Days</span></td>
+          <td>
+            <strong>Initial App Foundation, Host Onboarding & Inquiry:</strong>
+            <ul style="margin:4px 0 0;padding-left:18px">
+              <li>Authentication & Security (Guest, Host, Super Admin).</li>
+              <li>Host Onboarding Form & Query Application flow.</li>
+              <li>Super Admin Host Application Review (Approve / Reject).</li>
+              <li>Host Profile Dashboard with secure login.</li>
+              <li>Initial Property Listing creation by Host.</li>
+              <li>Guest Profile Setup & Initial Property Browsing.</li>
+              <li>Initial-level Booking Inquiry sending (Guest ➔ Host).</li>
+            </ul>
+          </td>
+          <td><span class="tag green">Version v1.1.1 Deployed</span><br><span style="font-size:11px;color:var(--muted)">Play Store Build Ready</span></td>
+        </tr>
+        <tr>
+          <td><strong>Phase 2</strong></td>
+          <td><strong>05 Dec – 22 Dec 2026</strong><br><span class="badge-pill" style="background:#eaf3fb;color:var(--blue)">~18–20 Days</span></td>
+          <td>
+            <strong>Complete Guest Marketplace Experience:</strong>
+            <ul style="margin:4px 0 0;padding-left:18px">
+              <li>Dynamic Search, City Exploration, Google Maps & Rich Filters.</li>
+              <li>Live Availability Calendar & Server-Side Pricing Quotes.</li>
+              <li>Razorpay Payment Gateway Checkout & Split Escrow.</li>
+              <li>Guest "My Trips" dashboard & Booking Confirmation tickets.</li>
+              <li>Guest Cancellation & Refund matrix flows.</li>
+            </ul>
+          </td>
+          <td><span class="tag blue">Guest Marketplace Live</span><br><span style="font-size:11px;color:var(--muted)">Full Guest Journey</span></td>
+        </tr>
+        <tr>
+          <td><strong>Phase 3</strong></td>
+          <td><strong>23 Dec 2026 – 10 Jan 2027</strong><br><span class="badge-pill" style="background:#f3e8ff;color:var(--purple)">~20 Days</span></td>
+          <td>
+            <strong>Host, Co-Host & Super Admin Advanced Management:</strong>
+            <ul style="margin:4px 0 0;padding-left:18px">
+              <li>Host Master Calendar (Dynamic pricing & blackout dates).</li>
+              <li>Granular Co-Host Delegation with strict financial isolation.</li>
+              <li>Super Admin Listing Verification, Disputes, & Finance Audit.</li>
+              <li>Host Payout Ledger with Section 194-O TDS & GST reporting.</li>
+            </ul>
+          </td>
+          <td><span class="tag purple">Management Suite Live</span><br><span style="font-size:11px;color:var(--muted)">Multi-Unit Inventory</span></td>
+        </tr>
+        <tr>
+          <td><strong>Phase 4</strong></td>
+          <td><strong>11 Jan – 26 Jan 2027</strong><br><span class="badge-pill" style="background:#fff5e5;color:var(--amber)">~15 Days</span></td>
+          <td>
+            <strong>Final E2E Testing, Security Audits & Handover:</strong>
+            <ul style="margin:4px 0 0;padding-left:18px">
+              <li>Multi-role regression testing across Guest, Host, Co-Host & Admin.</li>
+              <li>Payment webhook idempotency & concurrency load testing.</li>
+              <li>Deployment documentation, credentials transfer, and client sign-off.</li>
+              <li>Minor post-handover refinement window through 01 Feb 2027.</li>
+            </ul>
+          </td>
+          <td><span class="tag orange">Final Handover</span><br><span style="font-size:11px;color:var(--muted)">Production Sign-off</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- SECTION 2: PHASE 1 DEEP DIVE (THE CORE REQUIREMENT) -->
+<section>
+  <div class="head">
+    <h2>2. Phase 1 Detailed Deliverables Breakdown (26 Nov – 04 Dec 2026)</h2>
+    <div class="sub">Step-by-step breakdown of exactly what will be built and deployed for Initial App Version v1.1.1</div>
+  </div>
+
+  <div class="grid-2">
+    <!-- PART 1A CARD -->
+    <div class="phase-card active-phase">
+      <div class="phase-card-top">
+        <h3>Part 1A: Core Foundation & Host Onboarding</h3>
+        <span class="date-badge">26, 27, 28 Nov 2026</span>
+      </div>
+      <p>Establishes the backend architecture, database schema, security authentication, and the complete Host Application & Super Admin review loop.</p>
+      <ul>
+        <li><strong>Authentication & Security Setup:</strong> Phone/OTP & Email authentication with JWT Access (15m) and Refresh Token rotation.</li>
+        <li><strong>Database Schema & Backend Setup:</strong> Production-ready PostgreSQL 16 schema with Prisma ORM tailored for mobile/Play Store deployment.</li>
+        <li><strong>3 Core Roles Configured:</strong>
+          <br>• <code>Guest</code> — Traveler seeking verified stays.
+          <br>• <code>Host</code> — Property owner applying to list accommodations.
+          <br>• <code>Super Admin</code> — Platform operations & review authority.
+        </li>
+        <li><strong>Host Onboarding & Inquiry System:</strong> Multi-step onboarding form where prospective hosts submit property details, location, amenities, and listing interest queries.</li>
+        <li><strong>Super Admin Review & Approval Engine:</strong>
+          <br>• Admin review portal listing all pending Host onboarding applications.
+          <br>• One-click <strong>Approve</strong> or <strong>Reject</strong> with mandatory reason feedback.
+          <br>• Automatic status transitions: <code>PENDING_REVIEW</code> ➔ <code>APPROVED</code> / <code>REJECTED</code>.
+        </li>
+        <li><strong>Host Profile & Operational Dashboard:</strong> Approved Hosts can log in securely and access their dedicated host dashboard and profile settings.</li>
+      </ul>
+      <div style="margin-top:14px">
+        <span class="tag green">Output: Working Host Onboarding & Approval System</span>
+      </div>
+    </div>
+
+    <!-- PART 1B CARD -->
+    <div class="phase-card active-phase">
+      <div class="phase-card-top">
+        <h3>Part 1B: Property Listing & Booking Inquiry</h3>
+        <span class="date-badge">30 Nov, 02, 03, 04 Dec 2026</span>
+      </div>
+      <p>Delivers initial-level property creation for hosts, public property viewing for guests, and initial reservation inquiry messaging.</p>
+      <ul>
+        <li><strong>Host Initial Property Listing Creation:</strong>
+          <br>• Host can create property listings with title, description, property category (Villa, Apartment, Homestay), room counts, and location.
+          <br>• Photo upload & gallery attachment.
+          <br>• Base nightly pricing configuration (in Indian Rupees/Paise).
+          <br>• Save as Draft or Publish listing.
+        </li>
+        <li><strong>Guest Profile Creation & Management:</strong>
+          <br>• Guest can register, verify identity, and manage their personal profile.
+        </li>
+        <li><strong>Guest Property Discovery & Detail View:</strong>
+          <br>• Guest can view all initial properties published by approved hosts.
+          <br>• Rich Property Page with photo carousels, amenity tags, pricing, and host profile badge.
+        </li>
+        <li><strong>Initial Booking Inquiry / Reservation Request:</strong>
+          <br>• Guest selects check-in / check-out dates and guest count.
+          <br>• Guest sends a structured booking inquiry directly to the Host.
+          <br>• Host receives inquiry in dashboard with guest contact and stay parameters.
+        </li>
+        <li><strong>Milestone Deployment (04 Dec 2026):</strong>
+          <br>• App deployment (v1.1.1) on live cloud environment.
+          <br>• Android build bundle compiled for Google Play Store review.
+        </li>
+      </ul>
+      <div style="margin-top:14px">
+        <span class="tag green">Output: Version v1.1.1 Live Deployment</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 3: STEP-BY-STEP USER JOURNEY VERIFIED IN V1.1.1 -->
+<section>
+  <div class="head">
+    <h2>3. End-to-End User Loop Demonstrated on 04 December 2026</h2>
+    <div class="sub">The complete working workflow that the client can test live on the deployed v1.1.1 release</div>
+  </div>
+  <div class="card">
+    <div class="timeline">
+      <div class="item">
+        <div class="date">Step 1<br>Host Onboarding</div>
+        <div class="rail"><div class="dot active"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>Host Submits Onboarding Application</h3>
+          <p>A new property owner visits the platform, clicks "Become a Host", and submits their property inquiry form with property type, city, phone number, and stay description.</p>
+          <span class="tag">Status: PENDING_REVIEW</span>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="date">Step 2<br>Admin Verification</div>
+        <div class="rail"><div class="dot active"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>Super Admin Reviews & Approves Host</h3>
+          <p>Super Admin logs in to <code>/admin/hosts</code>, inspects the onboarding submission, verifies the details, and clicks "Approve Host". The Host account transitions to active status.</p>
+          <span class="tag green">Status: APPROVED</span>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="date">Step 3<br>Host Dashboard</div>
+        <div class="rail"><div class="dot active"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>Host Logs In & Creates First Property Listing</h3>
+          <p>Approved Host logs in to their dashboard, navigates to "Add New Listing", enters title, photo gallery, room specs, and nightly price (e.g. ₹6,500/night), and publishes the property.</p>
+          <span class="tag">Status: PUBLISHED</span>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="date">Step 4<br>Guest Exploration</div>
+        <div class="rail"><div class="dot active"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>Guest Creates Profile & Views Property</h3>
+          <p>Guest registers on the platform, browses the stays feed, opens the Host's published property page, and reviews photos, amenities, and location details.</p>
+          <span class="tag">Role: GUEST</span>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="date">Step 5<br>Booking Inquiry</div>
+        <div class="rail"><div class="dot active"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>Guest Sends Booking Inquiry to Host</h3>
+          <p>Guest selects check-in (e.g. 15 Dec) and check-out (18 Dec), selects 2 guests, and clicks "Send Booking Inquiry". Host receives the inquiry on their dashboard to accept and coordinate.</p>
+          <span class="tag green">Initial Transaction Loop Complete!</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 4: PLAY STORE REVIEW & POST-BUILD TIMELINE -->
+<section>
+  <div class="head">
+    <h2>4. Initial Release (04 Dec) vs. Google Play Store Availability</h2>
+    <div class="sub">Understanding the regulatory review window following the 04 December deployment</div>
+  </div>
+  <div class="card">
+    <div class="info-box">
+      <strong>Important Client Note on Play Store Publishing:</strong><br>
+      On <strong>04 December 2026</strong>, Version <strong>v1.1.1</strong> will be fully built and deployed to the live cloud environment, and the application bundle will be compiled for Google Play Store submission. 
+      Google Play Store mandates an internal review period (typically <strong>~7 days</strong>, accompanied by Google's policy compliance testing period).
+    </div>
+
+    <table class="phase-table" style="margin-top:16px">
+      <thead>
+        <tr>
+          <th>Milestone Stage</th>
+          <th>Estimated Target</th>
+          <th>What Happens in this Stage</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Phase 1 App Deployment (v1.1.1)</strong></td>
+          <td><strong>04 December 2026</strong></td>
+          <td>Initial app deployed on live server. APK / App Bundle compiled for Google Play submission. Client live walkthrough conducted.</td>
+          <td><span class="tag green">Development Milestone</span></td>
+        </tr>
+        <tr>
+          <td><strong>2. Google Play Store Submission & Testing</strong></td>
+          <td><strong>05 Dec – 18 Dec 2026</strong></td>
+          <td>App uploaded to Google Play Console. Closed/internal testing conducted per Google Play 14-day policy requirements.</td>
+          <td><span class="tag blue">Store Policy Window</span></td>
+        </tr>
+        <tr>
+          <td><strong>3. Expected Public Play Store Live</strong></td>
+          <td><strong>~ 21–22 December 2026</strong></td>
+          <td>Target public availability on Google Play Store (subject to Google policy review and approval).</td>
+          <td><span class="tag orange">Expected Store Live</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- SECTION 5: CLIENT DEPENDENCIES & INPUTS NEEDED -->
+<section>
+  <div class="head">
+    <h2>5. Client Dependencies for Phase 1 Success</h2>
+    <div class="sub">Items needed from the client to guarantee smooth deployment on 04 December 2026</div>
+  </div>
+  <div class="callout">
+    <strong>Action Items for Client:</strong>
+    <ul style="margin:8px 0 0;padding-left:20px">
+      <li><strong>Google Play Console Access:</strong> Admin or Release Manager access to the client's official Google Play Developer Account for app submission by 03 December.</li>
+      <li><strong>Brand Logo & App Icon:</strong> High-resolution app icon (512x512 PNG) and official brand color confirmation for store graphic assets.</li>
+      <li><strong>Host Onboarding Mandatory Questions:</strong> Confirmation of any specific custom questions desired in the Host Onboarding inquiry form (e.g., property address, room count, electricity backup).</li>
+      <li><strong>Timely Feedback:</strong> Quick review of the Host Onboarding flow on 28 November so property listing implementation proceeds without delays.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- SECTION 6: CRITICAL PROJECT DEPENDENCY & DEDICATED RESOURCE NOTE -->
+<section>
+  <div class="card" style="border: 2px solid #d97706; background: #fffdfa; box-shadow: 0 8px 24px #d9770618;">
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+      <span style="font-size:24px;">⚠️</span>
+      <h2 style="color:#92400e; font-size:20px; margin:0; text-transform:uppercase; letter-spacing:0.5px;">
+        Important Note: Project Timeline Dependency & Developer Resource Allocation
+      </h2>
+    </div>
+    
+    <div style="background:#fef3c7; border-left: 4px solid #b45309; padding:16px 20px; border-radius:8px; margin-bottom:16px;">
+      <p style="margin:0; font-size:15px; line-height:1.6; color:#78350f; font-weight:700;">
+        Ye stated delivery timeline (Phase 1 Deployment: 04 December 2026 & Final Handover: 26 January 2027) tabhi successfully achieve ho payega jab pura development time sirf aur sirf Experience Stays project ko hi milega.
+      </p>
+    </div>
+
+    <div style="font-size:14px; line-height:1.7; color:#451a03;">
+      <p style="margin:0 0 10px 0;">
+        <strong>1. Single Dedicated Developer:</strong> Currently, iss project ke development ke liye sirf <strong>1 single developer (Girish Goswami)</strong> dedicated hai. Ek hi developer simultaneously 2 ya 3 alag-alag projects run nahi kar sakta.
+      </p>
+      <p style="margin:0 0 10px 0;">
+        <strong>2. No Context Switching / Outside Interruptions:</strong> Agar development cycle ke dauraan Experience Stays ke alawa other projects ke updates, bug fixes ya new feature requests aate rahe aur developer ka time divide hua, toh <strong>Experience Stays ka timeline aage extend (postpone) ho sakta hai</strong>.
+      </p>
+      <p style="margin:0;">
+        <strong>3. Timeline Guarantee Condition:</strong> Phase 1 ka <strong>04 December 2026 (v1.1.1 Deployment)</strong> milestone 100% committed hai provided developer ka focus exclusively Experience Stays par uninterrupted rahe.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<div class="footer">
+  <strong>EXPERIENCE STAYS</strong> • Phase-Wise Deliverable Breakdown • Prepared on 26 November 2026 • Validated for Version v1.1.1 Release
+</div>
+
+</div>
+</body>
+</html>

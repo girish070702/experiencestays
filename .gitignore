@@ -10,6 +10,7 @@ out/
 
 # Environment files
 .env
+**/.env
 .env*.local
 .env.development.local
 .env.test.local
@@ -36,3 +37,8 @@ Thumbs.db
 .idea/
 *.sublime-project
 *.sublime-workspace
+
+# Tool caches & scratch
+.playwright-mcp/
+scratch/
+*.tsbuildinfo

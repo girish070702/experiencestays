@@ -598,6 +598,17 @@ Frontend development with Next.js 14.2+ (App Router) must leverage modern server
 * **Authenticated Interactive Dashboards (Host/Admin):** Utilize **TanStack Query (React Query v5)** on client components to handle real-time polling, mutation invalidations, and optimistic UI updates.
 * **Image Optimization:** All images MUST be rendered using `next/image` with explicit `width` and `height` or `fill` properties paired with modern responsive `sizes` attributes to eliminate Cumulative Layout Shift (CLS).
 
+### 13.3 Dedicated Slug URLs, Route-Level Code Splitting & Contextual Redirection (`redirect_url`)
+To match top-tier travel platforms (e.g., Airbnb, Booking.com) and achieve optimal performance and UX:
+1. **Route-Level Code Splitting & Performance:**
+   * Critical authentication, onboarding, and transactional flows must exist on dedicated page routes (e.g., `/login`, `/explore`, `/become-a-host`) rather than purely embedded client modals that inflate the discovery page bundle.
+   * Next.js automatically code-splits per page route. Users browsing `/explore` or `/` do NOT download heavy form validation, hashing, or OTP logic until they navigate to `/login`. This maximizes Google Lighthouse Core Web Vitals (FCP, LCP, INP).
+2. **Contextual Post-Auth Redirection (`redirect_url`):**
+   * Whenever an unauthenticated user attempts a restricted action (e.g., clicking "Become a host" or initiating a reservation), the client must navigate to `/login?redirect_url=%2Fbecome-a-host`.
+   * Upon successful login or registration, the application inspects `redirect_url` and redirects the user directly to their requested destination, ensuring zero friction.
+3. **Native History, Deep Linking & Shareability:**
+   * Dedicated slug routes ensure native browser back/forward navigation works cleanly, pages survive hard-refreshes, and specific screens can be bookmarked or shared.
+
 ---
 
 ## 14. DATABASE CODING STANDARDS — POSTGRESQL AND PRISMA

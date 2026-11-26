@@ -1,13 +1,29 @@
 import { NestFactory } from '@nestjs/core';
-import { Logger } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
 
+  // Cookie parser for secure HttpOnly session refresh tokens
+  app.use(cookieParser());
+
   // Global REST API version prefix
   app.setGlobalPrefix('api/v1');
+
+  // Authoritative DTO validation pipeline (strips unwhitelisted attributes)
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: {
+        enableImplicitConversion: true,
+      },
+    }),
+  );
 
   // Strict CORS configuration
   app.enableCors({

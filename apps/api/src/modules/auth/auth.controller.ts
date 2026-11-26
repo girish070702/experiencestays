@@ -1,0 +1,301 @@
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Req,
+  Res,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { Request, Response } from 'express';
+import { AuthService } from './auth.service';
+import { RegisterDto } from './dto/register.dto';
+import { LoginDto } from './dto/login.dto';
+import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { OtpRequestDto } from './dto/otp-request.dto';
+import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { RegisterGuestDto } from './dto/register-guest.dto';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
+import { Roles } from './decorators/roles.decorator';
+import { CurrentUser } from './decorators/current-user.decorator';
+import { ApiResponse, AuthenticatedUser, RoleType } from '@experiencestays/types';
+
+const REFRESH_TOKEN_COOKIE = 'experience_stays_refresh';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('register')
+  @HttpCode(HttpStatus.CREATED)
+  async register(
+    @Body() dto: RegisterDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string }>> {
+    const meta = {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip || req.socket.remoteAddress,
+    };
+
+    const result = await this.authService.register(dto, meta);
+
+    // Set secure HttpOnly cookie for refresh token
+    this.setRefreshTokenCookie(res, result.refreshToken);
+
+    return {
+      success: true,
+      statusCode: HttpStatus.CREATED,
+      message: 'User registration completed successfully',
+      data: {
+        user: result.user,
+        accessToken: result.accessToken,
+      },
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(
+    @Body() dto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string }>> {
+    const meta = {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip || req.socket.remoteAddress,
+    };
+
+    const result = await this.authService.login(dto, meta);
+    this.setRefreshTokenCookie(res, result.refreshToken);
+
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Authentication successful',
+      data: {
+        user: result.user,
+        accessToken: result.accessToken,
+      },
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: RefreshTokenDto,
+  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string }>> {
+    const rawToken = req.cookies?.[REFRESH_TOKEN_COOKIE] || body.refreshToken;
+    const meta = {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip || req.socket.remoteAddress,
+    };
+
+    const result = await this.authService.refreshToken(rawToken, meta);
+    this.setRefreshTokenCookie(res, result.refreshToken);
+
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Session token refreshed successfully',
+      data: {
+        user: result.user,
+        accessToken: result.accessToken,
+      },
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ApiResponse<null>> {
+    const rawToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
+    await this.authService.logout(rawToken);
+
+    // Clear refresh cookie
+    res.clearCookie(REFRESH_TOKEN_COOKIE, {
+      httpOnly: true,
+      sameSite: 'strict',
+      path: '/api/v1/auth',
+    });
+
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Logged out successfully',
+      data: null,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async getMe(
+    @CurrentUser('id') userId: string,
+  ): Promise<ApiResponse<AuthenticatedUser>> {
+    const user = await this.authService.getMe(userId);
+
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Current user profile retrieved successfully',
+      data: user,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('otp-request')
+  @HttpCode(HttpStatus.OK)
+  async requestOtp(
+    @Body() dto: OtpRequestDto,
+  ): Promise<ApiResponse<{ exists: boolean; devOtp?: string }>> {
+    const result = await this.authService.requestOtp(dto);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: result.message,
+      data: {
+        exists: result.exists,
+        devOtp: result.devOtp,
+      },
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('verify-otp')
+  @HttpCode(HttpStatus.OK)
+  async verifyOtp(
+    @Body() dto: VerifyOtpDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ApiResponse<{ exists: boolean; verified: boolean; user?: AuthenticatedUser; accessToken?: string }>> {
+    const meta = {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip || req.socket.remoteAddress,
+    };
+
+    const result = await this.authService.verifyOtp(dto, meta);
+    if (result.refreshToken) {
+      this.setRefreshTokenCookie(res, result.refreshToken);
+    }
+
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: result.exists ? 'Authentication successful' : 'Verification code confirmed',
+      data: {
+        exists: result.exists,
+        verified: result.verified,
+        user: result.user,
+        accessToken: result.accessToken,
+      },
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('register-guest')
+  @HttpCode(HttpStatus.CREATED)
+  async registerGuest(
+    @Body() dto: RegisterGuestDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string }>> {
+    const meta = {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip || req.socket.remoteAddress,
+    };
+
+    const result = await this.authService.registerGuest(dto, meta);
+    this.setRefreshTokenCookie(res, result.refreshToken);
+
+    return {
+      success: true,
+      statusCode: HttpStatus.CREATED,
+      message: 'Guest account created successfully',
+      data: {
+        user: result.user,
+        accessToken: result.accessToken,
+      },
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('airlock-confirm')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async airlockConfirm(
+    @CurrentUser('id') userId: string,
+    @Body() body?: { email?: string },
+  ): Promise<ApiResponse<AuthenticatedUser>> {
+    const user = await this.authService.confirmAirlockVerification(userId, body?.email);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Account verification completed successfully',
+      data: user,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Get('admin/users')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  async getAllUsers(): Promise<ApiResponse<any[]>> {
+    const users = await this.authService.getAllUsersForAdmin();
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'All platform users retrieved successfully',
+      data: users,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // HELPER: Cookie Configuration
+  // --------------------------------------------------------------------------
+
+  private setRefreshTokenCookie(res: Response, token: string): void {
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    res.cookie(REFRESH_TOKEN_COOKIE, token, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'strict',
+      path: '/api/v1/auth',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
+    });
+  }
+}

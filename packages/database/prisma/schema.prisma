@@ -17,3 +17,190 @@ model SystemHealthCheck {
 
   @@map("system_health_checks")
 }
+
+// ============================================================================
+// PHASE 01: IDENTITY, ROLES & AUTHENTICATION MODELS
+// ============================================================================
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum ApplicationStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String       @unique @db.VarChar(255)
+  phone           String?      @unique @db.VarChar(20)
+  passwordHash    String       @map("password_hash") @db.VarChar(255)
+  firstName       String       @map("first_name") @db.VarChar(100)
+  lastName        String       @map("last_name") @db.VarChar(100)
+  avatarUrl       String?      @map("avatar_url") @db.VarChar(500)
+  status          UserStatus   @default(ACTIVE)
+  isEmailVerified Boolean      @default(false) @map("is_email_verified")
+  isPhoneVerified Boolean      @default(false) @map("is_phone_verified")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime?    @map("deleted_at") @db.Timestamptz
+
+  roles            UserRole[]
+  sessions         UserSession[]
+  hostApplications HostApplication[]
+  profile          UserProfile?
+
+  @@map("users")
+}
+
+model Role {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String     @unique @db.VarChar(50) // GUEST, HOST, SUPER_ADMIN
+  description String?    @db.VarChar(255)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model UserSession {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @map("refresh_token_hash") @db.VarChar(255)
+  userAgent        String?   @map("user_agent") @db.VarChar(500)
+  ipAddress        String?   @map("ip_address") @db.VarChar(45)
+  isRevoked        Boolean   @default(false) @map("is_revoked")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+model HostApplication {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationNumber    String            @unique @map("application_number") @db.VarChar(50)
+  userId               String?           @map("user_id") @db.Uuid
+
+  // Property Information (Phase 02.1 & 02.2)
+  category             String            @db.VarChar(100)
+  placeType            String            @map("place_type") @db.VarChar(50) // ENTIRE_PLACE, ROOM, SHARED_ROOM
+  propertyTitle        String            @map("property_title") @db.VarChar(255)
+  propertyDescription  String?           @map("property_description") @db.Text
+  highlights           Json?             // Array of strings, e.g. ["Peaceful", "Spacious"]
+
+  // Location Details
+  formattedAddress     String            @map("formatted_address") @db.VarChar(500)
+  latitude             Float?
+  longitude            Float?
+  city                 String            @db.VarChar(100)
+  state                String            @db.VarChar(100)
+  country              String            @default("India") @db.VarChar(100)
+  postalCode           String?           @map("postal_code") @db.VarChar(20)
+  isPreciseLocation    Boolean           @default(false) @map("is_precise_location")
+
+  // Capacity & Amenities
+  guestCapacity        Int               @default(1) @map("guest_capacity")
+  bedrooms             Int               @default(1)
+  beds                 Int               @default(1)
+  bathrooms            Float             @default(1.0)
+  amenityIds           Json?             @map("amenity_ids") // Array of string ids
+
+  // Media
+  photos               Json              // Array of { url: string, isCover: boolean, orderIndex: number }
+
+  // Commercial, Pricing & Booking Settings
+  bookingType          String            @default("MANUAL_REVIEW") @map("booking_type") @db.VarChar(50) // MANUAL_REVIEW, INSTANT_BOOK
+  basePricePaise       BigInt            @default(0) @map("base_price_paise") // stored in integer paise (e.g. ₹2,201 = 220100)
+  hasWeekendSurcharge  Boolean           @default(false) @map("has_weekend_surcharge")
+  weekendSurchargeRate Int               @default(6) @map("weekend_surcharge_rate")
+  discounts            Json?             // { topRatedPercent, newListingPercent, weeklyPercent, lastMinutePercent }
+  safetyDisclosures    Json?             @map("safety_disclosures") // { hasExteriorCameras, hasNoiseMonitors, hasWeaponsOnProperty }
+
+  // Regulatory & Residential Details (Phase 02.3 - Private Data)
+  residentialAddress   Json?             @map("residential_address") // { country, flatHouse, streetAddress, landmark, locality, city, state, pinCode }
+  isBusinessEntity     Boolean           @default(false) @map("is_business_entity")
+
+  // Applicant Contact
+  applicantName        String            @map("applicant_name") @db.VarChar(150)
+  applicantEmail       String            @map("applicant_email") @db.VarChar(255)
+  applicantPhone       String?           @map("applicant_phone") @db.VarChar(30)
+  queryNotes           String?           @map("query_notes") @db.Text
+
+  // Status & Governance
+  status               ApplicationStatus @default(PENDING_REVIEW)
+  rejectionReason      String?           @map("rejection_reason") @db.Text
+  reviewedBy           String?           @map("reviewed_by") @db.Uuid
+  reviewedAt           DateTime?         @map("reviewed_at") @db.Timestamptz
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  user                 User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([applicantEmail])
+  @@index([createdAt])
+  @@map("host_applications")
+}
+
+// ============================================================================
+// PHASE 03: GUEST PROFILE & SOCIAL TRUST ENGINE
+// ============================================================================
+
+enum ProfileVisibility {
+  ANYONE
+  TRAVEL_COMPANIONS
+  ONLY_HOSTS_CONNECTIONS
+}
+
+model UserProfile {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String            @unique @map("user_id") @db.Uuid
+  visibility        ProfileVisibility @default(ANYONE)
+  hasSeenOnboarding Boolean           @default(false) @map("has_seen_onboarding")
+  avatarUrl         String?           @map("avatar_url") @db.VarChar(500)
+  aboutMe           String?           @map("about_me") @db.Text
+  work              String?           @db.VarChar(50)
+  dreamDestination  String?           @map("dream_destination") @db.VarChar(100)
+  uselessSkill      String?           @map("useless_skill") @db.VarChar(100)
+  pets              String?           @db.VarChar(100)
+  birthDecade       String?           @map("birth_decade") @db.VarChar(50)
+  school            String?           @db.VarChar(100)
+  timeSpentOn       String?           @map("time_spent_on") @db.VarChar(100)
+  favSong           String?           @map("fav_song") @db.VarChar(100)
+  funFact           String?           @map("fun_fact") @db.VarChar(100)
+  biographyTitle    String?           @map("biography_title") @db.VarChar(100)
+  languages         String[]          @default([])
+  obsessedWith      String?           @map("obsessed_with") @db.VarChar(100)
+  location          String?           @db.VarChar(100)
+  showTravelStamps  Boolean           @default(false) @map("show_travel_stamps")
+  travelStamps      Json?             @map("travel_stamps")
+  interests         String[]          @default([])
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}

@@ -1,0 +1,51 @@
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { PassportStrategy } from '@nestjs/passport';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../../prisma/prisma.service';
+import { JwtPayload, RoleType, UserStatus } from '@experiencestays/types';
+
+@Injectable()
+export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly configService?: ConfigService,
+  ) {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ignoreExpiration: false,
+      secretOrKey:
+        configService?.get<string>('JWT_ACCESS_SECRET') ||
+        process.env.JWT_ACCESS_SECRET ||
+        'experiencestays-local-super-secret-jwt-access-key-2026',
+    });
+  }
+
+  async validate(payload: JwtPayload) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: {
+        roles: {
+          include: { role: true },
+        },
+      },
+    });
+
+    if (!user || user.status !== UserStatus.ACTIVE || user.deletedAt) {
+      throw new UnauthorizedException('User account is inactive or revoked');
+    }
+
+    const roles = user.roles.map((ur: { role: { name: string } }) => ur.role.name as RoleType);
+
+    return {
+      id: user.id,
+      email: user.email,
+      phone: user.phone,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      avatarUrl: user.avatarUrl,
+      status: user.status as UserStatus,
+      roles,
+    };
+  }
+}

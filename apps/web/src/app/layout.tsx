@@ -6,6 +6,14 @@ export const metadata: Metadata = {
   description:
     'Discover verified short-stays, luxury private villas, boutique homestays, and managed properties across India.',
   keywords: ['stays', 'villas', 'vacation rentals', 'homestays', 'experience stays'],
+  icons: {
+    icon: [
+      { url: '/images/half-logo.png', type: 'image/png' },
+      { url: '/icon.png', type: 'image/png' },
+    ],
+    shortcut: '/images/half-logo.png',
+    apple: '/images/half-logo.png',
+  },
 };
 
 export const viewport: Viewport = {
