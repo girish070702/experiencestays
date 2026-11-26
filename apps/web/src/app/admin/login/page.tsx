@@ -2,13 +2,15 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Home, ShieldCheck, Lock, Mail, Loader2, AlertCircle } from 'lucide-react';
+import Image from 'next/image';
+import { Lock, Mail, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('admin@experiencestays.com');
   const [password, setPassword] = useState('Girish@123');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -31,6 +33,11 @@ export default function AdminLoginPage() {
         throw new Error(errorMsg || 'Invalid administrator credentials');
       }
 
+      const userRoles: string[] = json.data?.user?.roles || [];
+      if (!userRoles.includes('SUPER_ADMIN')) {
+        throw new Error('Access denied. Only Super Administrators can log in to this portal.');
+      }
+
       if (json.data?.accessToken) {
         localStorage.setItem('accessToken', json.data.accessToken);
         localStorage.setItem('adminUser', JSON.stringify(json.data.user || {}));
@@ -45,94 +52,114 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 text-neutral-100">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link href="/" className="inline-flex items-center gap-2 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-500 to-rose-600 flex items-center justify-center text-white shadow-lg">
-            <Home className="w-5 h-5" />
-          </div>
-          <span className="font-bold text-xl tracking-tight text-white">Experience Stays</span>
-        </Link>
+    <div
+      className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-cover bg-center bg-no-repeat relative"
+      style={{
+        backgroundImage: "url('/images/superadminbackground.png')",
+      }}
+    >
+      {/* Subtle overlay to enhance card focus */}
+      <div className="absolute inset-0 bg-black/20 backdrop-blur-xs" />
 
-        <h2 className="mt-6 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-          Super Admin Portal
-        </h2>
-        <p className="mt-2 text-xs sm:text-sm text-neutral-400">
-          Sign in to review requested host queries and manage platform governance.
-        </p>
-      </div>
-
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-neutral-800 py-8 px-6 sm:px-10 shadow-2xl rounded-3xl border border-neutral-700">
-          {errorMessage && (
-            <div className="mb-6 p-4 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleLogin} className="space-y-5">
-            <div>
-              <label className="block text-xs font-semibold text-neutral-300 uppercase tracking-wider mb-2">
-                Administrator Email
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-neutral-900 border border-neutral-700 text-white placeholder-neutral-500 text-sm focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-neutral-300 uppercase tracking-wider mb-2">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-neutral-900 border border-neutral-700 text-white placeholder-neutral-500 text-sm focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-3.5 px-4 rounded-xl font-bold text-sm bg-rose-600 hover:bg-rose-700 text-white shadow-lg transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Signing in...</span>
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Sign In as Super Admin</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-
-          {/* Hardcoded credential hint box per user instruction */}
-          <div className="mt-6 pt-6 border-t border-neutral-700 text-center">
-            <span className="text-[11px] text-neutral-400 block font-medium">Default Credentials:</span>
-            <div className="mt-1 font-mono text-xs text-neutral-300 bg-neutral-900/80 p-2.5 rounded-lg border border-neutral-700">
-              admin@experiencestays.com / Girish@123
-            </div>
-          </div>
+      {/* Superadmin Login Card (Matching Reference Image 2) */}
+      <div className="relative z-10 w-full max-w-[420px] bg-white rounded-3xl shadow-2xl p-8 sm:p-10 border border-neutral-100 animate-scale-up">
+        {/* Half Logo */}
+        <div className="flex justify-center mb-5">
+          <Image
+            src="/images/half-logo.png"
+            alt="Experience Stays Logo"
+            width={60}
+            height={60}
+            className="w-14 h-14 object-contain"
+            priority
+          />
         </div>
+
+        {/* Title & Subtitle */}
+        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 text-center tracking-tight mb-2">
+          Superadmin Login
+        </h1>
+        <p className="text-xs sm:text-sm text-neutral-500 text-center mb-6 leading-relaxed">
+          Welcome back! Please login to your account.
+        </p>
+
+        {/* Error Alert */}
+        {errorMessage && (
+          <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 animate-fade-in">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <span className="font-medium leading-relaxed">{errorMessage}</span>
+          </div>
+        )}
+
+        {/* Login Form */}
+        <form onSubmit={handleLogin} className="space-y-4">
+          {/* Email Address */}
+          <div className="relative">
+            <Mail className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email address"
+              className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-neutral-200 text-neutral-900 placeholder-neutral-400 text-sm focus:outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 bg-white transition-all"
+            />
+          </div>
+
+          {/* Password */}
+          <div className="relative">
+            <Lock className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type={showPassword ? 'text' : 'password'}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password"
+              className="w-full pl-11 pr-11 py-3.5 rounded-xl border border-neutral-200 text-neutral-900 placeholder-neutral-400 text-sm focus:outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 bg-white transition-all"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 transition-colors"
+              tabIndex={-1}
+              title={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+
+          {/* Remember me & Forgot Password */}
+          <div className="flex items-center justify-between text-xs text-neutral-600 pt-1 pb-1">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="w-4 h-4 rounded border-neutral-300 text-[#ff5a5f] focus:ring-[#ff5a5f] accent-[#ff5a5f]"
+              />
+              <span className="text-neutral-600">Remember me</span>
+            </label>
+            <span className="text-neutral-400 hover:text-neutral-700 cursor-pointer transition-colors">
+              Forgot Password?
+            </span>
+          </div>
+
+          {/* Submit Button */}
+          <button
+            type="submit"
+            disabled={isLoading || !email.trim() || !password.trim()}
+            className="w-full py-3.5 px-4 rounded-xl font-bold text-sm bg-[#ff5a5f] hover:bg-[#e0484d] text-white shadow-md shadow-rose-500/20 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50 touch-target mt-2"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Logging in...</span>
+              </>
+            ) : (
+              'Login'
+            )}
+          </button>
+        </form>
       </div>
     </div>
   );
