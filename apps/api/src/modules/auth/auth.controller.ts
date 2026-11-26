@@ -6,6 +6,7 @@ import {
   Delete,
   Param,
   Body,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -317,6 +318,80 @@ export class AuthController {
       statusCode: HttpStatus.OK,
       message: 'User successfully deleted',
       data: deleted,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // USER APPEALS ENDPOINTS
+  // --------------------------------------------------------------------------
+
+  @Get('appeals/status')
+  @HttpCode(HttpStatus.OK)
+  async getAppealStatus(@Query('identifier') identifier: string): Promise<ApiResponse<any>> {
+    const data = await this.authService.getAppealStatus(identifier || '');
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Appeal status retrieved',
+      data,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('appeals')
+  @HttpCode(HttpStatus.CREATED)
+  async submitAppeal(
+    @Body() body: { identifier: string; statement: string },
+  ): Promise<ApiResponse<any>> {
+    const result = await this.authService.submitAppeal(body);
+    return {
+      success: true,
+      statusCode: HttpStatus.CREATED,
+      message: result.message,
+      data: result.appeal,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Get('admin/appeals')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  async getAllAppeals(): Promise<ApiResponse<any[]>> {
+    const appeals = await this.authService.getAllAppealsForAdmin();
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'All user appeals retrieved successfully',
+      data: appeals,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Patch('admin/appeals/:id/review')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  async reviewAppeal(
+    @Param('id') id: string,
+    @Body('decision') decision: 'APPROVED' | 'REJECTED',
+    @Body('reviewNotes') reviewNotes?: string,
+  ): Promise<ApiResponse<any>> {
+    const result = await this.authService.reviewAppealForAdmin(id, decision, reviewNotes);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: `Appeal successfully ${decision.toLowerCase()}`,
+      data: result,
       meta: {
         timestamp: new Date().toISOString(),
       },

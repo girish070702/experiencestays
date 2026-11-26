@@ -53,6 +53,7 @@ model User {
   sessions         UserSession[]
   hostApplications HostApplication[]
   profile          UserProfile?
+  appeals          UserAppeal[]
 
   @@map("users")
 }
@@ -203,4 +204,28 @@ model UserProfile {
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_profiles")
+}
+
+enum AppealStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model UserAppeal {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  statement    String       @db.Text
+  appealNumber Int          @default(1) @map("appeal_number")
+  status       AppealStatus @default(PENDING)
+  reviewNotes  String?      @map("review_notes") @db.Text
+  reviewedAt   DateTime?    @map("reviewed_at") @db.Timestamptz
+  reviewedBy   String?      @map("reviewed_by") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_appeals")
 }

@@ -10,6 +10,7 @@ import {
   LogOut,
   Home,
   ChevronRight,
+  AlertCircle,
 } from 'lucide-react';
 
 export const AdminSidebar: React.FC = () => {
@@ -34,6 +35,12 @@ export const AdminSidebar: React.FC = () => {
       href: '/admin/users',
       icon: Users,
       description: 'Manage registered platform accounts',
+    },
+    {
+      label: 'Users Appeals',
+      href: '/admin/user-appeals',
+      icon: AlertCircle,
+      description: 'Review and adjudicate suspended user account appeals',
     },
   ];
 

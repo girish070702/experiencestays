@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import {
   X,
   ShieldCheck,
@@ -39,6 +40,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const router = useRouter();
   const [step, setStep] = useState<ModalStep>('INITIAL');
   const [identifier, setIdentifier] = useState('');
   const [otpCode, setOtpCode] = useState('');
@@ -149,6 +151,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       const data = await res.json();
       if (!res.ok) {
+        if (
+          res.status === 403 ||
+          data.error === 'ACCOUNT_SUSPENDED' ||
+          (data.message && data.message.toLowerCase().includes('suspended'))
+        ) {
+          onClose();
+          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          return;
+        }
         throw new Error(data.message || 'Invalid confirmation code.');
       }
 
@@ -227,6 +238,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (
+          res.status === 403 ||
+          data.error === 'ACCOUNT_SUSPENDED' ||
+          (data.message && data.message.toLowerCase().includes('suspended'))
+        ) {
+          onClose();
+          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          return;
+        }
         throw new Error(data.message || 'Authentication failed. Please check your password.');
       }
       if (data.data?.accessToken) {

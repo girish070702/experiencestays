@@ -339,7 +339,13 @@ export class AuthService {
 
     if (existingUser) {
       if (existingUser.status !== UserStatus.ACTIVE) {
-        throw new ForbiddenException('Account is suspended or deactivated');
+        throw new ForbiddenException({
+          statusCode: 403,
+          message: 'Account is suspended or deactivated',
+          error: 'ACCOUNT_SUSPENDED',
+          email: existingUser.email,
+          userId: existingUser.id,
+        });
       }
       const userProfile = this.mapToAuthenticatedUser(existingUser);
       const tokens = await this.generateSessionAndTokens(userProfile, meta);
@@ -613,6 +619,163 @@ export class AuthService {
       roles: user.roles.map((ur: any) => ur.role.name as RoleType),
       isEmailVerified: Boolean(user.isEmailVerified),
       isPhoneVerified: Boolean(user.isPhoneVerified),
+    };
+  }
+
+  /**
+   * User Appeals: Retrieve current appeal eligibility and history for a suspended account
+   */
+  async getAppealStatus(identifier: string) {
+    const cleanId = identifier.trim().toLowerCase();
+    const isEmail = cleanId.includes('@');
+    const user = await this.prisma.user.findFirst({
+      where: isEmail ? { email: cleanId, deletedAt: null } : { phone: identifier.trim(), deletedAt: null },
+      include: {
+        appeals: {
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    const appeals = user.appeals || [];
+    const appealCount = appeals.length;
+    const isSuspended = user.status === UserStatus.SUSPENDED;
+    const latestAppeal = appeals[0] || null;
+    const hasPendingAppeal = appeals.some((a: any) => a.status === 'PENDING');
+    const canSubmitAppeal = isSuspended && appealCount < 2 && !hasPendingAppeal;
+
+    return {
+      userId: user.id,
+      email: user.email,
+      phone: user.phone,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      isSuspended,
+      appealCount,
+      canSubmitAppeal,
+      latestAppeal,
+      appeals,
+    };
+  }
+
+  /**
+   * User Appeals: Submit an appeal statement (Max 2 appeals per account)
+   */
+  async submitAppeal(dto: { identifier: string; statement: string }) {
+    if (!dto.statement || dto.statement.trim().length < 10) {
+      throw new BadRequestException('Please write a statement explaining your situation (minimum 10 characters).');
+    }
+
+    const cleanId = dto.identifier.trim().toLowerCase();
+    const isEmail = cleanId.includes('@');
+    const user = await this.prisma.user.findFirst({
+      where: isEmail ? { email: cleanId, deletedAt: null } : { phone: dto.identifier.trim(), deletedAt: null },
+      include: {
+        appeals: {
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    if (user.status !== UserStatus.SUSPENDED) {
+      throw new BadRequestException('Only suspended or blocked accounts can submit an appeal.');
+    }
+
+    const existingAppeals = user.appeals || [];
+    if (existingAppeals.some((a: any) => a.status === 'PENDING')) {
+      throw new BadRequestException('An appeal is already pending review by the administration team.');
+    }
+
+    if (existingAppeals.length >= 2) {
+      throw new BadRequestException('Maximum number of appeals (2) reached for this account.');
+    }
+
+    const nextAppealNumber = existingAppeals.length + 1;
+
+    const appeal = await (this.prisma as any).userAppeal.create({
+      data: {
+        userId: user.id,
+        statement: dto.statement.trim(),
+        appealNumber: nextAppealNumber,
+        status: 'PENDING',
+      },
+    });
+
+    return {
+      appeal,
+      appealNumber: nextAppealNumber,
+      message: `Appeal #${nextAppealNumber} submitted successfully. Our team will review it.`,
+    };
+  }
+
+  /**
+   * Admin: List all user appeals with user details
+   */
+  async getAllAppealsForAdmin() {
+    return (this.prisma as any).userAppeal.findMany({
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            phone: true,
+            firstName: true,
+            lastName: true,
+            status: true,
+            roles: {
+              include: {
+                role: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  /**
+   * Admin: Adjudicate appeal (Accept unblocks user, Reject keeps user blocked)
+   */
+  async reviewAppealForAdmin(id: string, decision: 'APPROVED' | 'REJECTED', reviewNotes?: string) {
+    const appeal = await (this.prisma as any).userAppeal.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+
+    if (!appeal) {
+      throw new NotFoundException('Appeal not found');
+    }
+
+    const updatedAppeal = await (this.prisma as any).userAppeal.update({
+      where: { id },
+      data: {
+        status: decision,
+        reviewNotes: reviewNotes || null,
+        reviewedAt: new Date(),
+      },
+    });
+
+    // If appeal is approved, automatically unblock user to ACTIVE!
+    if (decision === 'APPROVED') {
+      await this.prisma.user.update({
+        where: { id: appeal.userId },
+        data: { status: UserStatus.ACTIVE },
+      });
+    }
+
+    return {
+      appeal: updatedAppeal,
+      decision,
+      userStatus: decision === 'APPROVED' ? UserStatus.ACTIVE : UserStatus.SUSPENDED,
     };
   }
 }
