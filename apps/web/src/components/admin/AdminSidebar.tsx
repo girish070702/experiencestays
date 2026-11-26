@@ -45,7 +45,7 @@ export const AdminSidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-64 h-screen bg-[#0a0f1d] text-white shrink-0 border-r border-neutral-800 flex flex-col justify-between overflow-hidden z-20 select-none">
+    <aside className="relative w-64 h-screen bg-[#0a0f1d] text-white shrink-0 border-r border-neutral-800 flex flex-col justify-between overflow-hidden z-20 select-none">
       {/* Background Villa Image */}
       <div
         className="absolute inset-0 bg-cover bg-bottom pointer-events-none z-0"

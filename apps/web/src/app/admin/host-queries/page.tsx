@@ -108,6 +108,23 @@ export default function RequestedHostQueriesPage() {
     return <Building className="w-3.5 h-3.5" />;
   };
 
+  const getThumbnailUrl = (photos: any): string | null => {
+    if (!photos) return null;
+    if (Array.isArray(photos) && photos.length > 0) {
+      const first = photos[0];
+      if (typeof first === 'string' && (first.startsWith('http') || first.startsWith('data:') || first.startsWith('/'))) {
+        return first;
+      }
+      if (typeof first === 'object' && first !== null) {
+        return first.url || first.dataUrl || first.preview || null;
+      }
+    }
+    if (typeof photos === 'string' && (photos.startsWith('http') || photos.startsWith('data:') || photos.startsWith('/'))) {
+      return photos;
+    }
+    return null;
+  };
+
   const formatRefNumber = (ref?: string) => {
     if (!ref) return { p1: 'EXP-', p2: '20261126-', p3: '0000' };
     const parts = ref.split('-');
@@ -351,12 +368,7 @@ export default function RequestedHostQueriesPage() {
                     {filteredQueries.map((app) => {
                       const refParts = formatRefNumber(app.applicationNumber);
                       const dt = formatDateTime(app.createdAt);
-                      const thumbnail =
-                        Array.isArray(app.photos) && app.photos.length > 0
-                          ? app.photos[0]
-                          : typeof app.photos === 'string'
-                          ? app.photos
-                          : null;
+                      const thumbnail = getThumbnailUrl(app.photos);
 
                       const isPending = app.status === 'PENDING_REVIEW';
                       const isApproved = app.status === 'APPROVED';
