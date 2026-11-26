@@ -930,46 +930,110 @@ function LoginFormContent() {
   );
 }
 
+function LoginHeader() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectUrl = searchParams.get('redirect_url') || '/explore';
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  const handleBecomeAHost = () => {
+    if (redirectUrl === '/become-a-host') {
+      // User is already on the login page for host onboarding!
+      return;
+    }
+    router.push('/login?redirect_url=/become-a-host');
+  };
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-neutral-200/20 bg-white/95 backdrop-blur">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between relative">
+        <Link href="/explore" className="flex items-center group">
+          <Image
+            src="/images/full-logo.png"
+            alt="Experience Stays"
+            width={180}
+            height={44}
+            className="h-10 w-auto object-contain transition-transform group-hover:scale-105"
+            priority
+          />
+        </Link>
+
+        <div className="flex items-center gap-2.5 relative">
+          <button
+            type="button"
+            onClick={handleBecomeAHost}
+            className="px-4 py-2 text-sm font-semibold text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 rounded-full transition-all touch-target"
+          >
+            Become a host
+          </button>
+
+          {/* Profile Button - toggles dropdown menu */}
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen((prev) => !prev)}
+            className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 flex items-center justify-center border border-neutral-200/60 transition-all focus:outline-none"
+            title="Account"
+          >
+            <UserIcon className="w-5 h-5" />
+          </button>
+
+          {/* Hamburger Menu Button - toggles dropdown menu */}
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen((prev) => !prev)}
+            className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-800 transition-all focus:outline-none"
+            aria-label="Toggle menu"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+
+          {/* Dropdown Menu */}
+          {isMenuOpen && (
+            <div className="absolute right-0 top-14 w-60 bg-white rounded-2xl shadow-xl border border-neutral-200/80 py-2 z-50 animate-fade-in text-sm text-neutral-800">
+              <div className="px-4 py-2.5 font-semibold text-neutral-900 border-b border-neutral-100">
+                Log in or sign up
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  handleBecomeAHost();
+                }}
+                className="w-full text-left px-4 py-2.5 hover:bg-neutral-50 text-neutral-700 transition-colors"
+              >
+                Become a host
+              </button>
+              <Link
+                href="/explore"
+                onClick={() => setIsMenuOpen(false)}
+                className="block w-full text-left px-4 py-2.5 hover:bg-neutral-50 text-neutral-700 transition-colors"
+              >
+                Explore stays
+              </Link>
+              <div className="h-px bg-neutral-100 my-1" />
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen(false)}
+                className="w-full text-left px-4 py-2.5 hover:bg-neutral-50 text-neutral-500 transition-colors"
+              >
+                Help Centre
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export default function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col relative bg-neutral-950">
-
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 w-full border-b border-neutral-200/20 bg-white/95 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          <Link href="/" className="flex items-center group">
-            <Image
-              src="/images/full-logo.png"
-              alt="Experience Stays"
-              width={180}
-              height={44}
-              className="h-10 w-auto object-contain transition-transform group-hover:scale-105"
-              priority
-            />
-          </Link>
-
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/become-a-host"
-              className="px-4 py-2 text-sm font-semibold text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 rounded-full transition-all touch-target"
-            >
-              Become a host
-            </Link>
-
-            <div className="w-10 h-10 rounded-full bg-neutral-100 text-neutral-600 flex items-center justify-center border border-neutral-200/60">
-              <UserIcon className="w-5 h-5" />
-            </div>
-
-            <Link
-              href="/explore"
-              className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-800 transition-all"
-              title="Explore stays"
-            >
-              <Menu className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </header>
+      <Suspense fallback={
+        <header className="sticky top-0 z-40 w-full border-b border-neutral-200/20 bg-white/95 backdrop-blur h-20" />
+      }>
+        <LoginHeader />
+      </Suspense>
 
       {/* Main Viewport with User's Login Background Image */}
       <main

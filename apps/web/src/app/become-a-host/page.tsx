@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { WizardHeader } from '../../components/wizard/WizardHeader';
 import { WizardFooter } from '../../components/wizard/WizardFooter';
 import { CelebrationModal } from '../../components/wizard/CelebrationModal';
@@ -26,9 +27,24 @@ import {
   IndianRupee,
   CalendarCheck,
   Zap,
+  Loader2,
 } from 'lucide-react';
 
 export default function BecomeAHostPage() {
+  const router = useRouter();
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
+
+  // Authentication Guard: Unauthenticated users must log in before accessing host wizard
+  useEffect(() => {
+    const storedUser = localStorage.getItem('currentUser');
+    const token = localStorage.getItem('accessToken');
+    if (!storedUser || !token) {
+      router.replace('/login?redirect_url=/become-a-host');
+      return;
+    }
+    setIsAuthChecking(false);
+  }, [router]);
+
   const [currentStep, setCurrentStep] = useState(1);
   const totalSteps = 16;
 
@@ -289,6 +305,14 @@ export default function BecomeAHostPage() {
     { id: 'Tent', label: 'Tent', icon: Compass },
     { id: 'Tiny home', label: 'Tiny home', icon: Home },
   ];
+
+  if (isAuthChecking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white">
+        <Loader2 className="w-8 h-8 animate-spin text-neutral-800" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-neutral-900 pb-28">
