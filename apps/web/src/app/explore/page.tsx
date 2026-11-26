@@ -154,7 +154,7 @@ function ExploreContent() {
     }
   };
 
-  const handleAuthSuccess = (user: any) => {
+  const handleAuthSuccess = (user: any, isNewAccount?: boolean) => {
     setCurrentUser(user);
     setIsAuthModalOpen(false);
     if (isHostFlow) {
@@ -165,12 +165,14 @@ function ExploreContent() {
         setIsVerificationModalOpen(true);
       }
     } else {
-      // Guest Registration / Login Flow:
-      // Show clean celebration overlay for 3.5s and remain on dashboard as active Guest
-      setShowThankYou(true);
-      setTimeout(() => {
-        setShowThankYou(false);
-      }, 3500);
+      // ONLY show celebration overlay for 1st time account creation!
+      // Existing user login enters dashboard immediately without thank you screen.
+      if (isNewAccount) {
+        setShowThankYou(true);
+        setTimeout(() => {
+          setShowThankYou(false);
+        }, 3500);
+      }
     }
   };
 

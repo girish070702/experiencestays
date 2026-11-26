@@ -23,7 +23,7 @@ import {
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (user: any) => void;
+  onSuccess: (user: any, isNewAccount?: boolean) => void;
   initialMode?: 'login' | 'register';
 }
 
@@ -164,10 +164,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
 
       if (data.data.exists && data.data.accessToken) {
-        // User already exists and is logged in!
+        // User already exists and is logged in (NOT a new account)
         localStorage.setItem('accessToken', data.data.accessToken);
         localStorage.setItem('currentUser', JSON.stringify(data.data.user));
-        onSuccess(data.data.user);
+        onSuccess(data.data.user, false);
         onClose();
       } else {
         // User does not exist yet -> Advance to Account Creation Form
@@ -252,7 +252,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (data.data?.accessToken) {
         localStorage.setItem('accessToken', data.data.accessToken);
         localStorage.setItem('currentUser', JSON.stringify(data.data.user));
-        onSuccess(data.data.user);
+        onSuccess(data.data.user, false);
         onClose();
       } else {
         throw new Error('Authentication succeeded but session token is missing.');
@@ -319,10 +319,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         throw new Error(data.message || 'Registration failed.');
       }
 
-      // Successful registration!
+      // Successful registration (NEW ACCOUNT CREATION)!
       localStorage.setItem('accessToken', data.data.accessToken);
       localStorage.setItem('currentUser', JSON.stringify(data.data.user));
-      onSuccess(data.data.user);
+      onSuccess(data.data.user, true);
       onClose();
     } catch (err: any) {
       setErrorMessage(err.message || 'Registration failed.');
