@@ -193,12 +193,12 @@ export default function AdminUsersPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex text-neutral-900 font-sans antialiased">
-      {/* Persistent Left Sidebar (Sticky pinned) */}
+    <div className="h-screen overflow-hidden bg-[#f8fafc] flex text-neutral-900 font-sans antialiased">
+      {/* Persistent Left Sidebar (Permanently Fixed) */}
       <AdminSidebar />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      {/* Main Content Area (Scrolls independently) */}
+      <div className="flex-1 h-screen overflow-y-auto flex flex-col min-w-0">
         {/* Top Header */}
         <header className="h-18 bg-white border-b border-neutral-200/80 px-8 flex items-center justify-between">
           <div>
