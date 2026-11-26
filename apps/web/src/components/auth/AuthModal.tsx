@@ -332,55 +332,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-neutral-100 overflow-hidden transform transition-all">
         
-        {/* Top Header - Hidden on OTP and PASSWORD to match clean Airbnb UI */}
-        {step !== 'OTP' && step !== 'PASSWORD' && (
+        {/* Top Header - Hidden on INITIAL, OTP and PASSWORD to match Image 1 cleanly */}
+        {step !== 'INITIAL' && step !== 'OTP' && step !== 'PASSWORD' && (
           <div className="relative px-6 pt-5 pb-4 border-b border-neutral-100 flex items-center justify-between">
-            {step === 'INITIAL' ? (
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-8 h-8 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-500 hover:text-neutral-900 transition-colors"
-                title="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (step === 'CREATE_ACCOUNT') setStep('OTP');
-                  else if (step === 'COMMUNITY_COMMIT') setStep('CREATE_ACCOUNT');
-                  else if (step === 'DECLINE_CONFIRM') setStep('COMMUNITY_COMMIT');
-                }}
-                className="w-8 h-8 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-500 hover:text-neutral-900 transition-colors"
-                title="Back"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (step === 'CREATE_ACCOUNT') setStep('OTP');
+                else if (step === 'COMMUNITY_COMMIT') setStep('CREATE_ACCOUNT');
+                else if (step === 'DECLINE_CONFIRM') setStep('COMMUNITY_COMMIT');
+              }}
+              className="w-8 h-8 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-500 hover:text-neutral-900 transition-colors"
+              title="Back"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
 
             <span className="text-sm font-semibold text-neutral-800">
-              {step === 'INITIAL' && 'Log in or sign up'}
               {step === 'CREATE_ACCOUNT' && 'Finish signing up'}
               {step === 'COMMUNITY_COMMIT' && ''}
               {step === 'DECLINE_CONFIRM' && 'Are you sure?'}
             </span>
 
-            {step !== 'INITIAL' ? (
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-8 h-8 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-500 hover:text-neutral-900 transition-colors"
-                title="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            ) : (
-              <div className="w-8" />
-            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-500 hover:text-neutral-900 transition-colors"
+              title="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
         )}
 
@@ -401,69 +390,63 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
-        {/* STEP 1: INITIAL (Images 3 & 4) */}
+        {/* STEP 1: INITIAL (Matching Image 1 Exactly) */}
         {step === 'INITIAL' && (
-          <div className="p-6">
-            <div className="flex flex-col items-center mb-6">
-              <div className="w-14 h-14 rounded-full border border-neutral-200 p-2 flex items-center justify-center bg-white shadow-xs mb-3">
-                <Image
-                  src="/images/half-logo.png"
-                  alt="Experience Stays"
-                  width={36}
-                  height={36}
-                  className="object-contain"
-                />
-              </div>
-              <h2 className="text-xl font-bold text-neutral-900 tracking-tight">
-                Log in or sign up
-              </h2>
+          <div className="p-8 sm:p-10 flex flex-col items-center">
+            {/* Circular Brand Logo */}
+            <div className="w-16 h-16 rounded-full border border-neutral-200/90 p-2.5 flex items-center justify-center bg-white shadow-2xs mb-5">
+              <Image
+                src="/images/half-logo.png"
+                alt="Experience Stays"
+                width={40}
+                height={40}
+                className="object-contain"
+              />
             </div>
 
-            <form onSubmit={handleRequestOtp} className="space-y-4">
+            {/* Title */}
+            <h2 className="text-2xl font-bold text-neutral-900 tracking-tight mb-6 text-center">
+              Log in or sign up
+            </h2>
+
+            {/* Form */}
+            <form onSubmit={handleRequestOtp} className="w-full space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1.5">
-                  Phone number or email
-                </label>
                 <input
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="name@example.com or 10-digit mobile"
+                  placeholder="Phone number or email"
                   required
-                  className="w-full px-4 py-3 rounded-xl border border-neutral-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 text-neutral-900 text-sm outline-none transition-all placeholder:text-neutral-400"
+                  className="w-full px-4 py-3.5 rounded-xl border border-neutral-300 focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 text-neutral-900 text-sm outline-none transition-all placeholder:text-neutral-400"
                 />
               </div>
-
-              <p className="text-[11px] text-neutral-500 leading-relaxed">
-                We'll send a confirmation code by text or email. Message and data rates apply.{' '}
-                <span className="underline cursor-pointer hover:text-neutral-900">Privacy Policy</span>
-              </p>
 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white font-semibold text-sm shadow-md shadow-rose-600/20 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 touch-target"
+                className="w-full py-3.5 rounded-xl bg-[#e51d53] hover:bg-rose-700 text-white font-semibold text-sm shadow-md shadow-rose-600/20 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2"
               >
                 {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Continue'}
               </button>
             </form>
 
             {/* Social Divider */}
-            <div className="relative my-6 text-center">
+            <div className="relative my-6 w-full text-center">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-neutral-200" />
               </div>
-              <span className="relative px-3 bg-white text-xs text-neutral-400 uppercase tracking-wider font-medium">
-                or
+              <span className="relative px-3 bg-white text-xs text-neutral-400 uppercase tracking-wider font-semibold">
+                OR
               </span>
             </div>
 
             {/* Google / Apple Social Buttons */}
-            <div className="flex items-center justify-center gap-4">
+            <div className="flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => setErrorMessage('Google SSO is disabled in preview. Please continue with email or phone.')}
-                className="w-12 h-12 rounded-xl border border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50 flex items-center justify-center transition-all shadow-sm"
+                className="w-12 h-12 rounded-xl border border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50 flex items-center justify-center transition-all shadow-2xs"
                 title="Continue with Google"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -477,7 +460,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => setErrorMessage('Apple ID is disabled in preview. Please continue with email or phone.')}
-                className="w-12 h-12 rounded-xl border border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50 flex items-center justify-center transition-all shadow-sm"
+                className="w-12 h-12 rounded-xl border border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50 flex items-center justify-center transition-all shadow-2xs"
                 title="Continue with Apple"
               >
                 <svg className="w-5 h-5 fill-neutral-900" viewBox="0 0 24 24">
