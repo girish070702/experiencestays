@@ -123,15 +123,14 @@ function AccountSuspendedContent() {
       {/* Top Header */}
       <header className="h-20 border-b border-neutral-200/80 px-6 sm:px-12 flex items-center justify-between bg-white shrink-0">
         <Link href="/" className="flex items-center gap-2">
-          <div className="relative w-32 h-8">
-            <Image
-              src="/images/logo.png"
-              alt="Experience Stays Logo"
-              fill
-              className="object-contain object-left"
-              priority
-            />
-          </div>
+          <Image
+            src="/images/full-logo.png"
+            alt="Experience Stays Logo"
+            width={160}
+            height={40}
+            className="h-9 w-auto object-contain"
+            priority
+          />
         </Link>
 
         {view === 'STATEMENT' ? (
