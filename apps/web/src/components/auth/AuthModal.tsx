@@ -410,7 +410,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </h2>
 
             {/* Form */}
-            <form onSubmit={handleRequestOtp} className="w-full space-y-4">
+            <form onSubmit={handleRequestOtp} className="w-full space-y-3">
               <div>
                 <input
                   type="text"
@@ -418,8 +418,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="Phone number or email"
                   required
-                  className="w-full px-4 py-3.5 rounded-xl border border-neutral-300 focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 text-neutral-900 text-sm outline-none transition-all placeholder:text-neutral-400"
+                  className="w-full px-4 py-3.5 rounded-xl border border-neutral-300 focus:outline-none focus:border-[#e51d53] focus:ring-1 focus:ring-[#e51d53] text-neutral-900 text-sm outline-none transition-all placeholder:text-neutral-400"
                 />
+                {identifier.length > 0 && (
+                  <p className="mt-2.5 text-[11.5px] leading-relaxed text-neutral-500 transition-all">
+                    We&apos;ll send a confirmation code by text or email. Message and data rates apply.{' '}
+                    <span className="underline cursor-pointer hover:text-neutral-800 font-medium">Privacy Policy</span>
+                  </p>
+                )}
               </div>
 
               <button
