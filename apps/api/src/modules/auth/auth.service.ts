@@ -490,6 +490,54 @@ export class AuthService {
     }));
   }
 
+  /**
+   * Phase 02.4: Admin block / unblock user
+   */
+  async updateUserStatusForAdmin(userId: string, status: UserStatus): Promise<any> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found.`);
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { status: status as any },
+    });
+
+    return {
+      id: updated.id,
+      email: updated.email,
+      firstName: updated.firstName,
+      lastName: updated.lastName,
+      status: updated.status,
+    };
+  }
+
+  /**
+   * Phase 02.4: Admin soft delete user
+   */
+  async deleteUserForAdmin(userId: string): Promise<any> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found.`);
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        status: 'DELETED' as any,
+        deletedAt: new Date(),
+      },
+    });
+
+    return {
+      id: updated.id,
+      email: updated.email,
+      status: updated.status,
+      deletedAt: updated.deletedAt,
+    };
+  }
+
   // --------------------------------------------------------------------------
   // PRIVATE HELPERS
   // --------------------------------------------------------------------------

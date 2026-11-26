@@ -14,6 +14,12 @@ import {
   Phone,
   UserCheck,
   Loader2,
+  Ban,
+  Trash2,
+  Unlock,
+  AlertTriangle,
+  X,
+  UserX,
 } from 'lucide-react';
 
 interface PlatformUser {
@@ -35,6 +41,14 @@ export default function AdminUsersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Action Confirmation Modal State
+  const [actionModal, setActionModal] = useState<{
+    type: 'BLOCK' | 'UNBLOCK' | 'DELETE';
+    user: PlatformUser;
+  } | null>(null);
+  const [isActionLoading, setIsActionLoading] = useState(false);
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -70,6 +84,71 @@ export default function AdminUsersPage() {
       setErrorMsg(err.message || 'Failed to load users list.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleToggleBlock = async (user: PlatformUser) => {
+    const newStatus = user.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
+    setIsActionLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      const res = await fetch(`${apiUrl}/auth/admin/users/${user.id}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.message || 'Failed to update user status.');
+      }
+
+      setSuccessMsg(`User ${user.firstName} ${user.lastName} has been ${newStatus === 'SUSPENDED' ? 'blocked' : 'unblocked'} successfully.`);
+      setTimeout(() => setSuccessMsg(null), 5000);
+      setActionModal(null);
+      await fetchUsers();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Action failed.');
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
+
+  const handleDeleteUser = async (user: PlatformUser) => {
+    setIsActionLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      const res = await fetch(`${apiUrl}/auth/admin/users/${user.id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.message || 'Failed to delete user.');
+      }
+
+      setSuccessMsg(`User ${user.firstName} ${user.lastName} has been deleted successfully.`);
+      setTimeout(() => setSuccessMsg(null), 5000);
+      setActionModal(null);
+      await fetchUsers();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Delete failed.');
+    } finally {
+      setIsActionLoading(false);
     }
   };
 
@@ -183,6 +262,23 @@ export default function AdminUsersPage() {
             </span>
           </div>
 
+          {/* Success Notification Banner */}
+          {successMsg && (
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium flex items-center justify-between animate-fade-in">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span>{successMsg}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSuccessMsg(null)}
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-900"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {/* Error Message */}
           {errorMsg && (
             <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
@@ -215,6 +311,7 @@ export default function AdminUsersPage() {
                       <th className="py-3.5 px-6">Roles</th>
                       <th className="py-3.5 px-6">Status</th>
                       <th className="py-3.5 px-6">Registered Date</th>
+                      <th className="py-3.5 px-6 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100">
@@ -273,10 +370,22 @@ export default function AdminUsersPage() {
                         </td>
 
                         <td className="py-4 px-6">
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            {user.status}
-                          </span>
+                          {user.status === 'ACTIVE' ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                              ACTIVE
+                            </span>
+                          ) : user.status === 'SUSPENDED' ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
+                              <Ban className="w-3 h-3 text-rose-600" />
+                              BLOCKED
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-600 bg-neutral-100 px-2.5 py-0.5 rounded-full border border-neutral-200">
+                              <UserX className="w-3 h-3 text-neutral-400" />
+                              DELETED
+                            </span>
+                          )}
                         </td>
 
                         <td className="py-4 px-6 text-xs text-neutral-500">
@@ -288,6 +397,46 @@ export default function AdminUsersPage() {
                             minute: '2-digit',
                           })}
                         </td>
+
+                        <td className="py-4 px-6 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            {/* Block / Unblock Button */}
+                            {user.status === 'SUSPENDED' ? (
+                              <button
+                                type="button"
+                                onClick={() => setActionModal({ type: 'UNBLOCK', user })}
+                                className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                                title="Unblock user"
+                              >
+                                <Unlock className="w-3.5 h-3.5" />
+                                <span>Unblock</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={user.roles.includes('SUPER_ADMIN')}
+                                onClick={() => setActionModal({ type: 'BLOCK', user })}
+                                className="px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                                title={user.roles.includes('SUPER_ADMIN') ? 'Cannot block super admin' : 'Block user'}
+                              >
+                                <Ban className="w-3.5 h-3.5" />
+                                <span>Block</span>
+                              </button>
+                            )}
+
+                            {/* Delete Button */}
+                            <button
+                              type="button"
+                              disabled={user.roles.includes('SUPER_ADMIN')}
+                              onClick={() => setActionModal({ type: 'DELETE', user })}
+                              className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                              title={user.roles.includes('SUPER_ADMIN') ? 'Cannot delete super admin' : 'Delete user'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -298,6 +447,96 @@ export default function AdminUsersPage() {
 
         </main>
       </div>
+
+      {/* Action Confirmation Modal */}
+      {actionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-3xl w-full max-w-md p-6 sm:p-8 shadow-2xl border border-neutral-100 relative animate-scale-up">
+            <button
+              type="button"
+              onClick={() => setActionModal(null)}
+              className="absolute right-5 top-5 w-8 h-8 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-400 hover:text-neutral-800 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3.5 mb-4">
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+                actionModal.type === 'DELETE'
+                  ? 'bg-rose-100 text-rose-600'
+                  : actionModal.type === 'BLOCK'
+                  ? 'bg-amber-100 text-amber-600'
+                  : 'bg-emerald-100 text-emerald-600'
+              }`}>
+                {actionModal.type === 'DELETE' && <Trash2 className="w-6 h-6" />}
+                {actionModal.type === 'BLOCK' && <Ban className="w-6 h-6" />}
+                {actionModal.type === 'UNBLOCK' && <Unlock className="w-6 h-6" />}
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-neutral-900">
+                  {actionModal.type === 'DELETE' && 'Delete User Account'}
+                  {actionModal.type === 'BLOCK' && 'Block User Account'}
+                  {actionModal.type === 'UNBLOCK' && 'Unblock User Account'}
+                </h3>
+                <p className="text-xs text-neutral-500">
+                  {actionModal.user.firstName} {actionModal.user.lastName} ({actionModal.user.email})
+                </p>
+              </div>
+            </div>
+
+            <p className="text-sm text-neutral-600 leading-relaxed mb-6">
+              {actionModal.type === 'DELETE' && (
+                <>Are you sure you want to delete this user? Their account will be deactivated and permanently removed from active platform directories.</>
+              )}
+              {actionModal.type === 'BLOCK' && (
+                <>Are you sure you want to block this user? They will be immediately prevented from logging in, making bookings, or hosting listings.</>
+              )}
+              {actionModal.type === 'UNBLOCK' && (
+                <>Are you sure you want to unblock this user? Their account will be restored to active standing and they will regain login access.</>
+              )}
+            </p>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setActionModal(null)}
+                className="flex-1 py-3 rounded-xl border border-neutral-300 hover:bg-neutral-50 text-neutral-700 font-semibold text-sm transition-colors"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={isActionLoading}
+                onClick={() => {
+                  if (actionModal.type === 'DELETE') {
+                    handleDeleteUser(actionModal.user);
+                  } else {
+                    handleToggleBlock(actionModal.user);
+                  }
+                }}
+                className={`flex-1 py-3 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all ${
+                  actionModal.type === 'DELETE'
+                    ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
+                    : actionModal.type === 'BLOCK'
+                    ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
+                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
+                }`}
+              >
+                {isActionLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <>
+                    {actionModal.type === 'DELETE' && 'Yes, Delete'}
+                    {actionModal.type === 'BLOCK' && 'Yes, Block'}
+                    {actionModal.type === 'UNBLOCK' && 'Yes, Unblock'}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

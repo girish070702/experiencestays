@@ -2,6 +2,9 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
+  Delete,
+  Param,
   Body,
   Req,
   Res,
@@ -21,7 +24,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
-import { ApiResponse, AuthenticatedUser, RoleType } from '@experiencestays/types';
+import { ApiResponse, AuthenticatedUser, RoleType, UserStatus } from '@experiencestays/types';
 
 const REFRESH_TOKEN_COOKIE = 'experience_stays_refresh';
 
@@ -277,6 +280,43 @@ export class AuthController {
       statusCode: HttpStatus.OK,
       message: 'All platform users retrieved successfully',
       data: users,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Patch('admin/users/:id/status')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  async updateUserStatus(
+    @Param('id') id: string,
+    @Body('status') status: UserStatus,
+  ): Promise<ApiResponse<any>> {
+    const updated = await this.authService.updateUserStatusForAdmin(id, status);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: `User status successfully updated to ${status}`,
+      data: updated,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Delete('admin/users/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  async deleteUser(@Param('id') id: string): Promise<ApiResponse<any>> {
+    const deleted = await this.authService.deleteUserForAdmin(id);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'User successfully deleted',
+      data: deleted,
       meta: {
         timestamp: new Date().toISOString(),
       },
