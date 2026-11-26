@@ -38,6 +38,7 @@ function LoginFormContent() {
   const [tryAnotherWayModal, setTryAnotherWayModal] = useState<TryAnotherWayType>('NONE');
   const [identifier, setIdentifier] = useState('');
   const [otpCode, setOtpCode] = useState('');
+  const [isOtpFocused, setIsOtpFocused] = useState(true);
   const [devOtp, setDevOtp] = useState<string | null>(null);
   const [accountExists, setAccountExists] = useState(false);
   const [resendSuccess, setResendSuccess] = useState<string | null>(null);
@@ -484,7 +485,7 @@ function LoginFormContent() {
             We sent a code to <span className="text-neutral-900 font-medium">{identifier}</span>.
           </p>
 
-          {/* Clean 6-Digit Dash Box (Matching Reference Image 1) */}
+          {/* Clean 6-Digit Dash Box (Matching Reference with Blinking Active Caret) */}
           <div className="relative w-full max-w-[280px] mx-auto">
             <input
               type="tel"
@@ -492,6 +493,8 @@ function LoginFormContent() {
               maxLength={6}
               value={otpCode}
               onChange={(e) => handleOtpChange(e.target.value)}
+              onFocus={() => setIsOtpFocused(true)}
+              onBlur={() => setIsOtpFocused(false)}
               autoFocus
               className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10"
               aria-label="6-digit confirmation code"
@@ -499,9 +502,17 @@ function LoginFormContent() {
             <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl sm:text-2xl text-neutral-900 select-none bg-white">
               {[0, 1, 2, 3, 4, 5].map((idx) => {
                 const char = otpCode[idx];
+                const isActive = isOtpFocused && idx === otpCode.length && otpCode.length < 6;
+
                 return (
-                  <span key={idx} className="w-4 text-center font-medium">
-                    {char ? char : '-'}
+                  <span key={idx} className="relative w-4 h-7 flex items-center justify-center font-medium">
+                    {char ? (
+                      <span>{char}</span>
+                    ) : isActive ? (
+                      <span className="w-[2px] h-5 sm:h-6 bg-neutral-900 rounded-full animate-caret inline-block" />
+                    ) : (
+                      <span className="text-neutral-400 font-normal">-</span>
+                    )}
                   </span>
                 );
               })}

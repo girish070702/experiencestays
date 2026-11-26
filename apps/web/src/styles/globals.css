@@ -23,3 +23,18 @@ body {
   align-items: center;
   justify-content: center;
 }
+
+/* Blinking cursor stick for OTP and code inputs */
+@keyframes caret-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.animate-caret {
+  animation: caret-blink 0.9s ease-in-out infinite;
+}
+
