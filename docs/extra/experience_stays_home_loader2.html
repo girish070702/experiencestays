@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experience Stays – Home Loader</title>
+<style>
+  :root { --orange: #A94708; --navy: #061F43; }
+  * { box-sizing: border-box; }
+  html, body { width:100%; height:100%; margin:0; }
+  body { display:grid; place-items:center; background:#fff; }
+  .loader {
+    display:block;
+    width:min(76vw, 76vh, 360px);
+    height:auto;
+    overflow:visible;
+    transform:translateY(-8px);
+  }
+
+  /* Roof draws as a single connected outline. */
+  .roof {
+    fill:none;
+    stroke:var(--orange);
+    stroke-width:23;
+    stroke-linecap:butt;
+    stroke-linejoin:round;
+    stroke-dasharray:1;
+    stroke-dashoffset:1;
+    animation:roofDraw 3.8s cubic-bezier(.42,0,.22,1) infinite;
+  }
+
+  /* Chimney is a solid silhouette, tucked behind the sloping roof. */
+  .chimney {
+    fill:var(--orange);
+    opacity:0;
+    animation:chimneyIn 3.8s ease-out infinite;
+  }
+
+  .windows {
+    fill:var(--orange);
+    opacity:0;
+    transform-box:fill-box;
+    transform-origin:center;
+    animation:windowsIn 3.8s cubic-bezier(.2,.8,.2,1) infinite;
+  }
+
+  /* Filled navy wave: reveal the entire shape, never mask its top edge. */
+  .wave {
+    fill:var(--navy);
+    clip-path:inset(0 100% 0 0);
+    animation:waveDraw 3.8s cubic-bezier(.35,0,.2,1) infinite;
+  }
+
+  @keyframes roofDraw {
+    0%,3% { stroke-dashoffset:1; }
+    43%,91% { stroke-dashoffset:0; }
+    100% { stroke-dashoffset:1; }
+  }
+  @keyframes chimneyIn {
+    0%,27% { opacity:0; }
+    42%,91% { opacity:1; }
+    100% { opacity:0; }
+  }
+  @keyframes windowsIn {
+    0%,37% { opacity:0; transform:scale(.84); }
+    49%,91% { opacity:1; transform:scale(1); }
+    100% { opacity:0; transform:scale(.84); }
+  }
+  @keyframes waveDraw {
+    0%,48% { clip-path:inset(0 100% 0 0); }
+    68%,91% { clip-path:inset(0 0 0 0); }
+    100% { clip-path:inset(0 100% 0 0); }
+  }
+
+  @media (prefers-reduced-motion:reduce) {
+    .roof { stroke-dashoffset:0; animation:none; }
+    .chimney,.windows { opacity:1; animation:none; }
+    .wave { clip-path:inset(0); animation:none; }
+  }
+</style>
+</head>
+<body>
+<svg class="loader" xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 512 512" role="img" aria-label="Experience Stays loading">
+  <!-- Chimney behind roof: its lower edge is hidden by the roof stroke. -->
+  <path class="chimney"
+        d="M354 216 V186 Q354 177 364 177 H378
+           Q388 177 388 186 V243 Z"/>
+
+  <!-- House roof and side walls. -->
+  <path class="roof" pathLength="1"
+        d="M96 304 L96 276
+           Q96 267 103 261
+           L244 145 Q256 135 268 145
+           L416 265 Q422 270 422 279
+           L422 298"/>
+
+  <!-- Four solid window panes. -->
+  <g class="windows">
+    <rect x="214" y="218" width="37" height="37" rx="9"/>
+    <rect x="262" y="218" width="37" height="37" rx="9"/>
+    <rect x="214" y="266" width="37" height="37" rx="9"/>
+    <rect x="262" y="266" width="37" height="37" rx="9"/>
+  </g>
+
+  <!-- Wave is drawn last and sits fully in front, with no clipping by the roof. -->
+  <path class="wave"
+        d="M72 346
+           C137 294 195 300 257 323
+           C322 347 374 355 440 322
+           C401 366 350 382 293 369
+           C214 351 150 313 72 346Z"/>
+</svg>
+</body>
+</html>

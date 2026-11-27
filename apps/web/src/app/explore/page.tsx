@@ -18,6 +18,7 @@ import {
   Sparkles,
   Mail,
   ChevronRight,
+  ArrowRight,
   ArrowLeft,
   Loader2,
   Check,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Footer } from '../../components/common/Footer';
 import { AuthModal } from '../../components/auth/AuthModal';
+import { ExperienceStaysLoader } from '../../components/common/ExperienceStaysLoader';
 
 function maskEmail(email?: string) {
   if (!email || typeof email !== 'string' || !email.includes('@')) {
@@ -79,6 +81,9 @@ function ExploreContent() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
   const [isHostFlow, setIsHostFlow] = useState(false);
+  const [isAdminView, setIsAdminView] = useState(false);
+  const [hasHostListing, setHasHostListing] = useState(false);
+  const [isSwitchingToHost, setIsSwitchingToHost] = useState(false);
 
   // Pure Text Celebration State (Clean overlay, tick icon, 3.5s duration)
   const [showThankYou, setShowThankYou] = useState(false);
@@ -86,19 +91,53 @@ function ExploreContent() {
   // Load user from localStorage
   useEffect(() => {
     try {
-      const storedUser = localStorage.getItem('currentUser');
-      const token = localStorage.getItem('accessToken');
-      if (storedUser && token) {
-        const parsed = JSON.parse(storedUser);
-        setCurrentUser(parsed);
-        if (parsed.email) {
-          setNewEmail(parsed.email);
+      const fromAdmin = searchParams.get('from') === 'admin';
+      if (fromAdmin) {
+        // Admin View Mode: explicitly navigated from the Super Admin portal!
+        const adminStored = localStorage.getItem('adminUser') || localStorage.getItem('currentUser');
+        if (adminStored) {
+          const parsed = JSON.parse(adminStored);
+          setCurrentUser(parsed);
+          setIsAdminView(true);
+          if (parsed.email) {
+            setNewEmail(parsed.email);
+          }
+          const storedListing =
+            localStorage.getItem('experience_stays_created_listing') ||
+            localStorage.getItem('experience_stays_host_drafts');
+          setHasHostListing(Boolean(storedListing));
+        }
+      } else {
+        // Standard Public Browsing Mode: independent from Admin portal!
+        setIsAdminView(false);
+        const storedUser = localStorage.getItem('currentUser');
+        const token = localStorage.getItem('accessToken');
+        if (storedUser && token) {
+          const parsed = JSON.parse(storedUser);
+          // If storedUser is a Super Admin (from prior test session), do not auto-force it on normal public browsing
+          if (parsed.roles?.includes('SUPER_ADMIN')) {
+            setCurrentUser(null);
+            setHasHostListing(false);
+          } else {
+            setCurrentUser(parsed);
+            if (parsed.email) {
+              setNewEmail(parsed.email);
+            }
+            const storedListing =
+              localStorage.getItem('experience_stays_created_listing') ||
+              localStorage.getItem('experience_stays_host_drafts');
+            setHasHostListing(Boolean(storedListing));
+          }
+        } else {
+          setCurrentUser(null);
+          setHasHostListing(false);
         }
       }
     } catch {
-      // Ignored
+      setCurrentUser(null);
+      setHasHostListing(false);
     }
-  }, []);
+  }, [searchParams]);
 
   // Check URL query param `?verified=true` (e.g. from /airlock page)
   useEffect(() => {
@@ -136,21 +175,44 @@ function ExploreContent() {
   const handleLogout = () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('currentUser');
+    if (isAdminView) {
+      setIsAdminView(false);
+      router.replace('/explore');
+    }
     setCurrentUser(null);
+    setHasHostListing(false);
     setIsMenuOpen(false);
   };
 
+  const isHostUser = Boolean(currentUser && hasHostListing);
+
   const handleBecomeAHostClick = () => {
+    // 1. If not logged in -> ALWAYS prompt login modal first
     if (!currentUser) {
-      router.push('/login?redirect_url=/become-a-host');
-    } else {
-      if (currentUser.isEmailVerified && currentUser.isPhoneVerified) {
+      setIsHostFlow(true);
+      setIsAuthModalOpen(true);
+      return;
+    }
+
+    // 2. If logged in AND user already created at least one listing -> switch to host
+    if (hasHostListing) {
+      setIsSwitchingToHost(true);
+      setTimeout(() => {
+        router.push('/hosting/listings');
+      }, 1200);
+      return;
+    }
+
+    // 3. If logged in BUT user has NOT created a listing yet -> proceed with become a host onboarding
+    if (currentUser.isEmailVerified && currentUser.isPhoneVerified) {
+      setIsSwitchingToHost(true);
+      setTimeout(() => {
         router.push('/become-a-host');
-      } else {
-        setIsHostFlow(true);
-        setAirlockStep('OPTIONS');
-        setIsVerificationModalOpen(true);
-      }
+      }, 1200);
+    } else {
+      setIsHostFlow(true);
+      setAirlockStep('OPTIONS');
+      setIsVerificationModalOpen(true);
     }
   };
 
@@ -289,6 +351,13 @@ function ExploreContent() {
   return (
     <div className="min-h-screen flex flex-col bg-white text-neutral-900 relative">
       
+      {/* Switching to Host Mode Loading Overlay */}
+      {isSwitchingToHost && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-white animate-fade-in">
+          <ExperienceStaysLoader size="md" text="Switching to host..." />
+        </div>
+      )}
+
       {/* BEAUTIFUL CELEBRATION OVERLAY (With clean backdrop opacity, tick icon, and 3.5s duration) */}
       {showThankYou && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/95 backdrop-blur-md animate-fade-in transition-all duration-500 select-none">
@@ -302,6 +371,36 @@ function ExploreContent() {
             <p className="text-sm sm:text-base text-neutral-600 font-normal">
               Your account is now fully verified. Welcome to Experience Stays!
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Super Admin Preview Bar (Ref: User Prompt - Clearly marks session arrived via Admin) */}
+      {isAdminView && (
+        <div className="w-full bg-gradient-to-r from-neutral-900 via-neutral-800 to-neutral-900 text-white px-4 sm:px-6 py-2 text-xs flex flex-wrap items-center justify-between border-b border-rose-500/30 shadow-xs z-50">
+          <div className="flex items-center gap-2">
+            <span className="flex h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
+            <span className="font-semibold text-rose-400">Admin Mode Active:</span>
+            <span className="text-neutral-300">Viewing public website as Super Administrator</span>
+          </div>
+          <div className="flex items-center gap-3 mt-1 sm:mt-0">
+            <Link
+              href="/admin/host-queries"
+              className="px-2.5 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-medium border border-rose-500/40 transition-colors flex items-center gap-1.5"
+            >
+              <span>Back to Admin Portal</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setIsAdminView(false);
+                router.replace('/explore');
+              }}
+              className="text-neutral-400 hover:text-white transition-colors underline text-xs cursor-pointer"
+            >
+              Exit Admin View
+            </button>
           </div>
         </div>
       )}
@@ -325,13 +424,13 @@ function ExploreContent() {
           {/* Right Header Navigation - 3 Separate Items (Ref Image 2 & 11) */}
           <div className="flex items-center gap-2.5 relative" ref={menuRef}>
             
-            {/* 1. "Become a host" Text Button */}
+            {/* 1. "Switch to host" / "Become a host" Button */}
             <button
               type="button"
               onClick={handleBecomeAHostClick}
               className="px-4 py-2 text-sm font-semibold text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 rounded-full transition-all touch-target"
             >
-              Become a host
+              {isHostUser ? 'Switch to host' : 'Become a host'}
             </button>
 
             {/* 2. Standalone Profile Avatar Circle */}
@@ -342,7 +441,7 @@ function ExploreContent() {
                   setIsHostFlow(false);
                   setIsAuthModalOpen(true);
                 } else {
-                  router.push('/users/profile');
+                  router.push(isAdminView ? '/users/profile?from=admin' : '/users/profile');
                 }
               }}
               className="w-10 h-10 rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95 focus:outline-none"
@@ -428,30 +527,59 @@ function ExploreContent() {
                       <Globe className="w-4 h-4 text-neutral-400" />
                     </button>
 
-                    <button
-                      type="button"
+                    <a
+                      href={isAdminView ? '/admin/help' : '/help'}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       onClick={() => setIsMenuOpen(false)}
                       className="w-full text-left px-4 py-2.5 text-neutral-700 hover:bg-neutral-50 flex items-center justify-between transition-colors"
                     >
-                      <span>Help Centre</span>
+                      <div className="flex items-center gap-2">
+                        <span>Help Centre</span>
+                        {isAdminView && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">
+                            Admin
+                          </span>
+                        )}
+                      </div>
                       <HelpCircle className="w-4 h-4 text-neutral-400" />
-                    </button>
+                    </a>
                   </div>
                 ) : (
                   /* STATE B: LOGGED IN GUEST */
                   <div className="flex flex-col">
                     <div className="px-4 py-2 border-b border-neutral-100">
-                      <p className="text-xs text-neutral-400">Signed in as</p>
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs text-neutral-400">Signed in as</p>
+                        {isAdminView && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">
+                            Super Admin
+                          </span>
+                        )}
+                      </div>
                       <p className="text-sm font-semibold text-neutral-900 truncate">
                         {currentUser.firstName} {currentUser.lastName}
                       </p>
                     </div>
 
+                    {isAdminView && (
+                      <div className="py-1 border-b border-neutral-100 bg-rose-50/50">
+                        <Link
+                          href="/admin/host-queries"
+                          onClick={() => setIsMenuOpen(false)}
+                          className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-100/60 font-semibold text-xs flex items-center justify-between transition-colors"
+                        >
+                          <span>Go to Admin Dashboard</span>
+                          <ArrowRight className="w-3.5 h-3.5 text-rose-500" />
+                        </Link>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
                         setIsMenuOpen(false);
-                        router.push('/users/profile');
+                        router.push(isAdminView ? '/users/profile?from=admin' : '/users/profile');
                       }}
                       className="w-full text-left px-4 py-2 text-neutral-800 hover:bg-neutral-50 font-medium flex items-center gap-2.5"
                     >
@@ -510,11 +638,11 @@ function ExploreContent() {
                       type="button"
                       onClick={() => {
                         setIsMenuOpen(false);
-                        router.push('/become-a-host');
+                        handleBecomeAHostClick();
                       }}
                       className="w-full text-left px-4 py-2 text-neutral-700 hover:bg-neutral-50"
                     >
-                      Become a host
+                      {isHostUser ? 'Switch to host' : 'Become a host'}
                     </button>
 
                     <button
@@ -534,6 +662,24 @@ function ExploreContent() {
                     </button>
 
                     <div className="h-px bg-neutral-100 my-1" />
+
+                    <a
+                      href={isAdminView ? '/admin/help' : '/help'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="w-full text-left px-4 py-2 text-neutral-700 hover:bg-neutral-50 flex items-center justify-between transition-colors"
+                    >
+                      <div className="flex items-center gap-2">
+                        <HelpCircle className="w-4 h-4 text-neutral-400" />
+                        <span>Help Centre</span>
+                      </div>
+                      {isAdminView && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">
+                          Admin
+                        </span>
+                      )}
+                    </a>
 
                     <button
                       type="button"
@@ -949,13 +1095,7 @@ function ExploreContent() {
 
 export default function ExplorePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-white flex items-center justify-center">
-          <Loader2 className="w-8 h-8 animate-spin text-rose-600" />
-        </div>
-      }
-    >
+    <Suspense fallback={<ExperienceStaysLoader size="lg" fullScreen text="Loading stays & experiences..." />}>
       <ExploreContent />
     </Suspense>
   );

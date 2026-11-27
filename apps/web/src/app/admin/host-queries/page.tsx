@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ApplicationDetailModal } from '../../../components/admin/ApplicationDetailModal';
 import { AdminSidebar } from '../../../components/admin/AdminSidebar';
+import { ExperienceStaysLoader } from '../../../components/common/ExperienceStaysLoader';
 import {
   Search,
   Eye,
@@ -39,7 +40,7 @@ export default function RequestedHostQueriesPage() {
     setIsLoading(true);
     setErrorMsg(null);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('adminAccessToken') || localStorage.getItem('accessToken')) : null;
     if (!token) {
       router.push('/admin/login');
       return;
@@ -54,7 +55,8 @@ export default function RequestedHostQueriesPage() {
       });
 
       if (res.status === 401 || res.status === 403) {
-        localStorage.removeItem('accessToken');
+        localStorage.removeItem('adminAccessToken');
+        localStorage.removeItem('adminUser');
         router.push('/admin/login');
         return;
       }
@@ -313,9 +315,8 @@ export default function RequestedHostQueriesPage() {
           {/* Data Table Container */}
           <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden flex-1 flex flex-col">
             {isLoading ? (
-              <div className="py-24 flex flex-col items-center justify-center text-neutral-400 gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-neutral-600" />
-                <span className="text-sm font-medium">Loading requested host queries...</span>
+              <div className="py-24 flex flex-col items-center justify-center">
+                <ExperienceStaysLoader size="md" text="Loading requested host queries..." />
               </div>
             ) : filteredQueries.length === 0 ? (
               <div className="py-24 flex flex-col items-center justify-center text-neutral-400 text-center px-4">

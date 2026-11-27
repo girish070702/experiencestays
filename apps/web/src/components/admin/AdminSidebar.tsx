@@ -11,6 +11,8 @@ import {
   Home,
   ChevronRight,
   AlertCircle,
+  BookOpen,
+  Inbox,
 } from 'lucide-react';
 
 export const AdminSidebar: React.FC = () => {
@@ -18,12 +20,13 @@ export const AdminSidebar: React.FC = () => {
   const router = useRouter();
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
+    localStorage.removeItem('adminAccessToken');
     localStorage.removeItem('adminUser');
+    localStorage.removeItem('accessToken');
     router.push('/admin/login');
   };
 
-  const navItems = [
+  const governanceItems = [
     {
       label: 'Requested Host Query',
       href: '/admin/host-queries',
@@ -41,6 +44,21 @@ export const AdminSidebar: React.FC = () => {
       href: '/admin/user-appeals',
       icon: AlertCircle,
       description: 'Review and adjudicate suspended user account appeals',
+    },
+  ];
+
+  const supportItems = [
+    {
+      label: 'Help Center',
+      href: '/admin/help-center',
+      icon: BookOpen,
+      description: 'Manage knowledge base articles and guides',
+    },
+    {
+      label: 'Queries',
+      href: '/admin/help-center/queries',
+      icon: Inbox,
+      description: 'Track inbound user help queries',
     },
   ];
 
@@ -72,39 +90,75 @@ export const AdminSidebar: React.FC = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="p-4 space-y-1.5">
-          <p className="px-3 text-[10px] uppercase font-bold tracking-wider text-neutral-400 mb-2">
-            Governance
-          </p>
+        <div className="p-4 space-y-4">
+          <div>
+            <p className="px-3 text-[10px] uppercase font-bold tracking-wider text-neutral-400 mb-2">
+              Governance
+            </p>
 
-          {navItems.map((item) => {
-            const isActive = pathname === item.href;
-            const Icon = item.icon;
+            <div className="space-y-1.5">
+              {governanceItems.map((item) => {
+                const isActive = pathname === item.href;
+                const Icon = item.icon;
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition-all ${isActive
-                  ? 'bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-lg shadow-rose-600/30 font-semibold'
-                  : 'text-neutral-300 hover:text-white hover:bg-white/5'
-                  }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
-                  <span>{item.label}</span>
-                </div>
-                {isActive && <ChevronRight className="w-4 h-4 text-white" />}
-              </Link>
-            );
-          })}
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${isActive
+                      ? 'bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-lg shadow-rose-600/30 font-semibold'
+                      : 'text-neutral-300 hover:text-white hover:bg-white/5'
+                      }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
+                      <span>{item.label}</span>
+                    </div>
+                    {isActive && <ChevronRight className="w-4 h-4 text-white" />}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <p className="px-3 text-[10px] uppercase font-bold tracking-wider text-neutral-400 mb-2">
+              Support
+            </p>
+
+            <div className="space-y-1.5">
+              {supportItems.map((item) => {
+                const isActive = pathname === item.href;
+                const Icon = item.icon;
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${isActive
+                      ? 'bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-lg shadow-rose-600/30 font-semibold'
+                      : 'text-neutral-300 hover:text-white hover:bg-white/5'
+                      }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
+                      <span>{item.label}</span>
+                    </div>
+                    {isActive && <ChevronRight className="w-4 h-4 text-white" />}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
       {/* Footer Info & Logout */}
       <div className="p-4 border-t border-white/10 space-y-2 relative z-10">
         <Link
-          href="/"
+          href="/explore?from=admin"
+          target="_blank"
+          rel="noopener noreferrer"
           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-300 hover:text-white hover:bg-white/10 transition-colors"
         >
           <Home className="w-4 h-4 text-neutral-400" />

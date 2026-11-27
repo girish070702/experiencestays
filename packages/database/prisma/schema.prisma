@@ -54,6 +54,7 @@ model User {
   hostApplications HostApplication[]
   profile          UserProfile?
   appeals          UserAppeal[]
+  helpQueries      HelpQuery[]
 
   @@map("users")
 }
@@ -126,6 +127,7 @@ model HostApplication {
   bedrooms             Int               @default(1)
   beds                 Int               @default(1)
   bathrooms            Float             @default(1.0)
+  hasBedroomLock       Boolean?          @default(false) @map("has_bedroom_lock")
   amenityIds           Json?             @map("amenity_ids") // Array of string ids
 
   // Media
@@ -229,3 +231,67 @@ model UserAppeal {
   @@index([userId])
   @@map("user_appeals")
 }
+
+// ============================================================================
+// PHASE 03.1: PUBLIC HELP CENTRE & QUERY DESK MODELS
+// ============================================================================
+
+enum HelpCategory {
+  GUEST
+  HOME_HOST
+  EXPERIENCE_HOST
+  SERVICE_HOST
+  TRAVEL_ADMIN
+}
+
+enum QueryStatus {
+  UNREAD
+  READ
+  RESOLVED
+  ARCHIVED
+}
+
+model HelpArticle {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title        String       @db.VarChar(255)
+  slug         String       @unique @db.VarChar(255)
+  category     HelpCategory @default(GUEST)
+  coverImage   String       @map("cover_image") @db.VarChar(500)
+  excerpt      String       @db.VarChar(500)
+  content      String       @db.Text
+  readingTime  Int          @default(3) @map("reading_time")
+  isPublished  Boolean      @default(true) @map("is_published")
+  displayOrder Int          @default(0) @map("display_order")
+  viewsCount   Int          @default(0) @map("views_count")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([category, isPublished])
+  @@index([slug])
+  @@map("help_articles")
+}
+
+model HelpQuery {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referenceNumber String       @unique @map("reference_number") @db.VarChar(50)
+  userId          String?      @map("user_id") @db.Uuid
+  name            String       @db.VarChar(150)
+  email           String       @db.VarChar(255)
+  phone           String?      @db.VarChar(50)
+  category        HelpCategory @default(GUEST)
+  subject         String       @db.VarChar(255)
+  message         String       @db.Text
+  status          QueryStatus  @default(UNREAD)
+  internalNotes   String?      @map("internal_notes") @db.Text
+  resolvedAt      DateTime?    @map("resolved_at") @db.Timestamptz
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([category])
+  @@index([createdAt])
+  @@map("help_queries")
+}
+

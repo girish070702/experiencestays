@@ -103,6 +103,6 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  @ArrayMaxSize(20)
+  @ArrayMaxSize(16)
   interests?: string[];
 }

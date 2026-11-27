@@ -39,7 +39,7 @@ export default function AdminLoginPage() {
       }
 
       if (json.data?.accessToken) {
-        localStorage.setItem('accessToken', json.data.accessToken);
+        localStorage.setItem('adminAccessToken', json.data.accessToken);
         localStorage.setItem('adminUser', JSON.stringify(json.data.user || {}));
       }
 

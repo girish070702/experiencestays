@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -37,4 +39,84 @@ body {
 .animate-caret {
   animation: caret-blink 0.9s ease-in-out infinite;
 }
+
+/* ==========================================================================
+   Experience Stays Official Brand Loader (Client Ref: experience_stays_home_loader2.html)
+   ========================================================================== */
+:root {
+  --loader-orange: #A94708;
+  --loader-navy: #061F43;
+}
+
+.es-loader-svg {
+  display: block;
+  overflow: visible;
+  transform: translateY(-8px);
+}
+
+/* Roof draws as a single connected outline */
+.es-loader-roof {
+  fill: none;
+  stroke: var(--loader-orange);
+  stroke-width: 23;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: esRoofDraw 3.8s cubic-bezier(.42, 0, .22, 1) infinite;
+}
+
+/* Chimney is a solid silhouette tucked behind the sloping roof */
+.es-loader-chimney {
+  fill: var(--loader-orange);
+  opacity: 0;
+  animation: esChimneyIn 3.8s ease-out infinite;
+}
+
+/* Four solid window panes */
+.es-loader-windows {
+  fill: var(--loader-orange);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: esWindowsIn 3.8s cubic-bezier(.2, .8, .2, 1) infinite;
+}
+
+/* Filled navy wave */
+.es-loader-wave {
+  fill: var(--loader-navy);
+  clip-path: inset(0 100% 0 0);
+  animation: esWaveDraw 3.8s cubic-bezier(.35, 0, .2, 1) infinite;
+}
+
+@keyframes esRoofDraw {
+  0%, 3% { stroke-dashoffset: 1; }
+  43%, 91% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 1; }
+}
+
+@keyframes esChimneyIn {
+  0%, 27% { opacity: 0; }
+  42%, 91% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes esWindowsIn {
+  0%, 37% { opacity: 0; transform: scale(.84); }
+  49%, 91% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(.84); }
+}
+
+@keyframes esWaveDraw {
+  0%, 48% { clip-path: inset(0 100% 0 0); }
+  68%, 91% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 100% 0 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-loader-roof { stroke-dashoffset: 0; animation: none; }
+  .es-loader-chimney, .es-loader-windows { opacity: 1; animation: none; }
+  .es-loader-wave { clip-path: inset(0); animation: none; }
+}
+
 

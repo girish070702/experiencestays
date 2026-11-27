@@ -43,6 +43,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const router = useRouter();
   const [step, setStep] = useState<ModalStep>('INITIAL');
   const [identifier, setIdentifier] = useState('');
+
+  // Enforce Universal 10-Digit Mobile Number Constraint on Numeric Input
+  const handleIdentifierChange = (val: string) => {
+    const hasLettersOrSymbols = /[a-zA-Z@]/.test(val);
+    if (!hasLettersOrSymbols) {
+      const digitsOnly = val.replace(/[^0-9]/g, '').slice(0, 10);
+      setIdentifier(digitsOnly);
+      return;
+    }
+    setIdentifier(val);
+  };
   const [otpCode, setOtpCode] = useState('');
   const [isOtpFocused, setIsOtpFocused] = useState(true);
   const [devOtp, setDevOtp] = useState<string | null>(null);
@@ -415,8 +426,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div>
                 <input
                   type="text"
+                  maxLength={!/[a-zA-Z@]/.test(identifier) ? 10 : 100}
                   value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
+                  onChange={(e) => handleIdentifierChange(e.target.value)}
                   placeholder="Phone number or email"
                   required
                   className="w-full px-4 py-3.5 rounded-xl border border-neutral-300 focus:outline-none focus:border-[#e51d53] focus:ring-1 focus:ring-[#e51d53] text-neutral-900 text-sm outline-none transition-all placeholder:text-neutral-400"

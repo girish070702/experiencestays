@@ -219,6 +219,19 @@ This section establishes non-negotiable negative constraints. Any implementation
 * **MUST NOT maintain conflicting UI patterns for identical user actions:** If a standard OTP verification pattern (`Confirm it's you`, 6-digit auto-advancing dash-box, resend link, and `Try another way`) is approved for authentication, that exact pattern MUST be universally and consistently used across all login pages, modal dialogs, and verification touchpoints.
 * **MUST NOT leave dead, commented-out JSX or orphaned handlers:** Remove obsolete state variables, unused test/demo cards, and legacy form handlers as soon as a design standard is established. Every UI surface must reflect the current approved design baseline.
 
+### 3.14 Zero Spelling Mistakes, Typographical Errors & Terminology Hygiene (MANDATORY)
+* **MUST NOT introduce spelling mistakes, typos, or grammatical errors:** Every single word rendered across the user interface—including page headings, navigation links, sidebar items, tab headers, buttons, form labels, input placeholders, tooltip texts, table column names, badge labels, modal dialogs, empty states, error messages, and success toasts—MUST be rigorously spell-checked and verified for correct grammar and orthography.
+* **Strict Terminology & Spelling Invariants:**
+  - Technical terms, domain categories, and UI labels must use accurate, standard English spelling (e.g., `Queries` — NEVER `Queiries` or `Querys`; `Help Centre` / `Help Center`; `Cancelled` / `Canceled`; `Suspended`; `Verification`; `Received`; `Privilege`; `Accommodation`).
+  - Component names, route paths, sidebar tabs, and API endpoints must use pristine spelling without phonetic shortcuts or typos (e.g., admin tab is explicitly `Queries`, endpoint is `/api/v1/help/queries`).
+* **Consistent Capitalization & Casing:** Maintain consistent Title Case or Sentence Case within identical visual tiers. Never mix lowercase and Title Case across parallel tabs, sidebar links, or dropdown actions.
+* **Mandatory Pre-Delivery Typo Audit:** Every engineer and AI agent MUST execute a comprehensive spelling and typographical review across all modified JSX/TSX files prior to completing any task.
+
+### 3.15 Mandatory Official Brand Loader Rule (`ExperienceStaysLoader`)
+* **MUST USE the official brand loader:** Whenever the website, portal, route transition, suspense boundary, full page, or main data section is in a loading state or taking time to load, you **MUST ALWAYS** use the official `ExperienceStaysLoader` component (`apps/web/src/components/common/ExperienceStaysLoader.tsx`, engineered directly from client asset `docs/extra/experience_stays_home_loader2.html`).
+* **MUST NOT use generic spinning circles or unbranded loaders:** Never use generic spinning circles (`<Loader2 className="animate-spin" />` or default unstyled wheels) for page transitions, root `loading.tsx`, Suspense fallbacks, or data view loading states.
+* **Button-level submission exception:** Compact inline button submission indicators (e.g., clicking 'Save' or 'Continue') may retain a small button-level spinner, but all view, route, modal, card, or page-level loading MUST use the official brand loader.
+
 ---
 
 ## 4. PROFESSIONAL UI DESIGN PROCESS
@@ -367,9 +380,12 @@ Interfaces must exhibit intentional spatial balance. Cluttered layouts overwhelm
 
 Typography conveys brand character, authority, and transactional legibility. Experience Stays enforces a strict typographic scale.
 
-### 8.1 Font Stack Baseline
-* **Primary Interface Font:** **Inter** or **Plus Jakarta Sans** (Clean, modern, highly legible sans-serif with excellent micro-hinting and numerical tabular figures `tnum` for financial tables).
-* **Editorial & Luxury Accents (Optional / Public PDP):** **Playfair Display** or **Lora** (Permitted strictly for high-end villa titles and editorial storytelling headers; never used for interface labels or tables).
+### 8.1 Font Stack Baseline — MANDATORY PORTAL-WIDE FONT
+* **Primary Portal-Wide Font:** **Plus Jakarta Sans / Airbnb Cereal VF** (`'Plus Jakarta Sans', 'Airbnb Cereal VF', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif`).
+  - **Mandatory Portal Rule:** This exact geometric sans-serif typeface (matching Airbnb Cereal's round geometry, friendly open counterforms, tall x-height, and clean modern aesthetic) MUST be used across the entire Experience Stays application—including all public pages, host onboarding wizards, exploration feeds, checkout funnels, modals, cards, tabs, and admin desks.
+  - **Fallback Stack:** `Plus Jakarta Sans`, `Airbnb Cereal VF`, `Inter`, `system-ui`, `-apple-system`, `BlinkMacSystemFont`, `sans-serif`.
+  - **Agent Enforcement:** AI agents MUST enforce this font stack across all UI components and styling. Never use generic browser serif or unstyled system fonts.
+* **Editorial & Luxury Accents (Optional / Public PDP):** **Playfair Display** or **Lora** (Permitted strictly for high-end villa titles and editorial storytelling headers; never used for interface labels, form inputs, or tables).
 
 ### 8.2 Typographic Hierarchy Scale Specification
 

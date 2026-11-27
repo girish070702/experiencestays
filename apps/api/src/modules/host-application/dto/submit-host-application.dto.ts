@@ -132,6 +132,10 @@ export class SubmitHostApplicationDto {
   @IsOptional()
   bathrooms?: number;
 
+  @IsBoolean()
+  @IsOptional()
+  hasBedroomLock?: boolean;
+
   @IsArray()
   @IsOptional()
   amenityIds?: string[];

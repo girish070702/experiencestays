@@ -1,0 +1,381 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { Phone, Plus, LayoutGrid, Menu, ArrowRight, Check } from 'lucide-react';
+import { StepsToPublishDrawer } from '@/components/hosting/StepsToPublishDrawer';
+import { PhoneConfirmationModal } from '@/components/hosting/PhoneConfirmationModal';
+import { IdentityVerificationModal } from '@/components/hosting/IdentityVerificationModal';
+import { ExperienceStaysLoader } from '@/components/common/ExperienceStaysLoader';
+
+interface SavedListing {
+  id: string;
+  title: string;
+  category: string;
+  city: string;
+  state: string;
+  photoUrl?: string;
+  basePrice?: number;
+  status: string;
+  createdAt: string;
+}
+
+/**
+ * Host Listings Dashboard Page (Image 12 Parity)
+ * Rendered after listing creation, providing management view of host properties.
+ */
+export default function HostListingsPage() {
+  const router = useRouter();
+  const [listing, setListing] = useState<SavedListing | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
+  const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);
+  const [isIdentityModalOpen, setIsIdentityModalOpen] = useState<boolean>(false);
+  const [isPhoneConfirmed, setIsPhoneConfirmed] = useState<boolean>(false);
+  const [isIdentityVerified, setIsIdentityVerified] = useState<boolean>(false);
+  const [isSwitchingToTravelling, setIsSwitchingToTravelling] = useState<boolean>(false);
+
+  const handleSwitchToTravelling = () => {
+    setIsSwitchingToTravelling(true);
+    setTimeout(() => {
+      router.push('/explore');
+    }, 1200);
+  };
+
+  useEffect(() => {
+    // Check verification status from storage
+    try {
+      const phoneSaved = localStorage.getItem('experience_stays_host_phone_confirmed');
+      if (phoneSaved === 'true') {
+        setIsPhoneConfirmed(true);
+      }
+      const idSaved = localStorage.getItem('experience_stays_host_identity_verified');
+      if (idSaved === 'true') {
+        setIsIdentityVerified(true);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    // Read the most recently published or saved listing draft
+    try {
+      const stored = localStorage.getItem('experience_stays_created_listing');
+      if (stored) {
+        setListing(JSON.parse(stored));
+        return;
+      }
+
+      // Check draft storage fallback
+      const draftsJson = localStorage.getItem('experience_stays_host_drafts');
+      if (draftsJson) {
+        const drafts = JSON.parse(draftsJson);
+        const keys = Object.keys(drafts);
+        if (keys.length > 0) {
+          const lastKey = keys[keys.length - 1];
+          if (lastKey && drafts[lastKey]) {
+            const d = drafts[lastKey];
+            const firstPhoto =
+              typeof d.photos?.[0] === 'string'
+                ? d.photos[0]
+                : d.photos?.[0]?.url || d.photoUrl;
+            setListing({
+              id: d.listingId || 'EXP-101',
+              title: d.title || 'yejsnsa nasb nas kjbfj',
+              category: d.category || 'Home',
+              city: d.address?.city || 'Jaipur',
+              state: d.address?.state || 'Rajasthan',
+              photoUrl: firstPhoto,
+              basePrice: d.basePrice || 2034,
+              status: 'Action required',
+              createdAt: new Date().toISOString(),
+            });
+            return;
+          }
+        }
+      }
+
+      // Default mock listing matching Image 12 exactly
+      setListing({
+        id: 'EXP-101',
+        title: 'yejsnsa nasb nas kjbfj',
+        category: 'Home',
+        city: 'Jaipur',
+        state: 'Rajasthan',
+        status: 'Action required',
+        createdAt: new Date().toISOString(),
+      });
+    } catch {
+      // Fallback
+      setListing({
+        id: 'EXP-101',
+        title: 'yejsnsa nasb nas kjbfj',
+        category: 'Home',
+        city: 'Jaipur',
+        state: 'Rajasthan',
+        status: 'Action required',
+        createdAt: new Date().toISOString(),
+      });
+    }
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-white text-neutral-900 flex flex-col font-sans relative">
+      {/* Switching to Travelling Mode Loading Overlay */}
+      {isSwitchingToTravelling && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-white animate-fade-in">
+          <ExperienceStaysLoader size="md" text="Switching to travelling..." />
+        </div>
+      )}
+
+      {/* Top Navigation Bar (Image 12 Parity) */}
+      <header className="w-full border-b border-neutral-200 bg-white sticky top-0 z-40 px-6 sm:px-12 py-3 flex items-center justify-between">
+        {/* Left Brand Logo (Our Official Brand Logo - Image 1 Parity) */}
+        <Link href="/" className="flex items-center group">
+          <Image
+            src="/images/full-logo.png"
+            alt="Experience Stays"
+            width={180}
+            height={44}
+            className="h-10 w-auto object-contain transition-transform group-hover:scale-105"
+            priority
+          />
+        </Link>
+
+        {/* Center Tabs with Active Indicator (Image 12 Parity) */}
+        <nav className="hidden md:flex items-center gap-8 h-full">
+          <button
+            type="button"
+            className="text-sm font-medium text-neutral-600 hover:text-black py-2 cursor-pointer transition-colors"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            className="text-sm font-medium text-neutral-600 hover:text-black py-2 cursor-pointer transition-colors"
+          >
+            Calendar
+          </button>
+          <button
+            type="button"
+            className="text-sm font-semibold text-neutral-900 relative py-2 cursor-pointer"
+          >
+            <span>Listings</span>
+            <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-neutral-900 rounded-full" />
+          </button>
+          <button
+            type="button"
+            className="text-sm font-medium text-neutral-600 hover:text-black py-2 cursor-pointer transition-colors"
+          >
+            Messages
+          </button>
+        </nav>
+
+        {/* Right Header Navigation - 3 Separate Items (Image 3 Parity) */}
+        <div className="flex items-center gap-2.5">
+          {/* 1. "Switch to travelling" Link */}
+          <button
+            type="button"
+            onClick={handleSwitchToTravelling}
+            className="px-4 py-2 text-sm font-semibold text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 rounded-full transition-all cursor-pointer"
+          >
+            Switch to travelling
+          </button>
+
+          {/* 2. Standalone Profile Avatar Circle */}
+          <Link
+            href="/users/profile"
+            className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 font-bold text-sm flex items-center justify-center transition-all hover:scale-105 active:scale-95 uppercase select-none shadow-xs"
+            title="Profile"
+          >
+            G
+          </Link>
+
+          {/* 3. Standalone Hamburger Menu Circle */}
+          <button
+            type="button"
+            className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-800 transition-all hover:scale-105 active:scale-95 focus:outline-none cursor-pointer"
+            aria-label="Toggle menu"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Container */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 sm:px-12 py-8 flex flex-col">
+        {/* Top Notification Banner: Matching Image 7 & 9 Parity */}
+        {!isIdentityVerified && (
+          <div
+            onClick={() => setIsDrawerOpen(true)}
+            className="w-fit mx-auto mb-10 px-4 py-2.5 rounded-2xl bg-white border border-neutral-200 shadow-2xs hover:shadow-sm flex items-center gap-3.5 transition-all cursor-pointer select-none"
+          >
+            {!isPhoneConfirmed ? (
+              /* Phone number confirmation banner (Image 7 & 9 Parity) */
+              <>
+                <div className="w-10 h-10 rounded-2xl bg-[#ECE7DC] text-[#484848] flex items-center justify-center shrink-0">
+                  <Phone className="w-4 h-4 text-[#484848] stroke-[2.2]" />
+                </div>
+                <div className="flex flex-col text-left">
+                  <h4 className="text-[13px] sm:text-sm font-bold text-neutral-900 leading-tight">
+                    Confirm your phone number
+                  </h4>
+                  <p className="text-[11px] text-neutral-500 font-normal mt-0.5">
+                    Required to publish
+                  </p>
+                </div>
+              </>
+            ) : (
+              /* Image 2 Parity: Verify your identity banner */
+              <>
+                <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center shadow-2xs">
+                    <div className="w-5 h-5 rounded-full bg-[#E31C5F] text-white flex items-center justify-center shadow-xs">
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    </div>
+                  </div>
+                  {/* Black notification circle badge "2" */}
+                  <div className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-neutral-900 text-white font-bold text-[9px] flex items-center justify-center shadow">
+                    2
+                  </div>
+                </div>
+                <div className="flex flex-col text-left">
+                  <h4 className="text-[13px] sm:text-sm font-bold text-neutral-900 leading-tight">
+                    Verify your identity
+                  </h4>
+                  <p className="text-[11px] text-neutral-500 font-normal mt-0.5">
+                    Required to publish
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Section Heading & Action Icons (Image 7 Parity) */}
+        <div className="flex items-center justify-between mb-8">
+          <h1 className="text-2xl sm:text-[28px] font-bold text-neutral-900 tracking-tight">
+            Your listing
+          </h1>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Grid layout"
+              className="w-9 h-9 rounded-full border border-neutral-300 hover:border-neutral-900 flex items-center justify-center text-neutral-700 transition-colors cursor-pointer"
+            >
+              <svg viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4 text-neutral-700">
+                <rect x="2" y="3" width="12" height="4" rx="1" />
+                <rect x="2" y="9" width="12" height="4" rx="1" />
+              </svg>
+            </button>
+            <Link
+              href="/become-a-host"
+              aria-label="Create new listing"
+              className="w-9 h-9 rounded-full border border-neutral-300 hover:border-neutral-900 flex items-center justify-center text-neutral-700 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Listing Card (Image 12 Parity - Click navigates to Listing Editor) */}
+        {listing && (
+          <Link
+            href="/hosting/listings/editor"
+            className="block w-full max-w-sm rounded-3xl overflow-hidden group cursor-pointer text-left"
+          >
+            {/* Card Image Slot with Action Required Badge (Image 4 Parity) */}
+            <div className="relative aspect-[4/3] w-full min-h-[220px] rounded-3xl overflow-hidden bg-white border border-neutral-200 flex items-center justify-center">
+              {listing.photoUrl ? (
+                <img
+                  src={listing.photoUrl}
+                  alt={listing.title}
+                  className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
+                />
+              ) : (
+                /* Minimal House Wave Illustration matching Image 4 */
+                <div className="w-full h-full flex flex-col items-center justify-center bg-white p-6 sm:p-8">
+                  <svg viewBox="0 0 100 80" className="w-44 h-auto select-none" aria-hidden="true">
+                    {/* Roof */}
+                    <path
+                      d="M10 50L50 15l40 35h-8L50 24 18 50z"
+                      fill="#B84B12"
+                    />
+                    <path d="M72 32v-12h8v19z" fill="#B84B12" />
+                    {/* 4 Windows */}
+                    <rect x="34" y="38" width="9" height="9" rx="2" fill="#B84B12" />
+                    <rect x="47" y="38" width="9" height="9" rx="2" fill="#B84B12" />
+                    <rect x="34" y="50" width="9" height="9" rx="2" fill="#B84B12" />
+                    <rect x="47" y="50" width="9" height="9" rx="2" fill="#B84B12" />
+                    {/* Blue Ocean Wave at bottom */}
+                    <path
+                      d="M10 65c15 0 20-8 35-8s20 8 35 8 15-4 15-4v10H10z"
+                      fill="#0B2545"
+                    />
+                  </svg>
+                </div>
+              )}
+
+              {/* Action Required Red Indicator Badge (Image 4 Parity) */}
+              <div className="absolute top-3.5 left-3.5 bg-white/95 backdrop-blur-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-sm text-xs font-semibold text-neutral-900 select-none">
+                <div className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+                <span>Action required</span>
+              </div>
+            </div>
+
+            {/* Listing Title & Subtitle Info */}
+            <div className="mt-3">
+              <h3 className="text-sm font-semibold text-neutral-900 group-hover:underline">
+                {listing.title || 'yejsnsa nasb nas kjbfj'}
+              </h3>
+              <p className="text-xs text-neutral-500 mt-0.5">
+                {listing.category || 'Home'} in {listing.city || 'Jaipur'}, India
+              </p>
+            </div>
+          </Link>
+        )}
+      </main>
+
+      {/* Steps to Publish Sliding Drawer (Images 1 & 3 Parity) */}
+      <StepsToPublishDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        listingTitle={listing?.title || 'yejsnsa nasb nas kjbfj'}
+        isPhoneConfirmed={isPhoneConfirmed}
+        isIdentityVerified={isIdentityVerified}
+        onStartPhoneConfirmation={() => setIsPhoneModalOpen(true)}
+        onStartIdentityVerification={() => setIsIdentityModalOpen(true)}
+      />
+
+      {/* Phone Number Confirmation Modal (Image 2 + OTP Parity) */}
+      <PhoneConfirmationModal
+        isOpen={isPhoneModalOpen}
+        onClose={() => setIsPhoneModalOpen(false)}
+        onSuccess={(phone) => {
+          setIsPhoneConfirmed(true);
+          try {
+            localStorage.setItem('experience_stays_host_phone_confirmed', 'true');
+            localStorage.setItem('experience_stays_host_phone_number', phone);
+          } catch {
+            // Ignore
+          }
+        }}
+      />
+
+      {/* Identity Verification Modal (Images 5-12 Parity) */}
+      <IdentityVerificationModal
+        isOpen={isIdentityModalOpen}
+        onClose={() => setIsIdentityModalOpen(false)}
+        onSuccess={() => {
+          setIsIdentityVerified(true);
+          try {
+            localStorage.setItem('experience_stays_host_identity_verified', 'true');
+          } catch {
+            // Ignore
+          }
+        }}
+      />
+    </div>
+  );
+}

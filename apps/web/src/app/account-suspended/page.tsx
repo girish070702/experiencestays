@@ -13,6 +13,7 @@ import {
   Loader2,
   ArrowLeft,
 } from 'lucide-react';
+import { ExperienceStaysLoader } from '../../components/common/ExperienceStaysLoader';
 
 function AccountSuspendedContent() {
   const router = useRouter();
@@ -154,9 +155,8 @@ function AccountSuspendedContent() {
       {/* Main Body */}
       <main className="flex-1 max-w-2xl w-full mx-auto px-6 py-10 sm:py-16">
         {isLoading ? (
-          <div className="py-24 flex flex-col items-center justify-center text-neutral-400 gap-3">
-            <Loader2 className="w-8 h-8 animate-spin text-neutral-600" />
-            <p className="text-sm font-medium">Checking account status...</p>
+          <div className="py-24 flex flex-col items-center justify-center">
+            <ExperienceStaysLoader size="md" text="Checking account status..." />
           </div>
         ) : view === 'NOTICE' ? (
           /* Image 2: Your account has been removed Notice */

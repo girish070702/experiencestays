@@ -155,7 +155,13 @@ export class AuthService {
     }
 
     if (user.status !== UserStatus.ACTIVE) {
-      throw new ForbiddenException('Account is suspended or deactivated. Please contact support.');
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: 'Account is suspended or deactivated',
+        error: 'ACCOUNT_SUSPENDED',
+        email: user.email,
+        userId: user.id,
+      });
     }
 
     // Verify Argon2id password hash

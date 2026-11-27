@@ -60,6 +60,7 @@ export class HostApplicationService {
         bedrooms: dto.bedrooms || 1,
         beds: dto.beds || 1,
         bathrooms: dto.bathrooms || 1.0,
+        hasBedroomLock: dto.hasBedroomLock !== undefined ? dto.hasBedroomLock : false,
         amenityIds: dto.amenityIds ? dto.amenityIds : [],
         photos: dto.photos as any,
         bookingType: dto.bookingType || 'MANUAL_REVIEW',

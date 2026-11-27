@@ -8,11 +8,11 @@ export const metadata: Metadata = {
   keywords: ['stays', 'villas', 'vacation rentals', 'homestays', 'experience stays'],
   icons: {
     icon: [
-      { url: '/images/half-logo.png', type: 'image/png' },
       { url: '/icon.png', type: 'image/png' },
+      { url: '/favicon.ico' },
     ],
-    shortcut: '/images/half-logo.png',
-    apple: '/images/half-logo.png',
+    shortcut: '/icon.png',
+    apple: '/apple-icon.png',
   },
 };
 

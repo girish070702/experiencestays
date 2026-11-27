@@ -55,10 +55,12 @@ The following 6 documents must be opened, read, and analyzed in full upon receiv
 
 In addition to the global files above, the following domain specifications MUST be read in full before modifying relevant code:
 
-#### A. Frontend & UI Tasks ➔ Read `skills/UI_Guid.md`
+#### A. Frontend & UI Tasks ➔ Read `skills/UI_Guid.md` (STRICTLY COMPULSORY ON EVERY UI TURN)
 * **Path:** `d:\experiencestays\skills\UI_Guid.md`
-* **Trigger:** Modifying or creating any page, layout, section, component, modal, dropdown, tab, button, input, font, color, spacing, animation, or responsive layout.
-* **The "One-Button Rule":** Even if the user requests changing the text or padding of a single button, **READ THE ENTIRE `UI_Guid.md` FIRST**.
+* **Trigger:** Modifying or creating any page, layout, section, component, modal, dropdown, tab, button, input, font, icon, color, spacing, animation, or responsive layout.
+* **The "One-Button Rule" (Mandatory Pre-Flight Requirement):** Even if the user requests changing the text or padding of a single button or tweaking an icon, **YOU MUST READ AND OBSERVE THE ENTIRE `UI_Guid.md` FIRST BEFORE WRITING OR TOUCHING ANY CODE**. No UI work may begin without loading and obeying `UI_Guid.md`.
+* **Portal-Wide Font Mandate:** Enforce the official portal-wide geometric sans font: **Plus Jakarta Sans / Airbnb Cereal VF** across all typography, headings, cards, and buttons.
+* **Iconography & Symbol Parity:** Never reuse generic icons (like generic Home or Compass icons) across different property categories or features. Always provide tailored, matched vector iconography with crisp stroke weights (matching Airbnb reference standards).
 * **Enforce:** Design tokens, WCAG 2.2 AA contrast, 44px mobile touch targets, zero horizontal scrollbars (375px, 768px, 1280px), and complete states (initial, loading skeleton, empty, error).
 
 #### B. Database & Schema Tasks ➔ Read `docs/Database_Schema.md`

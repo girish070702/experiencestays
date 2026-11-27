@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { AdminSidebar } from '../../../components/admin/AdminSidebar';
+import { ExperienceStaysLoader } from '../../../components/common/ExperienceStaysLoader';
 import {
   AlertCircle,
   Search,
@@ -53,7 +54,7 @@ export default function AdminUserAppealsPage() {
     setIsLoading(true);
     setErrorMsg(null);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('adminAccessToken') || localStorage.getItem('accessToken')) : null;
     if (!token) {
       router.push('/admin/login');
       return;
@@ -68,7 +69,8 @@ export default function AdminUserAppealsPage() {
       });
 
       if (res.status === 401 || res.status === 403) {
-        localStorage.removeItem('accessToken');
+        localStorage.removeItem('adminAccessToken');
+        localStorage.removeItem('adminUser');
         router.push('/admin/login');
         return;
       }
@@ -91,7 +93,7 @@ export default function AdminUserAppealsPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('adminAccessToken') || localStorage.getItem('accessToken')) : null;
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
       const res = await fetch(`${apiUrl}/auth/admin/appeals/${appealId}/review`, {
@@ -303,9 +305,8 @@ export default function AdminUserAppealsPage() {
           {/* Appeals Table */}
           <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden flex-1 flex flex-col">
             {isLoading ? (
-              <div className="py-24 flex flex-col items-center justify-center text-neutral-400 gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-neutral-600" />
-                <p className="text-sm font-medium">Loading user appeals...</p>
+              <div className="py-24 flex flex-col items-center justify-center">
+                <ExperienceStaysLoader size="md" text="Loading user appeals..." />
               </div>
             ) : filteredAppeals.length === 0 ? (
               <div className="py-24 text-center text-neutral-400 space-y-2">
