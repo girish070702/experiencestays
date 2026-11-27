@@ -46,6 +46,7 @@ interface ListingDetails {
 
 export default function ListingEditorPage() {
   const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<'space' | 'arrival'>('space');
   const [isPreviewOpen, setIsPreviewOpen] = useState<boolean>(false);
   const [isStepsDrawerOpen, setIsStepsDrawerOpen] = useState<boolean>(false);
@@ -83,6 +84,23 @@ export default function ListingEditorPage() {
   });
 
   useEffect(() => {
+    // 1. Strict Auth Gate: user must be logged in
+    let user: any = null;
+    try {
+      const storedUser = localStorage.getItem('currentUser');
+      const token = localStorage.getItem('accessToken');
+      if (storedUser && token) {
+        user = JSON.parse(storedUser);
+        setCurrentUser(user);
+      } else {
+        router.push('/login?redirect_url=/hosting/listings/editor');
+        return;
+      }
+    } catch {
+      router.push('/login?redirect_url=/hosting/listings/editor');
+      return;
+    }
+
     try {
       const phoneSaved = localStorage.getItem('experience_stays_host_phone_confirmed');
       if (phoneSaved === 'true') setIsPhoneConfirmed(true);
@@ -90,50 +108,50 @@ export default function ListingEditorPage() {
       if (idSaved === 'true') setIsIdentityVerified(true);
     } catch {}
 
+    // 2. Load user-scoped listing only
     try {
-      const stored = localStorage.getItem('experience_stays_created_listing');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        setListing((prev) => ({
-          ...prev,
-          title: parsed.title || prev.title,
-          category: parsed.category ? `Entire place · ${parsed.category}` : prev.category,
-          city: parsed.city || prev.city,
-          state: parsed.state || prev.state,
-          basePrice: parsed.basePrice || prev.basePrice,
-          photos: parsed.photos || (parsed.photoUrl ? [{ url: parsed.photoUrl }] : []),
-        }));
-        return;
-      }
+      const userKey = user?.id || user?.email || user?.phone;
+      const userListingKey = userKey ? `experience_stays_created_listing_${userKey}` : null;
+      let userListingJson = userListingKey ? localStorage.getItem(userListingKey) : null;
 
-      const draftsJson = localStorage.getItem('experience_stays_host_drafts');
-      if (draftsJson) {
-        const drafts = JSON.parse(draftsJson);
-        const keys = Object.keys(drafts);
-        if (keys.length > 0) {
-          const lastKey = keys[keys.length - 1];
-          if (lastKey && drafts[lastKey]) {
-            const d = drafts[lastKey];
-            setListing((prev) => ({
-              ...prev,
-              title: d.title || prev.title,
-              category: d.category ? `Entire place · ${d.category}` : prev.category,
-              city: d.address?.city || prev.city,
-              state: d.address?.state || prev.state,
-              basePrice: d.basePrice || prev.basePrice,
-              guests: d.capacity?.guests || prev.guests,
-              bedrooms: d.capacity?.bedrooms || prev.bedrooms,
-              beds: d.capacity?.beds || prev.beds,
-              bathrooms: d.capacity?.bathrooms || prev.bathrooms,
-              description: d.description || prev.description,
-              amenities: d.amenities?.length ? d.amenities : prev.amenities,
-              photos: d.photos?.length ? d.photos : prev.photos,
-            }));
-          }
+      let foundListing: any = null;
+      if (userListingJson) {
+        foundListing = JSON.parse(userListingJson);
+      } else {
+        const globalStored = localStorage.getItem('experience_stays_created_listing');
+        if (globalStored) {
+          try {
+            const parsed = JSON.parse(globalStored);
+            if (
+              (parsed.userId && user?.id && parsed.userId === user.id) ||
+              (parsed.userEmail && user?.email && parsed.userEmail === user.email)
+            ) {
+              foundListing = parsed;
+            }
+          } catch {}
         }
       }
-    } catch {}
-  }, []);
+
+      if (foundListing) {
+        setListing((prev) => ({
+          ...prev,
+          title: foundListing.title || prev.title,
+          category: foundListing.category ? `Entire place · ${foundListing.category}` : prev.category,
+          city: foundListing.city || prev.city,
+          state: foundListing.state || prev.state,
+          basePrice: foundListing.basePrice || prev.basePrice,
+          photos: foundListing.photos || (foundListing.photoUrl ? [{ url: foundListing.photoUrl }] : []),
+        }));
+      } else {
+        // User has no listing -> redirect to become a host
+        router.push('/become-a-host');
+        return;
+      }
+    } catch {
+      router.push('/become-a-host');
+      return;
+    }
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-white text-neutral-900 flex flex-col font-sans relative">
@@ -204,7 +222,11 @@ export default function ListingEditorPage() {
             className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 font-bold text-sm flex items-center justify-center transition-all hover:scale-105 active:scale-95 uppercase select-none shadow-xs"
             title="Profile"
           >
-            G
+            {currentUser?.firstName
+              ? currentUser.firstName.charAt(0).toUpperCase()
+              : currentUser?.email
+              ? currentUser.email.charAt(0).toUpperCase()
+              : 'G'}
           </Link>
 
           {/* 3. Standalone Hamburger Menu Circle */}

@@ -232,41 +232,83 @@ export default function BecomeAHostDynamicStepPage({
         throw new Error(data.message || 'Submission failed. Please verify your details.');
       }
 
-      // Success: store created listing and route to /hosting/listings (Image 12 Parity)
+      // Success: store created listing user-scoped and route to /hosting/listings (Image 12 Parity)
       removeListingDraft(listingId);
       if (typeof window !== 'undefined') {
+        let userId = '';
+        let userEmail = '';
+        let userKey = 'anonymous';
+        try {
+          const u = localStorage.getItem('currentUser');
+          if (u) {
+            const parsedUser = JSON.parse(u);
+            userId = parsedUser.id || '';
+            userEmail = parsedUser.email || '';
+            userKey = parsedUser.id || parsedUser.email || parsedUser.phone || 'anonymous';
+          }
+        } catch {}
+
+        const createdListing = {
+          id: data.data?.applicationNumber || `HOST-${listingId.slice(-6)}`,
+          userId,
+          userEmail,
+          title: draft.title || 'yejsnsa nasb nas kjbfj',
+          category: draft.category || 'Home',
+          city: draft.address?.city || 'Jaipur',
+          state: draft.address?.state || 'Rajasthan',
+          photoUrl: draft.photos?.[0]?.url,
+          basePrice: draft.basePrice || 2034,
+          status: 'Action required',
+          createdAt: new Date().toISOString(),
+        };
+
+        localStorage.setItem(
+          `experience_stays_created_listing_${userKey}`,
+          JSON.stringify(createdListing)
+        );
         localStorage.setItem(
           'experience_stays_created_listing',
-          JSON.stringify({
-            id: data.data?.applicationNumber || `HOST-${listingId.slice(-6)}`,
-            title: draft.title || 'yejsnsa nasb nas kjbfj',
-            category: draft.category || 'Home',
-            city: draft.address?.city || 'Jaipur',
-            state: draft.address?.state || 'Rajasthan',
-            photoUrl: draft.photos?.[0]?.url,
-            basePrice: draft.basePrice || 2034,
-            status: 'Action required',
-            createdAt: new Date().toISOString(),
-          })
+          JSON.stringify(createdListing)
         );
       }
       router.push('/hosting/listings');
     } catch (err: any) {
-      // In local mode if backend is not reachable, save and still transition to /hosting/listings
+      // In local mode if backend is not reachable, save user-scoped and still transition to /hosting/listings
       if (typeof window !== 'undefined') {
+        let userId = '';
+        let userEmail = '';
+        let userKey = 'anonymous';
+        try {
+          const u = localStorage.getItem('currentUser');
+          if (u) {
+            const parsedUser = JSON.parse(u);
+            userId = parsedUser.id || '';
+            userEmail = parsedUser.email || '';
+            userKey = parsedUser.id || parsedUser.email || parsedUser.phone || 'anonymous';
+          }
+        } catch {}
+
+        const fallbackListing = {
+          id: `HOST-${listingId.slice(-6)}`,
+          userId,
+          userEmail,
+          title: draft.title || 'yejsnsa nasb nas kjbfj',
+          category: draft.category || 'Home',
+          city: draft.address?.city || 'Jaipur',
+          state: draft.address?.state || 'Rajasthan',
+          photoUrl: draft.photos?.[0]?.url,
+          basePrice: draft.basePrice || 2034,
+          status: 'Action required',
+          createdAt: new Date().toISOString(),
+        };
+
+        localStorage.setItem(
+          `experience_stays_created_listing_${userKey}`,
+          JSON.stringify(fallbackListing)
+        );
         localStorage.setItem(
           'experience_stays_created_listing',
-          JSON.stringify({
-            id: `HOST-${listingId.slice(-6)}`,
-            title: draft.title || 'yejsnsa nasb nas kjbfj',
-            category: draft.category || 'Home',
-            city: draft.address?.city || 'Jaipur',
-            state: draft.address?.state || 'Rajasthan',
-            photoUrl: draft.photos?.[0]?.url,
-            basePrice: draft.basePrice || 2034,
-            status: 'Action required',
-            createdAt: new Date().toISOString(),
-          })
+          JSON.stringify(fallbackListing)
         );
       }
       router.push('/hosting/listings');

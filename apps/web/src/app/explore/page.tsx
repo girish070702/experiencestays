@@ -123,10 +123,27 @@ function ExploreContent() {
             if (parsed.email) {
               setNewEmail(parsed.email);
             }
-            const storedListing =
-              localStorage.getItem('experience_stays_created_listing') ||
-              localStorage.getItem('experience_stays_host_drafts');
-            setHasHostListing(Boolean(storedListing));
+            // User-scoped listing check: ONLY listings owned by this user count
+            const userKey = parsed.id || parsed.email || parsed.phone;
+            const userListing = userKey
+              ? localStorage.getItem(`experience_stays_created_listing_${userKey}`)
+              : null;
+            let hasListing = Boolean(userListing);
+            if (!hasListing) {
+              const globalStored = localStorage.getItem('experience_stays_created_listing');
+              if (globalStored) {
+                try {
+                  const pl = JSON.parse(globalStored);
+                  if (
+                    (pl.userId && pl.userId === parsed.id) ||
+                    (pl.userEmail && pl.userEmail === parsed.email)
+                  ) {
+                    hasListing = true;
+                  }
+                } catch {}
+              }
+            }
+            setHasHostListing(hasListing);
           }
         } else {
           setCurrentUser(null);

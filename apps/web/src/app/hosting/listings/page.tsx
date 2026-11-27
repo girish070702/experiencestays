@@ -28,6 +28,7 @@ interface SavedListing {
  */
 export default function HostListingsPage() {
   const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [listing, setListing] = useState<SavedListing | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);
@@ -44,6 +45,23 @@ export default function HostListingsPage() {
   };
 
   useEffect(() => {
+    // 1. Strict Authentication Gate: User MUST be logged in
+    let user: any = null;
+    try {
+      const storedUser = localStorage.getItem('currentUser');
+      const token = localStorage.getItem('accessToken');
+      if (storedUser && token) {
+        user = JSON.parse(storedUser);
+        setCurrentUser(user);
+      } else {
+        router.push('/login?redirect_url=/hosting/listings');
+        return;
+      }
+    } catch {
+      router.push('/login?redirect_url=/hosting/listings');
+      return;
+    }
+
     // Check verification status from storage
     try {
       const phoneSaved = localStorage.getItem('experience_stays_host_phone_confirmed');
@@ -58,66 +76,43 @@ export default function HostListingsPage() {
       // Ignore storage errors
     }
 
-    // Read the most recently published or saved listing draft
+    // 2. Strict User-Scoped Listing Isolation: Load ONLY this user's listing
     try {
-      const stored = localStorage.getItem('experience_stays_created_listing');
-      if (stored) {
-        setListing(JSON.parse(stored));
-        return;
-      }
+      const userKey = user?.id || user?.email || user?.phone;
+      const userListingKey = userKey ? `experience_stays_created_listing_${userKey}` : null;
+      let userListingJson = userListingKey ? localStorage.getItem(userListingKey) : null;
 
-      // Check draft storage fallback
-      const draftsJson = localStorage.getItem('experience_stays_host_drafts');
-      if (draftsJson) {
-        const drafts = JSON.parse(draftsJson);
-        const keys = Object.keys(drafts);
-        if (keys.length > 0) {
-          const lastKey = keys[keys.length - 1];
-          if (lastKey && drafts[lastKey]) {
-            const d = drafts[lastKey];
-            const firstPhoto =
-              typeof d.photos?.[0] === 'string'
-                ? d.photos[0]
-                : d.photos?.[0]?.url || d.photoUrl;
-            setListing({
-              id: d.listingId || 'EXP-101',
-              title: d.title || 'yejsnsa nasb nas kjbfj',
-              category: d.category || 'Home',
-              city: d.address?.city || 'Jaipur',
-              state: d.address?.state || 'Rajasthan',
-              photoUrl: firstPhoto,
-              basePrice: d.basePrice || 2034,
-              status: 'Action required',
-              createdAt: new Date().toISOString(),
-            });
-            return;
-          }
+      let foundListing: SavedListing | null = null;
+      if (userListingJson) {
+        foundListing = JSON.parse(userListingJson);
+      } else {
+        // Fallback: check global storage ONLY if it belongs to this exact user
+        const globalStored = localStorage.getItem('experience_stays_created_listing');
+        if (globalStored) {
+          try {
+            const parsed = JSON.parse(globalStored);
+            if (
+              (parsed.userId && user?.id && parsed.userId === user.id) ||
+              (parsed.userEmail && user?.email && parsed.userEmail === user.email)
+            ) {
+              foundListing = parsed;
+            }
+          } catch {}
         }
       }
 
-      // Default mock listing matching Image 12 exactly
-      setListing({
-        id: 'EXP-101',
-        title: 'yejsnsa nasb nas kjbfj',
-        category: 'Home',
-        city: 'Jaipur',
-        state: 'Rajasthan',
-        status: 'Action required',
-        createdAt: new Date().toISOString(),
-      });
+      if (foundListing) {
+        setListing(foundListing);
+      } else {
+        // User has not created any listing yet -> redirect to become-a-host
+        router.push('/become-a-host');
+        return;
+      }
     } catch {
-      // Fallback
-      setListing({
-        id: 'EXP-101',
-        title: 'yejsnsa nasb nas kjbfj',
-        category: 'Home',
-        city: 'Jaipur',
-        state: 'Rajasthan',
-        status: 'Action required',
-        createdAt: new Date().toISOString(),
-      });
+      router.push('/become-a-host');
+      return;
     }
-  }, []);
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-white text-neutral-900 flex flex-col font-sans relative">
@@ -188,7 +183,11 @@ export default function HostListingsPage() {
             className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 font-bold text-sm flex items-center justify-center transition-all hover:scale-105 active:scale-95 uppercase select-none shadow-xs"
             title="Profile"
           >
-            G
+            {currentUser?.firstName
+              ? currentUser.firstName.charAt(0).toUpperCase()
+              : currentUser?.email
+              ? currentUser.email.charAt(0).toUpperCase()
+              : 'G'}
           </Link>
 
           {/* 3. Standalone Hamburger Menu Circle */}
