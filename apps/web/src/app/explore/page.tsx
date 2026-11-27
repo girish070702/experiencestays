@@ -187,10 +187,9 @@ function ExploreContent() {
   const isHostUser = Boolean(currentUser && hasHostListing);
 
   const handleBecomeAHostClick = () => {
-    // 1. If not logged in -> ALWAYS prompt login modal first
+    // 1. If not logged in -> ALWAYS navigate to full login page with background image
     if (!currentUser) {
-      setIsHostFlow(true);
-      setIsAuthModalOpen(true);
+      router.push('/login?redirect_url=/become-a-host');
       return;
     }
 
