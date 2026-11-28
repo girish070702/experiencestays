@@ -23,7 +23,7 @@ export interface AuthTokens {
 
 export interface AuthSessionResponse {
   user: AuthenticatedUser;
-  tokens: AuthTokens;
+  accessToken: string;
 }
 
 export interface JwtPayload {
