@@ -37,10 +37,15 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService?: ConfigService,
   ) {
-    this.jwtSecret =
+    const secret =
       this.configService?.get<string>('JWT_ACCESS_SECRET') ||
-      process.env.JWT_ACCESS_SECRET ||
-      'experiencestays-local-super-secret-jwt-access-key-2026';
+      process.env.JWT_ACCESS_SECRET;
+    if (!secret) {
+      throw new Error(
+        'FATAL: JWT_ACCESS_SECRET environment variable is required and must be configured.',
+      );
+    }
+    this.jwtSecret = secret;
     this.jwtExpiresIn =
       this.configService?.get<string>('JWT_ACCESS_EXPIRES_IN') ||
       process.env.JWT_ACCESS_EXPIRES_IN ||
@@ -155,7 +160,13 @@ export class AuthService {
     }
 
     if (user.status !== UserStatus.ACTIVE) {
-      throw new ForbiddenException('Account is suspended or deactivated. Please contact support.');
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: 'Account is suspended or deactivated',
+        error: 'ACCOUNT_SUSPENDED',
+        email: user.email,
+        userId: user.id,
+      });
     }
 
     // Verify Argon2id password hash
@@ -400,6 +411,22 @@ export class AuthService {
       throw new BadRequestException('You must agree to the Community Commitment to create an account');
     }
 
+    // Validate Date of Birth (must be valid date and at least 18 years old)
+    const dobDate = new Date(dto.dob);
+    if (Number.isNaN(dobDate.getTime())) {
+      throw new BadRequestException('Please provide a valid date of birth.');
+    }
+    const today = new Date();
+    let age = today.getUTCFullYear() - dobDate.getUTCFullYear();
+    const monthDiff = today.getUTCMonth() - dobDate.getUTCMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getUTCDate() < dobDate.getUTCDate())) {
+      age--;
+    }
+    if (age < 18) {
+      throw new BadRequestException('You must be at least 18 years old to register.');
+    }
+    const birthDecade = `${Math.floor(dobDate.getUTCFullYear() / 10) * 10}s`;
+
     const normalizedEmail = dto.email.toLowerCase().trim();
 
     const existingEmail = await this.prisma.user.findUnique({
@@ -444,6 +471,11 @@ export class AuthService {
         roles: {
           create: {
             roleId: guestRole.id,
+          },
+        },
+        profile: {
+          create: {
+            birthDecade,
           },
         },
       },

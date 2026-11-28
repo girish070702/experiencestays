@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { getAdminToken, clearAdminSession } from '@/lib/admin-auth';
 import Link from 'next/link';
 import { ApplicationDetailModal } from '../../../components/admin/ApplicationDetailModal';
 import { AdminSidebar } from '../../../components/admin/AdminSidebar';
@@ -39,7 +40,7 @@ export default function RequestedHostQueriesPage() {
     setIsLoading(true);
     setErrorMsg(null);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token = getAdminToken();
     if (!token) {
       router.push('/admin/login');
       return;
@@ -54,7 +55,7 @@ export default function RequestedHostQueriesPage() {
       });
 
       if (res.status === 401 || res.status === 403) {
-        localStorage.removeItem('accessToken');
+        clearAdminSession();
         router.push('/admin/login');
         return;
       }

@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { getSafeRedirectUrl } from '@/lib/safe-redirect';
 import {
   X,
   Check,
@@ -32,11 +33,22 @@ type TryAnotherWayType = 'NONE' | 'FROM_OTP' | 'FROM_PASSWORD';
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect_url') || '/explore';
+  const redirectUrl = getSafeRedirectUrl(searchParams.get('redirect_url'));
 
   const [step, setStep] = useState<Step>('INITIAL');
   const [tryAnotherWayModal, setTryAnotherWayModal] = useState<TryAnotherWayType>('NONE');
   const [identifier, setIdentifier] = useState('');
+
+  // Enforce Universal 10-Digit Mobile Number Constraint on Numeric Input
+  const handleIdentifierChange = (val: string) => {
+    const hasLettersOrSymbols = /[a-zA-Z@]/.test(val);
+    if (!hasLettersOrSymbols) {
+      const digitsOnly = val.replace(/[^0-9]/g, '').slice(0, 10);
+      setIdentifier(digitsOnly);
+      return;
+    }
+    setIdentifier(val);
+  };
   const [otpCode, setOtpCode] = useState('');
   const [isOtpFocused, setIsOtpFocused] = useState(true);
   const [devOtp, setDevOtp] = useState<string | null>(null);
@@ -92,6 +104,14 @@ function LoginFormContent() {
 
       const data = await res.json();
       if (!res.ok) {
+        if (
+          res.status === 403 ||
+          data.error === 'ACCOUNT_SUSPENDED' ||
+          (data.message && data.message.toLowerCase().includes('suspended'))
+        ) {
+          router.push(`/account-suspended?identifier=${encodeURIComponent(cleanId)}`);
+          return;
+        }
         throw new Error(data.message || 'Failed to send confirmation code.');
       }
 
@@ -124,6 +144,14 @@ function LoginFormContent() {
 
       const data = await res.json();
       if (!res.ok) {
+        if (
+          res.status === 403 ||
+          data.error === 'ACCOUNT_SUSPENDED' ||
+          (data.message && data.message.toLowerCase().includes('suspended'))
+        ) {
+          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          return;
+        }
         throw new Error(data.message || 'Invalid confirmation code.');
       }
 
@@ -206,6 +234,14 @@ function LoginFormContent() {
 
       const data = await res.json();
       if (!res.ok) {
+        if (
+          res.status === 403 ||
+          data.error === 'ACCOUNT_SUSPENDED' ||
+          (data.message && data.message.toLowerCase().includes('suspended'))
+        ) {
+          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          return;
+        }
         throw new Error(data.message || 'Authentication failed. Please check your password.');
       }
 
@@ -291,7 +327,7 @@ function LoginFormContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email.toLowerCase(),
-          phone: cleanPhone,
+          phone: cleanPhone.length === 10 ? cleanPhone : undefined,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           dob: dob,
@@ -393,9 +429,10 @@ function LoginFormContent() {
             <div>
               <input
                 type="text"
+                maxLength={!/[a-zA-Z@]/.test(identifier) ? 10 : 100}
                 value={identifier}
                 onFocus={() => setIsInputFocused(true)}
-                onChange={(e) => setIdentifier(e.target.value)}
+                onChange={(e) => handleIdentifierChange(e.target.value)}
                 placeholder="Phone number or email"
                 required
                 className="w-full px-4 py-3.5 rounded-xl border border-neutral-300 focus:border-neutral-900 text-neutral-900 text-sm outline-none transition-all placeholder:text-neutral-500"
@@ -944,7 +981,7 @@ function LoginFormContent() {
 function LoginHeader() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect_url') || '/explore';
+  const redirectUrl = getSafeRedirectUrl(searchParams.get('redirect_url'));
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handleBecomeAHost = () => {
@@ -1022,13 +1059,15 @@ function LoginHeader() {
                 Explore stays
               </Link>
               <div className="h-px bg-neutral-100 my-1" />
-              <button
-                type="button"
+              <a
+                href="/help"
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => setIsMenuOpen(false)}
-                className="w-full text-left px-4 py-2.5 hover:bg-neutral-50 text-neutral-500 transition-colors"
+                className="w-full block text-left px-4 py-2.5 hover:bg-neutral-50 text-neutral-500 transition-colors"
               >
                 Help Centre
-              </button>
+              </a>
             </div>
           )}
         </div>

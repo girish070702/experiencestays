@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { getSafeRedirectUrl } from '@/lib/safe-redirect';
 import { Mail, ChevronRight, ArrowLeft, Loader2 } from 'lucide-react';
 
 function maskEmail(email?: string) {
@@ -42,7 +43,7 @@ type AirlockStep =
 function AirlockContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect_url') || '/explore';
+  const redirectUrl = getSafeRedirectUrl(searchParams.get('redirect_url'));
 
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [step, setStep] = useState<AirlockStep>('OPTIONS');

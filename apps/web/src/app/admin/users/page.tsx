@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { getAdminToken, clearAdminSession } from '@/lib/admin-auth';
 import { AdminSidebar } from '../../../components/admin/AdminSidebar';
 import {
   Users,
@@ -52,7 +53,7 @@ export default function AdminUsersPage() {
     setIsLoading(true);
     setErrorMsg(null);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token = getAdminToken();
     if (!token) {
       router.push('/admin/login');
       return;
@@ -67,7 +68,7 @@ export default function AdminUsersPage() {
       });
 
       if (res.status === 401 || res.status === 403) {
-        localStorage.removeItem('accessToken');
+        clearAdminSession();
         router.push('/admin/login');
         return;
       }
@@ -91,7 +92,7 @@ export default function AdminUsersPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token = getAdminToken();
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
       const res = await fetch(`${apiUrl}/auth/admin/users/${user.id}/status`, {
@@ -126,7 +127,7 @@ export default function AdminUsersPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token = getAdminToken();
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
       const res = await fetch(`${apiUrl}/auth/admin/users/${user.id}`, {

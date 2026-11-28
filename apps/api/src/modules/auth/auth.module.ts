@@ -15,14 +15,22 @@ import { RolesGuard } from './guards/roles.guard';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret:
+      useFactory: (configService: ConfigService) => {
+        const secret =
           configService.get<string>('JWT_ACCESS_SECRET') ||
-          'experiencestays-local-super-secret-jwt-access-key-2026',
-        signOptions: {
-          expiresIn: configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m',
-        },
-      }),
+          process.env.JWT_ACCESS_SECRET;
+        if (!secret) {
+          throw new Error(
+            'FATAL: JWT_ACCESS_SECRET environment variable is required and must be configured.',
+          );
+        }
+        return {
+          secret,
+          signOptions: {
+            expiresIn: configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m',
+          },
+        };
+      },
     }),
   ],
   controllers: [AuthController],

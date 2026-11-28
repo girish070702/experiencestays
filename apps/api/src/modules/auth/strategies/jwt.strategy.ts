@@ -11,13 +11,20 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     private readonly prisma: PrismaService,
     private readonly configService?: ConfigService,
   ) {
+    const jwtSecret =
+      configService?.get<string>('JWT_ACCESS_SECRET') ||
+      process.env.JWT_ACCESS_SECRET;
+
+    if (!jwtSecret) {
+      throw new Error(
+        'FATAL: JWT_ACCESS_SECRET environment variable is required and must be configured.',
+      );
+    }
+
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey:
-        configService?.get<string>('JWT_ACCESS_SECRET') ||
-        process.env.JWT_ACCESS_SECRET ||
-        'experiencestays-local-super-secret-jwt-access-key-2026',
+      secretOrKey: jwtSecret,
     });
   }
 

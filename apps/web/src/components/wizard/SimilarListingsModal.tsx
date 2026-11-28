@@ -43,6 +43,10 @@ export const SimilarListingsModal: React.FC<SimilarListingsModalProps> = ({
     },
   ];
 
+  const prices = mockSimilarListings.map((item) => item.price);
+  const minNearbyPrice = Math.min(...prices);
+  const maxNearbyPrice = Math.max(...prices);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in">
       <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-neutral-100 flex flex-col relative max-h-[90vh] overflow-y-auto">
@@ -67,7 +71,10 @@ export const SimilarListingsModal: React.FC<SimilarListingsModalProps> = ({
         <div className="my-5 p-4 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
           <div>
             <span className="text-xs text-neutral-500 block">Nearby Price Range</span>
-            <span className="text-lg font-bold text-neutral-900">₹1,489 &ndash; ₹2,900 / night</span>
+            <span className="text-lg font-bold text-neutral-900">
+              ₹{minNearbyPrice.toLocaleString('en-IN')} &ndash; ₹
+              {maxNearbyPrice.toLocaleString('en-IN')} / night
+            </span>
           </div>
           <div className="text-right">
             <span className="text-xs text-neutral-500 block">Your Price</span>

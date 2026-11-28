@@ -1,6 +1,14 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  InternalServerErrorException,
+} from '@nestjs/common';
+import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
+
+const MAX_APPLICATION_NUMBER_RETRIES = 10;
 
 @Injectable()
 export class HostApplicationService {
@@ -9,7 +17,7 @@ export class HostApplicationService {
   private generateApplicationNumber(): string {
     const today = new Date();
     const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const randomSuffix = crypto.randomBytes(4).toString('hex').toUpperCase();
     return `EXP-${dateStr}-${randomSuffix}`;
   }
 
@@ -27,16 +35,26 @@ export class HostApplicationService {
       throw new BadRequestException('A minimum of 5 photos is required to submit a listing.');
     }
 
-    let applicationNumber = this.generateApplicationNumber();
-    let collisionCheck = await this.prisma.hostApplication.findUnique({
-      where: { applicationNumber },
-    });
+    let applicationNumber = '';
+    let isUnique = false;
 
-    while (collisionCheck) {
-      applicationNumber = this.generateApplicationNumber();
-      collisionCheck = await this.prisma.hostApplication.findUnique({
-        where: { applicationNumber },
+    for (let attempt = 0; attempt < MAX_APPLICATION_NUMBER_RETRIES; attempt++) {
+      const candidate = this.generateApplicationNumber();
+      const collisionCheck = await this.prisma.hostApplication.findUnique({
+        where: { applicationNumber: candidate },
+        select: { id: true },
       });
+      if (!collisionCheck) {
+        applicationNumber = candidate;
+        isUnique = true;
+        break;
+      }
+    }
+
+    if (!isUnique) {
+      throw new InternalServerErrorException(
+        'Unable to allocate a unique application number. Please try again.',
+      );
     }
 
     const created = await this.prisma.hostApplication.create({
@@ -56,16 +74,16 @@ export class HostApplicationService {
         country: dto.country || 'India',
         postalCode: dto.postalCode || null,
         isPreciseLocation: dto.isPreciseLocation || false,
-        guestCapacity: dto.guestCapacity || 1,
-        bedrooms: dto.bedrooms || 1,
-        beds: dto.beds || 1,
-        bathrooms: dto.bathrooms || 1.0,
+        guestCapacity: dto.guestCapacity ?? 1,
+        bedrooms: dto.bedrooms ?? 1,
+        beds: dto.beds ?? 1,
+        bathrooms: dto.bathrooms ?? 1.0,
         amenityIds: dto.amenityIds ? dto.amenityIds : [],
         photos: dto.photos as any,
         bookingType: dto.bookingType || 'MANUAL_REVIEW',
-        basePricePaise: BigInt(Math.round(dto.basePricePaise || 0)),
-        hasWeekendSurcharge: dto.hasWeekendSurcharge || false,
-        weekendSurchargeRate: dto.weekendSurchargeRate || 6,
+        basePricePaise: BigInt(Math.round(dto.basePricePaise ?? 0)),
+        hasWeekendSurcharge: dto.hasWeekendSurcharge ?? false,
+        weekendSurchargeRate: dto.weekendSurchargeRate ?? 6,
         discounts: dto.discounts || {},
         safetyDisclosures: dto.safetyDisclosures || {},
         residentialAddress: dto.residentialAddress as any,

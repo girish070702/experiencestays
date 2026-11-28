@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { clearAdminSession } from '@/lib/admin-auth';
 import {
   FileText,
   Users,
@@ -18,8 +19,7 @@ export const AdminSidebar: React.FC = () => {
   const router = useRouter();
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('adminUser');
+    clearAdminSession();
     router.push('/admin/login');
   };
 

@@ -4,11 +4,12 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Lock, Mail, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { setAdminSession } from '@/lib/admin-auth';
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('admin@experiencestays.com');
-  const [password, setPassword] = useState('Girish@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -39,8 +40,7 @@ export default function AdminLoginPage() {
       }
 
       if (json.data?.accessToken) {
-        localStorage.setItem('accessToken', json.data.accessToken);
-        localStorage.setItem('adminUser', JSON.stringify(json.data.user || {}));
+        setAdminSession(json.data.accessToken, json.data.user, rememberMe);
       }
 
       router.push('/admin/host-queries');
