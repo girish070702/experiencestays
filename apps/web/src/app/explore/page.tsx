@@ -176,19 +176,42 @@ function ExploreContent() {
     }
   };
 
+  const requestAirlockOtp = async (identifierToSend: string) => {
+    if (!identifierToSend) return;
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      const res = await fetch(`${apiUrl}/auth/request-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identifierToSend }),
+      });
+      const json = await res.json();
+      if (json?.data?.devOtp) {
+        console.log(`[Dev] Verification code for ${identifierToSend}:`, json.data.devOtp);
+      }
+    } catch {
+      // Handled on verify
+    }
+  };
+
+  useEffect(() => {
+    if (!isVerificationModalOpen) return;
+    if (airlockStep === 'VERIFY_EMAIL' && currentUser?.email) {
+      requestAirlockOtp(currentUser.email);
+    } else if (airlockStep === 'VERIFY_NEW_EMAIL' && newEmail.trim()) {
+      requestAirlockOtp(newEmail.trim());
+    } else if (airlockStep === 'VERIFY_PHONE' && currentUser?.phone) {
+      requestAirlockOtp(currentUser.phone);
+    }
+  }, [isVerificationModalOpen, airlockStep]);
+
   // Step 1A: Email OTP entered
   const handleEmailOtpChange = (val: string) => {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
     setEmailOtp(digits);
     if (digits.length === 6) {
-      // Transition directly to Phone Verification!
-      setIsAirlockLoading(true);
-      setTimeout(() => {
-        setIsAirlockLoading(false);
-        setEmailOtp('');
-        setResendStatus(null);
-        setAirlockStep('VERIFY_PHONE');
-      }, 500);
+      setResendStatus(null);
+      setAirlockStep('VERIFY_PHONE');
     }
   };
 
@@ -208,14 +231,8 @@ function ExploreContent() {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
     setEmailOtp(digits);
     if (digits.length === 6) {
-      setIsAirlockLoading(true);
-      setTimeout(() => {
-        setIsAirlockLoading(false);
-        setEmailOtp('');
-        setResendStatus(null);
-        // Transition to Phone Verification!
-        setAirlockStep('VERIFY_PHONE');
-      }, 500);
+      setResendStatus(null);
+      setAirlockStep('VERIFY_PHONE');
     }
   };
 
@@ -224,28 +241,40 @@ function ExploreContent() {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
     setPhoneOtp(digits);
     if (digits.length === 6) {
-      completeFullVerification();
+      completeFullVerification(digits);
     }
   };
 
-  const completeFullVerification = async () => {
+  const completeFullVerification = async (submittedPhoneOtp?: string) => {
     setIsAirlockLoading(true);
+    setFormError(null);
     try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
       const token = localStorage.getItem('accessToken');
-      if (token) {
-        await fetch('http://localhost:4000/api/v1/auth/airlock-confirm', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
-          }),
-        }).catch(() => {});
+      if (!token) {
+        setFormError('Please sign in again to complete verification.');
+        return;
       }
 
-      const updated = {
+      const res = await fetch(`${apiUrl}/auth/airlock-confirm`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
+          emailOtp: emailOtp.length === 6 ? emailOtp : undefined,
+          phoneOtp: (submittedPhoneOtp || phoneOtp).length === 6 ? (submittedPhoneOtp || phoneOtp) : undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setFormError(json?.message || 'Verification failed. Please check your confirmation codes.');
+        return;
+      }
+
+      const updated = json?.data || {
         ...currentUser,
         email: newEmail && newEmail.includes('@') ? newEmail.trim() : currentUser.email,
         isPhoneVerified: true,

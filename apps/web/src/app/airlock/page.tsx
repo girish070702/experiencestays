@@ -69,17 +69,40 @@ function AirlockContent() {
     }
   }, []);
 
+  const requestVerificationOtp = async (identifierToSend: string) => {
+    if (!identifierToSend) return;
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      const res = await fetch(`${apiUrl}/auth/request-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identifierToSend }),
+      });
+      const json = await res.json();
+      if (json?.data?.devOtp) {
+        console.log(`[Dev] Verification code for ${identifierToSend}:`, json.data.devOtp);
+      }
+    } catch {
+      // Handled on verify
+    }
+  };
+
+  useEffect(() => {
+    if (step === 'VERIFY_EMAIL' && currentUser?.email) {
+      requestVerificationOtp(currentUser.email);
+    } else if (step === 'VERIFY_NEW_EMAIL' && newEmail.trim()) {
+      requestVerificationOtp(newEmail.trim());
+    } else if (step === 'VERIFY_PHONE' && currentUser?.phone) {
+      requestVerificationOtp(currentUser.phone);
+    }
+  }, [step]);
+
   const handleEmailOtpChange = (val: string) => {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
     setEmailOtp(digits);
     if (digits.length === 6) {
-      setIsLoading(true);
-      setTimeout(() => {
-        setIsLoading(false);
-        setEmailOtp('');
-        setResendText(null);
-        setStep('VERIFY_PHONE');
-      }, 500);
+      setResendText(null);
+      setStep('VERIFY_PHONE');
     }
   };
 
@@ -97,13 +120,8 @@ function AirlockContent() {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
     setEmailOtp(digits);
     if (digits.length === 6) {
-      setIsLoading(true);
-      setTimeout(() => {
-        setIsLoading(false);
-        setEmailOtp('');
-        setResendText(null);
-        setStep('VERIFY_PHONE');
-      }, 500);
+      setResendText(null);
+      setStep('VERIFY_PHONE');
     }
   };
 
@@ -111,28 +129,42 @@ function AirlockContent() {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
     setPhoneOtp(digits);
     if (digits.length === 6) {
-      completeVerification();
+      completeVerification(digits);
     }
   };
 
-  const completeVerification = async () => {
+  const completeVerification = async (submittedPhoneOtp?: string) => {
     setIsLoading(true);
+    setFormError(null);
     try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
       const token = localStorage.getItem('accessToken');
-      if (token) {
-        await fetch('http://localhost:4000/api/v1/auth/airlock-confirm', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
-          }),
-        }).catch(() => {});
+      if (!token) {
+        setFormError('Please sign in again to complete verification.');
+        return;
       }
 
-      if (currentUser) {
+      const res = await fetch(`${apiUrl}/auth/airlock-confirm`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
+          emailOtp: emailOtp.length === 6 ? emailOtp : undefined,
+          phoneOtp: (submittedPhoneOtp || phoneOtp).length === 6 ? (submittedPhoneOtp || phoneOtp) : undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setFormError(json?.message || 'Verification failed. Please check your confirmation codes.');
+        return;
+      }
+
+      if (json?.data) {
+        localStorage.setItem('currentUser', JSON.stringify(json.data));
+      } else if (currentUser) {
         const updated = {
           ...currentUser,
           email: newEmail && newEmail.includes('@') ? newEmail.trim() : currentUser.email,
@@ -141,9 +173,11 @@ function AirlockContent() {
         };
         localStorage.setItem('currentUser', JSON.stringify(updated));
       }
-      router.push(`/explore?verified=true`);
+      const destination = redirectUrl || '/explore';
+      const separator = destination.includes('?') ? '&' : '?';
+      router.push(`${destination}${separator}verified=true`);
     } catch {
-      router.push(`/explore?verified=true`);
+      setFormError('Network error while verifying account.');
     } finally {
       setIsLoading(false);
     }

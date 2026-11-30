@@ -229,6 +229,7 @@ function ProfileContent() {
   // Interests Modal State (Image 11)
   const [isInterestsModalOpen, setIsInterestsModalOpen] = useState(false);
   const [tempInterests, setTempInterests] = useState<string[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Load User & Profile
   useEffect(() => {
@@ -244,61 +245,62 @@ function ProfileContent() {
     fetchProfile(token);
   }, [router]);
 
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+
   const fetchProfile = async (token: string) => {
     setIsLoading(true);
+    setSaveError(null);
     try {
-      const res = await fetch('http://localhost:4000/api/v1/users/profile/me', {
+      const res = await fetch(`${apiUrl}/users/profile/me`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setProfile(json.data);
         setSelectedVisibility(json.data.visibility || 'ANYONE');
         if (!json.data.hasSeenOnboarding) {
           // Trigger first-time onboarding modal sequence (Image 1)
           setOnboardingStep(1);
         }
+      } else {
+        setSaveError(json.message || 'Could not load profile.');
       }
     } catch {
-      // Offline fallback state
-      const mockProfile = {
-        visibility: 'ANYONE',
-        hasSeenOnboarding: false,
-        aboutMe: '',
-        showTravelStamps: false,
-        interests: [],
-      };
-      setProfile(mockProfile);
-      setOnboardingStep(1);
+      setSaveError('Network error while loading profile. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleUpdateProfile = async (partial: Record<string, any>) => {
+  const handleUpdateProfile = async (partial: Record<string, any>): Promise<boolean> => {
     setIsSaving(true);
+    setSaveError(null);
     const token = localStorage.getItem('accessToken');
+    if (!token) {
+      setSaveError('Your session has expired. Please sign in again.');
+      setIsSaving(false);
+      return false;
+    }
+
     try {
-      if (token) {
-        const res = await fetch('http://localhost:4000/api/v1/users/profile/me', {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(partial),
-        });
-        const json = await res.json();
-        if (json.success && json.data) {
-          setProfile(json.data);
-        } else {
-          setProfile((prev: any) => ({ ...prev, ...partial }));
-        }
-      } else {
-        setProfile((prev: any) => ({ ...prev, ...partial }));
+      const res = await fetch(`${apiUrl}/users/profile/me`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(partial),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data) {
+        setSaveError(json.message || 'Failed to save profile changes.');
+        return false;
       }
+      setProfile(json.data);
+      return true;
     } catch {
-      setProfile((prev: any) => ({ ...prev, ...partial }));
+      setSaveError('Network error while saving profile changes. Please try again.');
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -306,6 +308,7 @@ function ProfileContent() {
 
   // Open prompt editor
   const handleOpenPromptModal = (config: PromptConfig) => {
+    setSaveError(null);
     setActivePrompt(config);
     const currentVal = profile?.[config.key] || '';
     setPromptInputValue(Array.isArray(currentVal) ? currentVal.join(', ') : currentVal);
@@ -316,15 +319,19 @@ function ProfileContent() {
     e.preventDefault();
     if (!activePrompt) return;
     const value = promptInputValue.trim();
-    await handleUpdateProfile({ [activePrompt.key]: value || null });
-    setActivePrompt(null);
+    const ok = await handleUpdateProfile({ [activePrompt.key]: value || null });
+    if (ok) {
+      setActivePrompt(null);
+    }
   };
 
   // Save "About me"
   const handleSaveIntro = async (e: React.FormEvent) => {
     e.preventDefault();
-    await handleUpdateProfile({ aboutMe: introValue.trim() || null });
-    setIsIntroModalOpen(false);
+    const ok = await handleUpdateProfile({ aboutMe: introValue.trim() || null });
+    if (ok) {
+      setIsIntroModalOpen(false);
+    }
   };
 
   // Toggle Travel Stamps (Image 7 & 10)
@@ -335,6 +342,7 @@ function ProfileContent() {
 
   // Open Interests Modal (Image 11)
   const handleOpenInterests = () => {
+    setSaveError(null);
     setTempInterests(profile?.interests || []);
     setIsInterestsModalOpen(true);
   };
@@ -352,8 +360,10 @@ function ProfileContent() {
 
   // Save Interests (Image 12)
   const handleSaveInterests = async () => {
-    await handleUpdateProfile({ interests: tempInterests });
-    setIsInterestsModalOpen(false);
+    const ok = await handleUpdateProfile({ interests: tempInterests });
+    if (ok) {
+      setIsInterestsModalOpen(false);
+    }
   };
 
   // Finish Onboarding Sequence
@@ -406,6 +416,19 @@ function ProfileContent() {
           </div>
         </div>
       </header>
+
+      {saveError && (
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[70] max-w-md w-[90%] px-4 py-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium shadow-lg flex items-center justify-between gap-3">
+          <span>{saveError}</span>
+          <button
+            type="button"
+            onClick={() => setSaveError(null)}
+            className="text-red-500 hover:text-red-800 font-bold text-xs shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Main Studio Layout (Images 5 & 6) */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">

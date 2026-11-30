@@ -157,8 +157,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
           onClose();
-          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Invalid confirmation code.');
@@ -244,8 +247,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
           onClose();
-          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Authentication failed. Please check your password.');

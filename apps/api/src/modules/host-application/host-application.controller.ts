@@ -21,9 +21,10 @@ export class HostApplicationController {
   constructor(private readonly service: HostApplicationService) {}
 
   @Post('submit')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.CREATED)
   async submit(@Body() dto: SubmitHostApplicationDto, @Req() req: any) {
-    const userId = req.user?.id;
+    const userId = req.user.id;
     const application = await this.service.submitApplication(dto, userId);
 
     return {

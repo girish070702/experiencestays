@@ -272,7 +272,10 @@ Adheres strictly to [UI_Guid.md](file:///d:/experiencestays/skills/UI_Guid.md):
 All parameters collected in Phase 02.2 serialize into the `query_notes` JSON payload or extend `host_applications`:
 ```json
 {
-  "photos": ["blob:...", "blob:..."],
+  "photos": [
+    "https://cdn.experiencestays.com/listings/serene-pink-city-villa/cover.jpg",
+    "https://cdn.experiencestays.com/listings/serene-pink-city-villa/living.jpg"
+  ],
   "title": "Serene Pink City Villa",
   "highlights": ["Peaceful", "Spacious"],
   "description": "Take it easy at this unique and tranquil getaway.",

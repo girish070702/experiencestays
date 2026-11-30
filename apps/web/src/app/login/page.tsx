@@ -109,7 +109,10 @@ function LoginFormContent() {
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
-          router.push(`/account-suspended?identifier=${encodeURIComponent(cleanId)}`);
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Failed to send confirmation code.');
@@ -149,7 +152,10 @@ function LoginFormContent() {
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
-          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Invalid confirmation code.');
@@ -239,7 +245,10 @@ function LoginFormContent() {
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
-          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Authentication failed. Please check your password.');
@@ -281,9 +290,9 @@ function LoginFormContent() {
 
     const birthDate = new Date(dob);
     const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const m = today.getMonth() - birthDate.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+    let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+    const m = today.getUTCMonth() - birthDate.getUTCMonth();
+    if (m < 0 || (m === 0 && today.getUTCDate() < birthDate.getUTCDate())) {
       age--;
     }
     if (age < 18) {

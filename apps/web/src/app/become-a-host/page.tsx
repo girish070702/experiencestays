@@ -42,6 +42,17 @@ export default function BecomeAHostPage() {
       router.replace('/login?redirect_url=/become-a-host');
       return;
     }
+    try {
+      const parsed = JSON.parse(storedUser);
+      const fullName = [parsed?.firstName, parsed?.lastName].filter(Boolean).join(' ').trim();
+      setApplicant({
+        name: fullName || '',
+        email: parsed?.email || '',
+        phone: parsed?.phone || '',
+      });
+    } catch {
+      // Leave applicant empty if storedUser cannot be parsed
+    }
     setIsAuthChecking(false);
   }, [router]);
 
@@ -152,11 +163,11 @@ export default function BecomeAHostPage() {
 
   const [isBusinessEntity, setIsBusinessEntity] = useState(false);
 
-  // Applicant Contact
+  // Applicant Contact (populated from signed-in user)
   const [applicant, setApplicant] = useState({
-    name: 'Girish Goswami',
-    email: 'girish@experiencestays.com',
-    phone: '+91 77908 13609',
+    name: '',
+    email: '',
+    phone: '',
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);

@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import * as argon2 from 'argon2';
+import * as crypto from 'crypto';
 
 const prisma = new PrismaClient();
 
@@ -37,13 +38,24 @@ async function main() {
     throw new Error('SUPER_ADMIN role not found');
   }
 
-  const adminEmail = 'admin@experiencestays.com';
+  const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@experiencestays.com';
   const existingAdmin = await prisma.user.findUnique({
     where: { email: adminEmail },
   });
 
   if (!existingAdmin) {
-    const passwordHash = await argon2.hash('Girish@123', {
+    let adminPassword = process.env.SEED_ADMIN_PASSWORD;
+    if (!adminPassword) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('SEED_ADMIN_PASSWORD must be set in production before running seed.');
+      }
+      adminPassword = crypto.randomBytes(16).toString('base64url');
+      console.warn(
+        `[Seed] SEED_ADMIN_PASSWORD not set. Generated one-time dev password for ${adminEmail}: ${adminPassword}`,
+      );
+    }
+
+    const passwordHash = await argon2.hash(adminPassword, {
       type: argon2.argon2id,
       memoryCost: 65536,
       timeCost: 3,

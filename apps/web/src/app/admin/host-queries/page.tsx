@@ -461,14 +461,20 @@ export default function RequestedHostQueriesPage() {
                               </div>
                               <div className="text-xs">
                                 <div className="font-semibold text-neutral-900">
-                                  {app.applicantName || 'Girish Goswami'}
+                                  {app.applicantName || '—'}
                                 </div>
                                 <div className="text-[11px] text-neutral-400">
-                                  {app.applicantEmail || 'girish@experiencestays.com'}
+                                  {app.applicantEmail || '—'}
                                 </div>
-                                <div className="text-[11px] text-neutral-400 font-mono">
-                                  {app.applicantPhone || '+91 98765 43210'}
-                                </div>
+                                {app.applicantPhone ? (
+                                  <div className="text-[11px] text-neutral-400 font-mono">
+                                    {app.applicantPhone}
+                                  </div>
+                                ) : (
+                                  <div className="text-[11px] text-neutral-400 italic">
+                                    No phone provided
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </td>

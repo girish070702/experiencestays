@@ -6,6 +6,7 @@ import {
   Delete,
   Param,
   Body,
+  Headers,
   Query,
   Req,
   Res,
@@ -21,6 +22,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { OtpRequestDto } from './dto/otp-request.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { RegisterGuestDto } from './dto/register-guest.dto';
+import { AirlockConfirmDto } from './dto/airlock-confirm.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
@@ -181,7 +183,7 @@ export class AuthController {
       message: result.message,
       data: {
         exists: result.exists,
-        devOtp: result.devOtp,
+        ...(result.devOtp !== undefined ? { devOtp: result.devOtp } : {}),
       },
       meta: {
         timestamp: new Date().toISOString(),
@@ -256,9 +258,9 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async airlockConfirm(
     @CurrentUser('id') userId: string,
-    @Body() body?: { email?: string },
+    @Body() dto: AirlockConfirmDto,
   ): Promise<ApiResponse<AuthenticatedUser>> {
-    const user = await this.authService.confirmAirlockVerification(userId, body?.email);
+    const user = await this.authService.confirmAirlockVerification(userId, dto);
     return {
       success: true,
       statusCode: HttpStatus.OK,
@@ -330,8 +332,9 @@ export class AuthController {
 
   @Get('appeals/status')
   @HttpCode(HttpStatus.OK)
-  async getAppealStatus(@Query('identifier') identifier: string): Promise<ApiResponse<any>> {
-    const data = await this.authService.getAppealStatus(identifier || '');
+  async getAppealStatus(@Headers('authorization') authHeader?: string): Promise<ApiResponse<any>> {
+    const userId = this.authService.verifyAppealToken(authHeader);
+    const data = await this.authService.getAppealStatus(userId);
     return {
       success: true,
       statusCode: HttpStatus.OK,
@@ -346,9 +349,11 @@ export class AuthController {
   @Post('appeals')
   @HttpCode(HttpStatus.CREATED)
   async submitAppeal(
-    @Body() body: { identifier: string; statement: string },
+    @Headers('authorization') authHeader: string | undefined,
+    @Body() body: { statement: string },
   ): Promise<ApiResponse<any>> {
-    const result = await this.authService.submitAppeal(body);
+    const userId = this.authService.verifyAppealToken(authHeader);
+    const result = await this.authService.submitAppeal(userId, body?.statement || '');
     return {
       success: true,
       statusCode: HttpStatus.CREATED,

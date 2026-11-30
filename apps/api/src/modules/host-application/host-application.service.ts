@@ -35,67 +35,66 @@ export class HostApplicationService {
       throw new BadRequestException('A minimum of 5 photos is required to submit a listing.');
     }
 
-    let applicationNumber = '';
-    let isUnique = false;
+    const commonData = {
+      userId: userId || null,
+      category: dto.category,
+      placeType: dto.placeType,
+      propertyTitle: dto.propertyTitle,
+      propertyDescription: dto.propertyDescription || null,
+      highlights: dto.highlights ? dto.highlights : [],
+      formattedAddress: dto.formattedAddress,
+      latitude: dto.latitude !== undefined ? dto.latitude : null,
+      longitude: dto.longitude !== undefined ? dto.longitude : null,
+      city: dto.city,
+      state: dto.state,
+      country: dto.country || 'India',
+      postalCode: dto.postalCode || null,
+      isPreciseLocation: dto.isPreciseLocation || false,
+      guestCapacity: dto.guestCapacity ?? 1,
+      bedrooms: dto.bedrooms ?? 1,
+      beds: dto.beds ?? 1,
+      bathrooms: dto.bathrooms ?? 1.0,
+      amenityIds: dto.amenityIds ? dto.amenityIds : [],
+      photos: dto.photos as any,
+      bookingType: dto.bookingType || 'MANUAL_REVIEW',
+      basePricePaise: BigInt(Math.round(dto.basePricePaise ?? 0)),
+      hasWeekendSurcharge: dto.hasWeekendSurcharge ?? false,
+      weekendSurchargeRate: dto.weekendSurchargeRate ?? 6,
+      discounts: dto.discounts || {},
+      safetyDisclosures: dto.safetyDisclosures || {},
+      residentialAddress: dto.residentialAddress as any,
+      isBusinessEntity: dto.isBusinessEntity || false,
+      applicantName: dto.applicantName,
+      applicantEmail: dto.applicantEmail,
+      applicantPhone: dto.applicantPhone || null,
+      queryNotes: dto.queryNotes || null,
+    };
 
     for (let attempt = 0; attempt < MAX_APPLICATION_NUMBER_RETRIES; attempt++) {
       const candidate = this.generateApplicationNumber();
-      const collisionCheck = await this.prisma.hostApplication.findUnique({
-        where: { applicationNumber: candidate },
-        select: { id: true },
-      });
-      if (!collisionCheck) {
-        applicationNumber = candidate;
-        isUnique = true;
-        break;
+      try {
+        const created = await this.prisma.hostApplication.create({
+          data: {
+            applicationNumber: candidate,
+            ...commonData,
+          },
+        });
+        return this.serializeApplication(created);
+      } catch (err: any) {
+        const isUniqueCollision =
+          err?.code === 'P2002' &&
+          Array.isArray(err?.meta?.target) &&
+          err.meta.target.some((t: string) => t.includes('application_number') || t.includes('applicationNumber'));
+        if (isUniqueCollision) {
+          continue;
+        }
+        throw err;
       }
     }
 
-    if (!isUnique) {
-      throw new InternalServerErrorException(
-        'Unable to allocate a unique application number. Please try again.',
-      );
-    }
-
-    const created = await this.prisma.hostApplication.create({
-      data: {
-        applicationNumber,
-        userId: userId || null,
-        category: dto.category,
-        placeType: dto.placeType,
-        propertyTitle: dto.propertyTitle,
-        propertyDescription: dto.propertyDescription || null,
-        highlights: dto.highlights ? dto.highlights : [],
-        formattedAddress: dto.formattedAddress,
-        latitude: dto.latitude !== undefined ? dto.latitude : null,
-        longitude: dto.longitude !== undefined ? dto.longitude : null,
-        city: dto.city,
-        state: dto.state,
-        country: dto.country || 'India',
-        postalCode: dto.postalCode || null,
-        isPreciseLocation: dto.isPreciseLocation || false,
-        guestCapacity: dto.guestCapacity ?? 1,
-        bedrooms: dto.bedrooms ?? 1,
-        beds: dto.beds ?? 1,
-        bathrooms: dto.bathrooms ?? 1.0,
-        amenityIds: dto.amenityIds ? dto.amenityIds : [],
-        photos: dto.photos as any,
-        bookingType: dto.bookingType || 'MANUAL_REVIEW',
-        basePricePaise: BigInt(Math.round(dto.basePricePaise ?? 0)),
-        hasWeekendSurcharge: dto.hasWeekendSurcharge ?? false,
-        weekendSurchargeRate: dto.weekendSurchargeRate ?? 6,
-        discounts: dto.discounts || {},
-        safetyDisclosures: dto.safetyDisclosures || {},
-        residentialAddress: dto.residentialAddress as any,
-        isBusinessEntity: dto.isBusinessEntity || false,
-        applicantName: dto.applicantName,
-        applicantEmail: dto.applicantEmail,
-        applicantPhone: dto.applicantPhone || null,
-        queryNotes: dto.queryNotes || null,
-      },
-    });
-
-    return this.serializeApplication(created);
+    throw new InternalServerErrorException(
+      'Unable to allocate a unique application number. Please try again.',
+    );
   }
 
   async getAllForAdmin() {
