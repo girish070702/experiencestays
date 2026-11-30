@@ -80,6 +80,7 @@ export class AuthController {
 
     const result = await this.authService.login(dto, meta);
     this.setRefreshTokenCookie(res, result.refreshToken);
+    const isMobileClient = req.headers['x-client-type'] === 'mobile';
 
     return {
       success: true,
@@ -88,6 +89,7 @@ export class AuthController {
       data: {
         user: result.user,
         accessToken: result.accessToken,
+        ...(isMobileClient ? { refreshToken: result.refreshToken } : {}),
       },
       meta: {
         timestamp: new Date().toISOString(),
@@ -110,6 +112,7 @@ export class AuthController {
 
     const result = await this.authService.refreshToken(rawToken, meta);
     this.setRefreshTokenCookie(res, result.refreshToken);
+    const isMobileClient = req.headers['x-client-type'] === 'mobile';
 
     return {
       success: true,
@@ -118,6 +121,7 @@ export class AuthController {
       data: {
         user: result.user,
         accessToken: result.accessToken,
+        ...(isMobileClient ? { refreshToken: result.refreshToken } : {}),
       },
       meta: {
         timestamp: new Date().toISOString(),
@@ -130,8 +134,9 @@ export class AuthController {
   async logout(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+    @Body() body?: { refreshToken?: string },
   ): Promise<ApiResponse<null>> {
-    const rawToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
+    const rawToken = req.cookies?.[REFRESH_TOKEN_COOKIE] || body?.refreshToken;
     await this.authService.logout(rawToken);
 
     // Clear refresh cookie
@@ -207,6 +212,7 @@ export class AuthController {
     if (result.refreshToken) {
       this.setRefreshTokenCookie(res, result.refreshToken);
     }
+    const isMobileClient = req.headers['x-client-type'] === 'mobile';
 
     return {
       success: true,
@@ -217,6 +223,7 @@ export class AuthController {
         verified: result.verified,
         user: result.user,
         accessToken: result.accessToken,
+        ...(isMobileClient && result.refreshToken ? { refreshToken: result.refreshToken } : {}),
       },
       meta: {
         timestamp: new Date().toISOString(),
@@ -238,6 +245,7 @@ export class AuthController {
 
     const result = await this.authService.registerGuest(dto, meta);
     this.setRefreshTokenCookie(res, result.refreshToken);
+    const isMobileClient = req.headers['x-client-type'] === 'mobile';
 
     return {
       success: true,
@@ -246,6 +254,7 @@ export class AuthController {
       data: {
         user: result.user,
         accessToken: result.accessToken,
+        ...(isMobileClient ? { refreshToken: result.refreshToken } : {}),
       },
       meta: {
         timestamp: new Date().toISOString(),

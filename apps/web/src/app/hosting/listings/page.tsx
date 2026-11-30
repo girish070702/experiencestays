@@ -62,13 +62,22 @@ export default function HostListingsPage() {
       return;
     }
 
-    // Check verification status from storage
+    const userKey = user?.id || user?.email || user?.phone;
+
+    // Check user-scoped verification status from storage (never leak across accounts)
     try {
-      const phoneSaved = localStorage.getItem('experience_stays_host_phone_confirmed');
-      if (phoneSaved === 'true') {
+      const phoneKey = userKey
+        ? `experience_stays_host_phone_confirmed_${userKey}`
+        : 'experience_stays_host_phone_confirmed';
+      const idKey = userKey
+        ? `experience_stays_host_identity_verified_${userKey}`
+        : 'experience_stays_host_identity_verified';
+
+      const phoneSaved = localStorage.getItem(phoneKey);
+      if (Boolean(user?.isPhoneVerified) || phoneSaved === 'true') {
         setIsPhoneConfirmed(true);
       }
-      const idSaved = localStorage.getItem('experience_stays_host_identity_verified');
+      const idSaved = localStorage.getItem(idKey);
       if (idSaved === 'true') {
         setIsIdentityVerified(true);
       }
@@ -78,7 +87,6 @@ export default function HostListingsPage() {
 
     // 2. Strict User-Scoped Listing Isolation: Load ONLY this user's listing
     try {
-      const userKey = user?.id || user?.email || user?.phone;
       const userListingKey = userKey ? `experience_stays_created_listing_${userKey}` : null;
       let userListingJson = userListingKey ? localStorage.getItem(userListingKey) : null;
 
@@ -316,10 +324,18 @@ export default function HostListingsPage() {
                 </div>
               )}
 
-              {/* Action Required Red Indicator Badge (Image 4 Parity) */}
+              {/* Listing Status Indicator Badge */}
               <div className="absolute top-3.5 left-3.5 bg-white/95 backdrop-blur-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-sm text-xs font-semibold text-neutral-900 select-none">
-                <div className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
-                <span>Action required</span>
+                <div
+                  className={`w-2 h-2 rounded-full ${
+                    isPhoneConfirmed && isIdentityVerified
+                      ? 'bg-emerald-500'
+                      : 'bg-rose-600 animate-pulse'
+                  }`}
+                />
+                <span>
+                  {isPhoneConfirmed && isIdentityVerified ? 'Ready to publish' : 'Action required'}
+                </span>
               </div>
             </div>
 
@@ -354,8 +370,15 @@ export default function HostListingsPage() {
         onSuccess={(phone) => {
           setIsPhoneConfirmed(true);
           try {
-            localStorage.setItem('experience_stays_host_phone_confirmed', 'true');
-            localStorage.setItem('experience_stays_host_phone_number', phone);
+            const userKey = currentUser?.id || currentUser?.email || currentUser?.phone;
+            const phoneKey = userKey
+              ? `experience_stays_host_phone_confirmed_${userKey}`
+              : 'experience_stays_host_phone_confirmed';
+            const phoneNumKey = userKey
+              ? `experience_stays_host_phone_number_${userKey}`
+              : 'experience_stays_host_phone_number';
+            localStorage.setItem(phoneKey, 'true');
+            localStorage.setItem(phoneNumKey, phone);
           } catch {
             // Ignore
           }
@@ -369,7 +392,11 @@ export default function HostListingsPage() {
         onSuccess={() => {
           setIsIdentityVerified(true);
           try {
-            localStorage.setItem('experience_stays_host_identity_verified', 'true');
+            const userKey = currentUser?.id || currentUser?.email || currentUser?.phone;
+            const idKey = userKey
+              ? `experience_stays_host_identity_verified_${userKey}`
+              : 'experience_stays_host_identity_verified';
+            localStorage.setItem(idKey, 'true');
           } catch {
             // Ignore
           }

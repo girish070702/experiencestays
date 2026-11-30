@@ -1,0 +1,130 @@
+import { StyleSheet } from 'react-native';
+
+export const COLORS = {
+  brand: '#E11D48', // rose-600
+  brandDark: '#BE123C',
+  textPrimary: '#171717',
+  textSecondary: '#525252',
+  textMuted: '#737373',
+  border: '#D4D4D4',
+  borderFocus: '#171717',
+  bg: '#FFFFFF',
+  surface: '#F5F5F5',
+  errorBg: '#FEF2F2',
+  errorBorder: '#FECACA',
+  errorText: '#B91C1C',
+  successText: '#047857',
+};
+
+export const sharedStyles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  container: {
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 32,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    minHeight: 44,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+    marginRight: 12,
+  },
+  backBtnText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  brandPill: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: COLORS.brand,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: COLORS.textSecondary,
+    marginBottom: 24,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 6,
+  },
+  input: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    color: COLORS.textPrimary,
+    backgroundColor: COLORS.bg,
+    marginBottom: 14,
+  },
+  primaryBtn: {
+    minHeight: 48,
+    borderRadius: 12,
+    backgroundColor: COLORS.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+  },
+  primaryBtnDisabled: {
+    opacity: 0.6,
+  },
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  secondaryBtn: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+    backgroundColor: COLORS.bg,
+  },
+  secondaryBtnText: {
+    color: COLORS.textPrimary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  errorBox: {
+    backgroundColor: COLORS.errorBg,
+    borderColor: COLORS.errorBorder,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: COLORS.errorText,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+});

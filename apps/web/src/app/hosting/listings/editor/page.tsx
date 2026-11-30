@@ -101,16 +101,23 @@ export default function ListingEditorPage() {
       return;
     }
 
+    const userKey = user?.id || user?.email || user?.phone;
+
     try {
-      const phoneSaved = localStorage.getItem('experience_stays_host_phone_confirmed');
-      if (phoneSaved === 'true') setIsPhoneConfirmed(true);
-      const idSaved = localStorage.getItem('experience_stays_host_identity_verified');
+      const phoneKey = userKey
+        ? `experience_stays_host_phone_confirmed_${userKey}`
+        : 'experience_stays_host_phone_confirmed';
+      const idKey = userKey
+        ? `experience_stays_host_identity_verified_${userKey}`
+        : 'experience_stays_host_identity_verified';
+      const phoneSaved = localStorage.getItem(phoneKey);
+      if (Boolean(user?.isPhoneVerified) || phoneSaved === 'true') setIsPhoneConfirmed(true);
+      const idSaved = localStorage.getItem(idKey);
       if (idSaved === 'true') setIsIdentityVerified(true);
     } catch {}
 
     // 2. Load user-scoped listing only
     try {
-      const userKey = user?.id || user?.email || user?.phone;
       const userListingKey = userKey ? `experience_stays_created_listing_${userKey}` : null;
       let userListingJson = userListingKey ? localStorage.getItem(userListingKey) : null;
 
@@ -789,8 +796,15 @@ export default function ListingEditorPage() {
         onSuccess={(phone) => {
           setIsPhoneConfirmed(true);
           try {
-            localStorage.setItem('experience_stays_host_phone_confirmed', 'true');
-            localStorage.setItem('experience_stays_host_phone_number', phone);
+            const userKey = currentUser?.id || currentUser?.email || currentUser?.phone;
+            const phoneKey = userKey
+              ? `experience_stays_host_phone_confirmed_${userKey}`
+              : 'experience_stays_host_phone_confirmed';
+            const phoneNumKey = userKey
+              ? `experience_stays_host_phone_number_${userKey}`
+              : 'experience_stays_host_phone_number';
+            localStorage.setItem(phoneKey, 'true');
+            localStorage.setItem(phoneNumKey, phone);
           } catch {}
         }}
       />
@@ -802,7 +816,11 @@ export default function ListingEditorPage() {
         onSuccess={() => {
           setIsIdentityVerified(true);
           try {
-            localStorage.setItem('experience_stays_host_identity_verified', 'true');
+            const userKey = currentUser?.id || currentUser?.email || currentUser?.phone;
+            const idKey = userKey
+              ? `experience_stays_host_identity_verified_${userKey}`
+              : 'experience_stays_host_identity_verified';
+            localStorage.setItem(idKey, 'true');
           } catch {}
         }}
       />

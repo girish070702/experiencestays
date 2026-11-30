@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { Footer } from '../../../components/common/Footer';
 import { ExperienceStaysLoader } from '../../../components/common/ExperienceStaysLoader';
+import { MobileProfileHub } from '../../../components/profile/MobileProfileHub';
 import { ProfileVisibility, UserProfileData } from '@experiencestays/types';
 
 // Available prompt definitions mapping to reference images 5 & 6
@@ -417,6 +418,23 @@ function ProfileContent() {
     });
   };
 
+  const handleLogout = async () => {
+    try {
+      await fetch(`${apiUrl}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // Ignore network errors on logout
+    } finally {
+      try {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('currentUser');
+      } catch {}
+      router.push('/explore');
+    }
+  };
+
   const userInitial = currentUser?.firstName?.charAt(0)?.toUpperCase() || 'B';
 
   if (isLoading) {
@@ -444,8 +462,36 @@ function ProfileContent() {
         </div>
       )}
 
-      {/* Sticky Header */}
-      <header className="w-full border-b border-neutral-200/80 bg-white sticky top-0 z-30">
+      {/* Mobile Profile Hub & Complete/Edit Flow (< 768px) */}
+      <MobileProfileHub
+        currentUser={currentUser}
+        profile={profile}
+        userInitial={userInitial}
+        prompts={PROMPT_CONFIGS.map((p) => ({ key: p.key, label: p.label, icon: p.icon }))}
+        allInterests={ALL_INTERESTS}
+        saveError={saveError}
+        onDismissError={() => setSaveError(null)}
+        onOpenPrivacy={() => setOnboardingStep(2)}
+        onOpenPrompt={(key) => {
+          const found = PROMPT_CONFIGS.find((p) => p.key === key);
+          if (found) handleOpenPromptModal(found);
+        }}
+        onOpenIntro={() => {
+          setIntroValue(profile?.aboutMe || '');
+          setIsIntroModalOpen(true);
+        }}
+        onToggleTravelStamps={handleToggleTravelStamps}
+        onOpenStamps={() => {
+          setSaveError(null);
+          setTempStamps(Array.isArray(profile?.travelStamps) ? profile.travelStamps : []);
+          setIsStampsModalOpen(true);
+        }}
+        onOpenInterests={handleOpenInterests}
+        onLogout={handleLogout}
+      />
+
+      {/* Sticky Header (Desktop >= 768px) */}
+      <header className="hidden md:block w-full border-b border-neutral-200/80 bg-white sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           <Link href="/explore" className="flex items-center group">
             <Image
@@ -486,8 +532,8 @@ function ProfileContent() {
         </div>
       )}
 
-      {/* Main Studio Layout (Images 5 & 6) */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      {/* Main Studio Layout (Desktop >= 768px) */}
+      <main className="hidden md:block flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {/* Page Top Navigation: Home / Back Button */}
         <div className="mb-6 sm:mb-8">
           <Link
@@ -1268,8 +1314,10 @@ function ProfileContent() {
         </div>
       )}
 
-      {/* Footer */}
-      <Footer />
+      {/* Footer (Desktop >= 768px) */}
+      <div className="hidden md:block">
+        <Footer />
+      </div>
     </div>
   );
 }

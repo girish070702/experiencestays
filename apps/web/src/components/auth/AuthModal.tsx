@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
@@ -78,6 +78,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [rateLimitError, setRateLimitError] = useState<string | null>(null); // Image 9
+  const otpInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -104,11 +105,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
-  // Password strength check
+  // Password strength check (matches RegisterGuestDto: min 8 chars, 1 uppercase, 1 lowercase, 1 number or special char)
   const hasMinLength = password.length >= 8;
-  const hasLetter = /[a-zA-Z]/.test(password);
-  const hasNumberOrSymbol = /[0-9!@#$%^&*(),.?":{}|<>]/.test(password);
-  const isPasswordGood = hasMinLength && hasLetter && hasNumberOrSymbol;
+  const hasUppercase = /[A-Z]/.test(password);
+  const hasLowercase = /[a-z]/.test(password);
+  const hasNumberOrSymbol = /[\d\W_]/.test(password);
+  const isPasswordGood = hasMinLength && hasUppercase && hasLowercase && hasNumberOrSymbol;
 
   // Step 1: Request OTP
   const handleRequestOtp = async (e: React.FormEvent) => {
@@ -294,8 +296,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    if (!isPasswordGood) {
-      setErrorMessage('Please create a password that is at least 8 characters with letters and numbers.');
+    if (!hasMinLength) {
+      setErrorMessage('Password must be at least 8 characters long.');
+      return;
+    }
+
+    if (!hasUppercase || !hasLowercase || !hasNumberOrSymbol) {
+      setErrorMessage('Password must contain at least 1 uppercase letter, 1 lowercase letter, and 1 number or special character.');
       return;
     }
 
@@ -353,12 +360,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-neutral-100 overflow-hidden transform transition-all">
+      <div className="relative w-full max-w-md bg-white rounded-t-[28px] sm:rounded-3xl min-h-[82vh] sm:min-h-0 shadow-2xl border border-neutral-100 overflow-hidden transform transition-all flex flex-col justify-center sm:block">
+        {/* Top-Right Close Button on INITIAL (matches mobile sheet UI) */}
+        {step === 'INITIAL' && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close sign in"
+            className="absolute right-5 top-5 w-9 h-9 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-700 hover:text-neutral-900 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
         
         {/* Top Header - Hidden on INITIAL, OTP and PASSWORD to match Image 1 cleanly */}
         {step !== 'INITIAL' && step !== 'OTP' && step !== 'PASSWORD' && (
@@ -463,8 +481,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-neutral-200" />
               </div>
-              <span className="relative px-3 bg-white text-xs text-neutral-400 uppercase tracking-wider font-semibold">
-                OR
+              <span className="relative px-3 bg-white text-xs text-neutral-500 font-medium">
+                or
               </span>
             </div>
 
@@ -533,17 +551,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </p>
 
             {/* Clean 6-Digit Dash Box (Matching Reference Image 2 with Blinking Active Caret) */}
-            <div className="relative w-full max-w-[280px] mx-auto">
+            <div
+              onClick={() => otpInputRef.current?.focus()}
+              className="relative w-full max-w-[280px] mx-auto cursor-text"
+            >
               <input
+                ref={otpInputRef}
                 type="tel"
                 inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="one-time-code"
                 maxLength={6}
                 value={otpCode}
                 onChange={(e) => handleOtpChange(e.target.value)}
                 onFocus={() => setIsOtpFocused(true)}
                 onBlur={() => setIsOtpFocused(false)}
                 autoFocus
-                className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10"
+                className="absolute inset-0 w-full h-full opacity-0 cursor-text z-20"
                 aria-label="6-digit confirmation code"
               />
               <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl sm:text-2xl text-neutral-900 select-none bg-white">
@@ -644,8 +668,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
                 <button
                   type="button"
-                  onClick={() => setShowLoginPassword(!showLoginPassword)}
-                  className="absolute right-4 top-3.5 text-xs font-semibold text-neutral-900 underline hover:text-neutral-600 transition-colors"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setShowLoginPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-10 px-2 py-1 text-xs font-semibold text-neutral-900 underline hover:text-neutral-600 transition-colors cursor-pointer"
                 >
                   {showLoginPassword ? 'Hide' : 'Show'}
                 </button>
@@ -764,8 +789,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-neutral-400 hover:text-neutral-700"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 flex items-center justify-center text-neutral-500 hover:text-neutral-800 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>

@@ -227,10 +227,9 @@ This section establishes non-negotiable negative constraints. Any implementation
 * **Consistent Capitalization & Casing:** Maintain consistent Title Case or Sentence Case within identical visual tiers. Never mix lowercase and Title Case across parallel tabs, sidebar links, or dropdown actions.
 * **Mandatory Pre-Delivery Typo Audit:** Every engineer and AI agent MUST execute a comprehensive spelling and typographical review across all modified JSX/TSX files prior to completing any task.
 
-### 3.15 Mandatory Official Brand Loader Rule (`ExperienceStaysLoader`)
-* **MUST USE the official brand loader:** Whenever the website, portal, route transition, suspense boundary, full page, or main data section is in a loading state or taking time to load, you **MUST ALWAYS** use the official `ExperienceStaysLoader` component (`apps/web/src/components/common/ExperienceStaysLoader.tsx`, engineered directly from client asset `docs/extra/experience_stays_home_loader2.html`).
-* **MUST NOT use generic spinning circles or unbranded loaders:** Never use generic spinning circles (`<Loader2 className="animate-spin" />` or default unstyled wheels) for page transitions, root `loading.tsx`, Suspense fallbacks, or data view loading states.
-* **Button-level submission exception:** Compact inline button submission indicators (e.g., clicking 'Save' or 'Continue') may retain a small button-level spinner, but all view, route, modal, card, or page-level loading MUST use the official brand loader.
+### 3.15 Mandatory Official Brand Loader Rule (`ExperienceStaysLoader` — Web & Mobile App)
+* **MUST USE the official brand loader:** Whenever the website, portal, **React Native mobile app (`apps/mobile`)**, route transition, suspense boundary, full page, modal, or button is in a loading state, you **MUST ALWAYS** use the official `ExperienceStaysLoader` component (`apps/web/src/components/common/ExperienceStaysLoader.tsx` on Web and `apps/mobile/src/components/ExperienceStaysLoader.tsx` on Mobile, engineered directly from client asset `docs/extra/experience_stays_home_loader2.html`).
+* **MUST NOT use generic spinning circles or default `ActivityIndicator`:** Never use generic spinning circles (`<Loader2 className="animate-spin" />`, default browser spinners, or React Native's default `<ActivityIndicator />`) anywhere in the Web portal or Mobile App — all loading states (screen boot, profile fetch, OTP verification, form submission) MUST render `ExperienceStaysLoader`.
 
 ---
 

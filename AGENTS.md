@@ -28,8 +28,13 @@ At the beginning of **EVERY SINGLE TASK**, before doing anything else, you MUST 
 
 ### ⚠️ Critical Non-Negotiables:
 * **Never rely on memory:** Do NOT rely on conversational context from previous turns, summaries from prior tasks, or cached assumptions. Files in the repository are the sole source of truth.
+* **Mandatory Context-Refresh on Low / Compacted Memory:** Whenever conversation history is compacted (`<CONTEXT_SUMMARY>`), truncated, or context memory becomes low, you **MUST** immediately re-read and re-analyze all core `.md` rule files (`AGENTS.md`, `PROJECT_RULES.md`, `docs/TECH_STACK.md`, `docs/Database_Schema.md`, `docs/API_Specification.md`, `skills/CODING_STANDARD.md`, `skills/SECURITY_GUIDELINES.md`, `skills/Testing_Guidelines.md`, `skills/UI_Guid.md`) BEFORE writing, planning, or editing any code.
+* **Hard `< 400` Lines Per File Limit (`CODING_STANDARD.md`):** Every source file across Web (`apps/web`), Backend (`apps/api`), and Mobile (`apps/mobile`) MUST remain strictly under **400 lines**. Multi-step wizards, constants, modals, and sub-views MUST be split into clean, modular files.
 * **Prompt length is irrelevant:** Even for single-line prompts (e.g. *"Fix this button"*, *"Add a field"*, *"Update database"*), the complete documentation review workflow is **100% compulsory**.
 * **Zero assumptions:** Never assume an endpoint, table, component, or utility exists just because it is common practice. Inspect the codebase first.
+* **Mandatory First-Line Attestation on EVERY Reply:** On every user prompt, ONLY AFTER genuinely reading and verifying the required `.md` rule files, start your reply with the exact line:
+  `yes boss !! I read all rules files completely then after I do work`
+  *(Strict Honesty Gate: Never output this line if you skipped reading the rule files.)*
 
 ---
 
@@ -280,6 +285,8 @@ Every task completion report must follow this honest, evidence-based markdown fo
 By operating on this repository, you acknowledge that:
 * The master operational instructions in `AGENTS.md` are active and binding.
 * The project rules in `PROJECT_RULES.md` are strictly enforceable.
-* Every task begins with reading the mandatory documentation.
+* Every task begins with reading the mandatory documentation (and re-reading all core `.md` rule files whenever context memory is compacted or low).
+* All code files across Web, API, and Mobile strictly obey the `< 400` lines modular limit (`CODING_STANDARD.md`).
+* Every reply begins with `yes boss !! I read all rules files completely then after I do work` only after genuinely reading and verifying the required rule files.
 * The Feature Workflow Automation & Regression Testing System (`workflow-scripts/`) is mandatory on every code modification.
 * Security, data integrity, and existing working functionality must never be compromised.
