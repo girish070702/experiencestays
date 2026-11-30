@@ -18,6 +18,7 @@ import { LoginDto } from './dto/login.dto';
 import { OtpRequestDto } from './dto/otp-request.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { RegisterGuestDto } from './dto/register-guest.dto';
+import { AirlockConfirmDto } from './dto/airlock-confirm.dto';
 import { AuthenticatedUser, RoleType, UserStatus } from '@experiencestays/types';
 
 @Injectable()
@@ -37,10 +38,15 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService?: ConfigService,
   ) {
-    this.jwtSecret =
+    const secret =
       this.configService?.get<string>('JWT_ACCESS_SECRET') ||
-      process.env.JWT_ACCESS_SECRET ||
-      'experiencestays-local-super-secret-jwt-access-key-2026';
+      process.env.JWT_ACCESS_SECRET;
+    if (!secret) {
+      throw new Error(
+        'FATAL: JWT_ACCESS_SECRET environment variable is required and must be configured.',
+      );
+    }
+    this.jwtSecret = secret;
     this.jwtExpiresIn =
       this.configService?.get<string>('JWT_ACCESS_EXPIRES_IN') ||
       process.env.JWT_ACCESS_EXPIRES_IN ||
@@ -154,20 +160,19 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email, mobile number, or password');
     }
 
+    // Verify Argon2id password hash before revealing account status or issuing appeal token
+    const isValidPassword = await this.passwordService.verify(user.passwordHash, dto.password);
+    if (!isValidPassword) {
+      throw new UnauthorizedException('Invalid email, mobile number, or password');
+    }
+
     if (user.status !== UserStatus.ACTIVE) {
       throw new ForbiddenException({
         statusCode: 403,
         message: 'Account is suspended or deactivated',
         error: 'ACCOUNT_SUSPENDED',
-        email: user.email,
-        userId: user.id,
+        appealToken: this.issueAppealToken(user.id),
       });
-    }
-
-    // Verify Argon2id password hash
-    const isValidPassword = await this.passwordService.verify(user.passwordHash, dto.password);
-    if (!isValidPassword) {
-      throw new UnauthorizedException('Invalid email, mobile number, or password');
     }
 
     const userProfile = this.mapToAuthenticatedUser(user);
@@ -306,10 +311,12 @@ export class AuthService {
 
     this.otpStore.set(rawIdentifier.toLowerCase(), { code, expiresAt });
 
+    const isProduction = process.env.NODE_ENV === 'production';
+
     return {
       exists: !!existingUser,
       message: `Confirmation code sent to ${rawIdentifier}`,
-      devOtp: code,
+      ...(isProduction ? {} : { devOtp: code }),
     };
   }
 
@@ -349,8 +356,7 @@ export class AuthService {
           statusCode: 403,
           message: 'Account is suspended or deactivated',
           error: 'ACCOUNT_SUSPENDED',
-          email: existingUser.email,
-          userId: existingUser.id,
+          appealToken: this.issueAppealToken(existingUser.id),
         });
       }
       const userProfile = this.mapToAuthenticatedUser(existingUser);
@@ -406,6 +412,22 @@ export class AuthService {
       throw new BadRequestException('You must agree to the Community Commitment to create an account');
     }
 
+    // Validate Date of Birth (must be valid date and at least 18 years old)
+    const dobDate = new Date(dto.dob);
+    if (Number.isNaN(dobDate.getTime())) {
+      throw new BadRequestException('Please provide a valid date of birth.');
+    }
+    const today = new Date();
+    let age = today.getUTCFullYear() - dobDate.getUTCFullYear();
+    const monthDiff = today.getUTCMonth() - dobDate.getUTCMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getUTCDate() < dobDate.getUTCDate())) {
+      age--;
+    }
+    if (age < 18) {
+      throw new BadRequestException('You must be at least 18 years old to register.');
+    }
+    const birthDecade = `${Math.floor(dobDate.getUTCFullYear() / 10) * 10}s`;
+
     const normalizedEmail = dto.email.toLowerCase().trim();
 
     const existingEmail = await this.prisma.user.findUnique({
@@ -450,6 +472,11 @@ export class AuthService {
         roles: {
           create: {
             roleId: guestRole.id,
+          },
+        },
+        profile: {
+          create: {
+            birthDecade,
           },
         },
       },
@@ -591,16 +618,74 @@ export class AuthService {
     return { accessToken, refreshToken: rawRefreshToken };
   }
 
+  private consumeOtp(identifier: string, code: string, label: string): void {
+    const key = identifier.trim().toLowerCase();
+    const stored = this.otpStore.get(key);
+    if (!stored) {
+      throw new BadRequestException(`${label} confirmation code has expired or was not requested.`);
+    }
+    if (Date.now() > stored.expiresAt) {
+      this.otpStore.delete(key);
+      throw new BadRequestException(`${label} confirmation code has expired. Please request a new one.`);
+    }
+    if (stored.code !== code.trim()) {
+      throw new BadRequestException(`Invalid ${label.toLowerCase()} confirmation code.`);
+    }
+    this.otpStore.delete(key);
+  }
+
   /**
-   * Phase 02.4: Confirms Airlock security verification for phone and email (and updates email if edited)
+   * Phase 02.4: Confirms Airlock security verification only after validating OTP proof
    */
-  async confirmAirlockVerification(userId: string, newEmail?: string): Promise<AuthenticatedUser> {
-    const updateData: any = {
-      isEmailVerified: true,
-      isPhoneVerified: true,
-    };
-    if (newEmail && newEmail.includes('@')) {
-      updateData.email = newEmail.toLowerCase().trim();
+  async confirmAirlockVerification(
+    userId: string,
+    dto: AirlockConfirmDto,
+  ): Promise<AuthenticatedUser> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const updateData: Record<string, any> = {};
+    let hasVerifiedProof = false;
+
+    const requestedEmail = dto.email?.toLowerCase().trim();
+    const isChangingEmail = Boolean(requestedEmail && requestedEmail !== user.email.toLowerCase());
+
+    if (isChangingEmail) {
+      if (!dto.emailOtp) {
+        throw new BadRequestException('Email confirmation code is required to update your email address.');
+      }
+      const existingEmailOwner = await this.prisma.user.findUnique({
+        where: { email: requestedEmail },
+        select: { id: true },
+      });
+      if (existingEmailOwner && existingEmailOwner.id !== userId) {
+        throw new ConflictException('An account with this email address already exists.');
+      }
+      this.consumeOtp(requestedEmail!, dto.emailOtp, 'Email');
+      updateData.email = requestedEmail;
+      updateData.isEmailVerified = true;
+      hasVerifiedProof = true;
+    } else if (dto.emailOtp) {
+      this.consumeOtp(user.email, dto.emailOtp, 'Email');
+      updateData.isEmailVerified = true;
+      hasVerifiedProof = true;
+    }
+
+    if (dto.phoneOtp) {
+      if (!user.phone) {
+        throw new BadRequestException('No phone number is associated with this account.');
+      }
+      this.consumeOtp(user.phone, dto.phoneOtp, 'Phone');
+      updateData.isPhoneVerified = true;
+      hasVerifiedProof = true;
+    }
+
+    if (!hasVerifiedProof) {
+      throw new BadRequestException('Valid OTP proof is required to complete account verification.');
     }
 
     const updated = await this.prisma.user.update({
@@ -629,13 +714,45 @@ export class AuthService {
   }
 
   /**
-   * User Appeals: Retrieve current appeal eligibility and history for a suspended account
+   * Issue a short-lived, appeal-scoped JWT after password/OTP verification for a suspended account.
    */
-  async getAppealStatus(identifier: string) {
-    const cleanId = identifier.trim().toLowerCase();
-    const isEmail = cleanId.includes('@');
+  issueAppealToken(userId: string): string {
+    return this.jwtService.sign(
+      { sub: userId, purpose: 'ACCOUNT_APPEAL' },
+      { expiresIn: '30m' },
+    );
+  }
+
+  /**
+   * Verify an appeal-scoped Bearer token and return the authenticated userId.
+   */
+  verifyAppealToken(authHeader?: string): string {
+    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!token) {
+      throw new UnauthorizedException(
+        'Verification required. Please sign in to view or submit an account appeal.',
+      );
+    }
+
+    try {
+      const payload = this.jwtService.verify<{ sub?: string; purpose?: string }>(token);
+      if (payload?.purpose !== 'ACCOUNT_APPEAL' || !payload?.sub) {
+        throw new UnauthorizedException('Invalid appeal session.');
+      }
+      return payload.sub;
+    } catch {
+      throw new UnauthorizedException(
+        'Your appeal session has expired. Please sign in again to verify your identity.',
+      );
+    }
+  }
+
+  /**
+   * User Appeals: Retrieve current appeal eligibility and history for an authenticated suspended account
+   */
+  async getAppealStatus(userId: string) {
     const user = await this.prisma.user.findFirst({
-      where: isEmail ? { email: cleanId, deletedAt: null } : { phone: identifier.trim(), deletedAt: null },
+      where: { id: userId, deletedAt: null },
       include: {
         appeals: {
           orderBy: { createdAt: 'desc' },
@@ -671,15 +788,13 @@ export class AuthService {
   /**
    * User Appeals: Submit an appeal statement (Max 2 appeals per account)
    */
-  async submitAppeal(dto: { identifier: string; statement: string }) {
-    if (!dto.statement || dto.statement.trim().length < 10) {
+  async submitAppeal(userId: string, statement: string) {
+    if (!statement || statement.trim().length < 10) {
       throw new BadRequestException('Please write a statement explaining your situation (minimum 10 characters).');
     }
 
-    const cleanId = dto.identifier.trim().toLowerCase();
-    const isEmail = cleanId.includes('@');
     const user = await this.prisma.user.findFirst({
-      where: isEmail ? { email: cleanId, deletedAt: null } : { phone: dto.identifier.trim(), deletedAt: null },
+      where: { id: userId, deletedAt: null },
       include: {
         appeals: {
           orderBy: { createdAt: 'desc' },
@@ -709,7 +824,7 @@ export class AuthService {
     const appeal = await (this.prisma as any).userAppeal.create({
       data: {
         userId: user.id,
-        statement: dto.statement.trim(),
+        statement: statement.trim(),
         appealNumber: nextAppealNumber,
         status: 'PENDING',
       },

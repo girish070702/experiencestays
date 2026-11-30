@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { getAdminToken, clearAdminSession } from '@/lib/admin-auth';
 import { AdminSidebar } from '../../../components/admin/AdminSidebar';
 import { ExperienceStaysLoader } from '../../../components/common/ExperienceStaysLoader';
 import {
@@ -54,7 +55,7 @@ export default function AdminUserAppealsPage() {
     setIsLoading(true);
     setErrorMsg(null);
 
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('adminAccessToken') || localStorage.getItem('accessToken')) : null;
+    const token = getAdminToken();
     if (!token) {
       router.push('/admin/login');
       return;
@@ -69,8 +70,7 @@ export default function AdminUserAppealsPage() {
       });
 
       if (res.status === 401 || res.status === 403) {
-        localStorage.removeItem('adminAccessToken');
-        localStorage.removeItem('adminUser');
+        clearAdminSession();
         router.push('/admin/login');
         return;
       }
@@ -93,7 +93,7 @@ export default function AdminUserAppealsPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('adminAccessToken') || localStorage.getItem('accessToken')) : null;
+    const token = getAdminToken();
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
       const res = await fetch(`${apiUrl}/auth/admin/appeals/${appealId}/review`, {

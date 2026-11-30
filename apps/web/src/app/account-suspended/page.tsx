@@ -18,9 +18,9 @@ import { ExperienceStaysLoader } from '../../components/common/ExperienceStaysLo
 function AccountSuspendedContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const identifierParam = searchParams.get('identifier') || '';
+  const tokenParam = searchParams.get('token') || '';
 
-  const [identifier, setIdentifier] = useState(identifierParam);
+  const [appealToken, setAppealToken] = useState('');
   const [view, setView] = useState<'NOTICE' | 'STATEMENT'>('NOTICE');
   const [statement, setStatement] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -41,8 +41,9 @@ function AccountSuspendedContent() {
     appeals: any[];
   } | null>(null);
 
-  const fetchAppealStatus = async (idToQuery: string) => {
-    if (!idToQuery) {
+  const fetchAppealStatus = async (tokenToUse: string) => {
+    if (!tokenToUse) {
+      setErrorMsg('Please sign in to verify your identity and view your appeal status.');
       setIsLoading(false);
       return;
     }
@@ -51,9 +52,11 @@ function AccountSuspendedContent() {
     setErrorMsg(null);
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      const res = await fetch(
-        `${apiUrl}/auth/appeals/status?identifier=${encodeURIComponent(idToQuery.trim())}`
-      );
+      const res = await fetch(`${apiUrl}/auth/appeals/status`, {
+        headers: {
+          Authorization: `Bearer ${tokenToUse}`,
+        },
+      });
       const json = await res.json();
       if (!res.ok) {
         throw new Error(json.message || 'Failed to retrieve account appeal status.');
@@ -67,16 +70,24 @@ function AccountSuspendedContent() {
   };
 
   useEffect(() => {
-    if (identifierParam) {
-      setIdentifier(identifierParam);
-      fetchAppealStatus(identifierParam);
+    const storedToken =
+      tokenParam ||
+      (typeof window !== 'undefined' ? sessionStorage.getItem('es_appeal_token') || '' : '');
+    if (storedToken) {
+      setAppealToken(storedToken);
+      fetchAppealStatus(storedToken);
     } else {
+      setErrorMsg('Please sign in to verify your identity and view your appeal status.');
       setIsLoading(false);
     }
-  }, [identifierParam]);
+  }, [tokenParam]);
 
   const handleSubmitAppeal = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!appealToken) {
+      setErrorMsg('Your appeal session has expired. Please sign in again to verify your identity.');
+      return;
+    }
     if (!statement.trim() || statement.trim().length < 10) {
       setErrorMsg('Please write a statement explaining your situation (minimum 10 characters).');
       return;
@@ -88,9 +99,11 @@ function AccountSuspendedContent() {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
       const res = await fetch(`${apiUrl}/auth/appeals`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${appealToken}`,
+        },
         body: JSON.stringify({
-          identifier: identifier.trim(),
           statement: statement.trim(),
         }),
       });
@@ -103,7 +116,7 @@ function AccountSuspendedContent() {
       setSuccessMsg(json.message || 'Your appeal has been submitted successfully.');
       setStatement('');
       setView('NOTICE');
-      await fetchAppealStatus(identifier.trim());
+      await fetchAppealStatus(appealToken);
     } catch (err: any) {
       setErrorMsg(err.message || 'Appeal submission failed.');
     } finally {

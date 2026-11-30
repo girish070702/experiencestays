@@ -138,6 +138,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setAccountExists(data.data.exists);
       if (data.data.devOtp) {
         setDevOtp(data.data.devOtp);
+        console.log('[Dev] Confirmation code:', data.data.devOtp);
       }
       setStep('OTP');
     } catch (err: any) {
@@ -168,8 +169,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
           onClose();
-          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Invalid confirmation code.');
@@ -221,6 +225,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
       if (data.data?.devOtp) {
         setDevOtp(data.data.devOtp);
+        console.log('[Dev] Resent confirmation code:', data.data.devOtp);
       }
       setResendSuccess('A new code has been sent.');
       setTimeout(() => setResendSuccess(null), 4000);
@@ -255,8 +260,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
           onClose();
-          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Authentication failed. Please check your password.');

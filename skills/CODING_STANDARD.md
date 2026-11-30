@@ -603,9 +603,9 @@ To match top-tier travel platforms (e.g., Airbnb, Booking.com) and achieve optim
 1. **Route-Level Code Splitting & Performance:**
    * Critical authentication, onboarding, and transactional flows must exist on dedicated page routes (e.g., `/login`, `/explore`, `/become-a-host`) rather than purely embedded client modals that inflate the discovery page bundle.
    * Next.js automatically code-splits per page route. Users browsing `/explore` or `/` do NOT download heavy form validation, hashing, or OTP logic until they navigate to `/login`. This maximizes Google Lighthouse Core Web Vitals (FCP, LCP, INP).
-2. **Contextual Post-Auth Redirection (`redirect_url`):**
+2. **Contextual Post-Auth Redirection (`redirect_url`) & Open Redirect Prevention:**
    * Whenever an unauthenticated user attempts a restricted action (e.g., clicking "Become a host" or initiating a reservation), the client must navigate to `/login?redirect_url=%2Fbecome-a-host`.
-   * Upon successful login or registration, the application inspects `redirect_url` and redirects the user directly to their requested destination, ensuring zero friction.
+   * **Mandatory Open Redirect Validation:** Before redirecting after login or registration, the application MUST validate `redirect_url` to ensure it is strictly a safe, same-origin relative path (e.g., starts with a single `/` and is not `//`, `/\`, or an external scheme like `https://` or `javascript:`), falling back to `/explore` if invalid. Never pass an unvalidated `redirect_url` directly to `router.push()` or `window.location`.
 3. **Native History, Deep Linking & Shareability:**
    * Dedicated slug routes ensure native browser back/forward navigation works cleanly, pages survive hard-refreshes, and specific screens can be bookmarked or shared.
 

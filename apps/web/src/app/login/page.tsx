@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { getSafeRedirectUrl } from '@/lib/safe-redirect';
 import {
   X,
   Check,
@@ -32,7 +33,7 @@ type TryAnotherWayType = 'NONE' | 'FROM_OTP' | 'FROM_PASSWORD';
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect_url') || '/explore';
+  const redirectUrl = getSafeRedirectUrl(searchParams.get('redirect_url'));
 
   const [step, setStep] = useState<Step>('INITIAL');
   const [tryAnotherWayModal, setTryAnotherWayModal] = useState<TryAnotherWayType>('NONE');
@@ -108,7 +109,10 @@ function LoginFormContent() {
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
-          router.push(`/account-suspended?identifier=${encodeURIComponent(cleanId)}`);
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Failed to send confirmation code.');
@@ -148,7 +152,10 @@ function LoginFormContent() {
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
-          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Invalid confirmation code.');
@@ -238,7 +245,10 @@ function LoginFormContent() {
           data.error === 'ACCOUNT_SUSPENDED' ||
           (data.message && data.message.toLowerCase().includes('suspended'))
         ) {
-          router.push(`/account-suspended?identifier=${encodeURIComponent(identifier.trim())}`);
+          if (data.appealToken) {
+            sessionStorage.setItem('es_appeal_token', data.appealToken);
+          }
+          router.push('/account-suspended');
           return;
         }
         throw new Error(data.message || 'Authentication failed. Please check your password.');
@@ -280,9 +290,9 @@ function LoginFormContent() {
 
     const birthDate = new Date(dob);
     const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const m = today.getMonth() - birthDate.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+    let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+    const m = today.getUTCMonth() - birthDate.getUTCMonth();
+    if (m < 0 || (m === 0 && today.getUTCDate() < birthDate.getUTCDate())) {
       age--;
     }
     if (age < 18) {
@@ -326,7 +336,7 @@ function LoginFormContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email.toLowerCase(),
-          phone: cleanPhone,
+          phone: cleanPhone.length === 10 ? cleanPhone : undefined,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           dob: dob,
@@ -980,7 +990,7 @@ function LoginFormContent() {
 function LoginHeader() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect_url') || '/explore';
+  const redirectUrl = getSafeRedirectUrl(searchParams.get('redirect_url'));
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handleBecomeAHost = () => {

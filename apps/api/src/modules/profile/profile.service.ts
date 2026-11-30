@@ -7,8 +7,17 @@ export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getMyProfile(userId: string) {
-    let profile = await this.prisma.userProfile.findUnique({
+    return this.prisma.userProfile.upsert({
       where: { userId },
+      update: {},
+      create: {
+        userId,
+        visibility: 'ANYONE',
+        hasSeenOnboarding: false,
+        showTravelStamps: false,
+        interests: [],
+        languages: [],
+      },
       include: {
         user: {
           select: {
@@ -26,38 +35,6 @@ export class ProfileService {
         },
       },
     });
-
-    if (!profile) {
-      // Auto-create initial profile for user
-      profile = await this.prisma.userProfile.create({
-        data: {
-          userId,
-          visibility: 'ANYONE',
-          hasSeenOnboarding: false,
-          showTravelStamps: false,
-          interests: [],
-          languages: [],
-        },
-        include: {
-          user: {
-            select: {
-              id: true,
-              email: true,
-              phone: true,
-              firstName: true,
-              lastName: true,
-              avatarUrl: true,
-              status: true,
-              isEmailVerified: true,
-              isPhoneVerified: true,
-              createdAt: true,
-            },
-          },
-        },
-      });
-    }
-
-    return profile;
   }
 
   async updateMyProfile(userId: string, dto: UpdateProfileDto) {

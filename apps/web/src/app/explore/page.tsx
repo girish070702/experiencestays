@@ -227,7 +227,9 @@ function ExploreContent() {
       }, 1200);
     } else {
       setIsHostFlow(true);
-      setAirlockStep('OPTIONS');
+      setAirlockStep(
+        currentUser.isEmailVerified && !currentUser.isPhoneVerified ? 'VERIFY_PHONE' : 'OPTIONS',
+      );
       setIsVerificationModalOpen(true);
     }
   };
@@ -239,7 +241,9 @@ function ExploreContent() {
       if (user.isEmailVerified && user.isPhoneVerified) {
         router.push('/become-a-host');
       } else {
-        setAirlockStep('OPTIONS');
+        setAirlockStep(
+          user.isEmailVerified && !user.isPhoneVerified ? 'VERIFY_PHONE' : 'OPTIONS',
+        );
         setIsVerificationModalOpen(true);
       }
     } else {
@@ -254,19 +258,42 @@ function ExploreContent() {
     }
   };
 
+  const requestAirlockOtp = async (identifierToSend: string) => {
+    if (!identifierToSend) return;
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      const res = await fetch(`${apiUrl}/auth/otp-request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identifierToSend }),
+      });
+      const json = await res.json();
+      if (json?.data?.devOtp) {
+        console.log(`[Dev] Verification code for ${identifierToSend}:`, json.data.devOtp);
+      }
+    } catch {
+      // Handled on verify
+    }
+  };
+
+  useEffect(() => {
+    if (!isVerificationModalOpen) return;
+    if (airlockStep === 'VERIFY_EMAIL' && currentUser?.email) {
+      requestAirlockOtp(currentUser.email);
+    } else if (airlockStep === 'VERIFY_NEW_EMAIL' && newEmail.trim()) {
+      requestAirlockOtp(newEmail.trim());
+    } else if (airlockStep === 'VERIFY_PHONE' && currentUser?.phone) {
+      requestAirlockOtp(currentUser.phone);
+    }
+  }, [isVerificationModalOpen, airlockStep]);
+
   // Step 1A: Email OTP entered
   const handleEmailOtpChange = (val: string) => {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
     setEmailOtp(digits);
     if (digits.length === 6) {
-      // Transition directly to Phone Verification!
-      setIsAirlockLoading(true);
-      setTimeout(() => {
-        setIsAirlockLoading(false);
-        setEmailOtp('');
-        setResendStatus(null);
-        setAirlockStep('VERIFY_PHONE');
-      }, 500);
+      setResendStatus(null);
+      setAirlockStep('VERIFY_PHONE');
     }
   };
 
@@ -286,44 +313,51 @@ function ExploreContent() {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
     setEmailOtp(digits);
     if (digits.length === 6) {
-      setIsAirlockLoading(true);
-      setTimeout(() => {
-        setIsAirlockLoading(false);
-        setEmailOtp('');
-        setResendStatus(null);
-        // Transition to Phone Verification!
-        setAirlockStep('VERIFY_PHONE');
-      }, 500);
+      setResendStatus(null);
+      setAirlockStep('VERIFY_PHONE');
     }
   };
 
   // Step 3: Phone OTP entered -> Final Verification
   const handlePhoneOtpChange = (val: string) => {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
+    setFormError(null);
     setPhoneOtp(digits);
     if (digits.length === 6) {
-      completeFullVerification();
+      completeFullVerification(digits);
     }
   };
 
-  const completeFullVerification = async () => {
+  const completeFullVerification = async (submittedPhoneOtp?: string) => {
     setIsAirlockLoading(true);
+    setFormError(null);
     try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
       const token = localStorage.getItem('accessToken');
-      if (token) {
-        await fetch('http://localhost:4000/api/v1/auth/airlock-confirm', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
-          }),
-        }).catch(() => {});
+      if (!token) {
+        setFormError('Please sign in again to complete verification.');
+        return;
       }
 
-      const updated = {
+      const res = await fetch(`${apiUrl}/auth/airlock-confirm`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
+          emailOtp: emailOtp.length === 6 ? emailOtp : undefined,
+          phoneOtp: (submittedPhoneOtp || phoneOtp).length === 6 ? (submittedPhoneOtp || phoneOtp) : undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setFormError(json?.message || 'Verification failed. Please check your confirmation codes.');
+        return;
+      }
+
+      const updated = json?.data || {
         ...currentUser,
         email: newEmail && newEmail.includes('@') ? newEmail.trim() : currentUser.email,
         isPhoneVerified: true,
@@ -867,12 +901,19 @@ function ExploreContent() {
                       className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10"
                       aria-label="6-digit email verification code"
                     />
-                    <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-400 focus-within:border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl text-neutral-900 select-none bg-white">
+                    <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl sm:text-2xl text-neutral-900 select-none bg-white">
                       {[0, 1, 2, 3, 4, 5].map((idx) => {
                         const char = emailOtp[idx];
+                        const isCursor = idx === emailOtp.length && emailOtp.length < 6;
                         return (
-                          <span key={idx} className="w-4 text-center font-medium">
-                            {char ? char : '-'}
+                          <span key={idx} className="relative w-4 h-7 flex items-center justify-center font-medium">
+                            {char ? (
+                              <span>{char}</span>
+                            ) : isCursor ? (
+                              <span className="w-[2px] h-5 sm:h-6 bg-neutral-900 rounded-full animate-caret inline-block" />
+                            ) : (
+                              <span className="text-neutral-400 font-normal">-</span>
+                            )}
                           </span>
                         );
                       })}
@@ -978,12 +1019,19 @@ function ExploreContent() {
                       className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10"
                       aria-label="6-digit new email verification code"
                     />
-                    <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-400 focus-within:border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl text-neutral-900 select-none bg-white">
+                    <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl sm:text-2xl text-neutral-900 select-none bg-white">
                       {[0, 1, 2, 3, 4, 5].map((idx) => {
                         const char = emailOtp[idx];
+                        const isCursor = idx === emailOtp.length && emailOtp.length < 6;
                         return (
-                          <span key={idx} className="w-4 text-center font-medium">
-                            {char ? char : '-'}
+                          <span key={idx} className="relative w-4 h-7 flex items-center justify-center font-medium">
+                            {char ? (
+                              <span>{char}</span>
+                            ) : isCursor ? (
+                              <span className="w-[2px] h-5 sm:h-6 bg-neutral-900 rounded-full animate-caret inline-block" />
+                            ) : (
+                              <span className="text-neutral-400 font-normal">-</span>
+                            )}
                           </span>
                         );
                       })}
@@ -1047,12 +1095,19 @@ function ExploreContent() {
                       className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10"
                       aria-label="6-digit mobile verification code"
                     />
-                    <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-400 focus-within:border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl text-neutral-900 select-none bg-white">
+                    <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl sm:text-2xl text-neutral-900 select-none bg-white">
                       {[0, 1, 2, 3, 4, 5].map((idx) => {
                         const char = phoneOtp[idx];
+                        const isCursor = idx === phoneOtp.length && phoneOtp.length < 6;
                         return (
-                          <span key={idx} className="w-4 text-center font-medium">
-                            {char ? char : '-'}
+                          <span key={idx} className="relative w-4 h-7 flex items-center justify-center font-medium">
+                            {char ? (
+                              <span>{char}</span>
+                            ) : isCursor ? (
+                              <span className="w-[2px] h-5 sm:h-6 bg-neutral-900 rounded-full animate-caret inline-block" />
+                            ) : (
+                              <span className="text-neutral-400 font-normal">-</span>
+                            )}
                           </span>
                         );
                       })}
@@ -1064,6 +1119,10 @@ function ExploreContent() {
                     <button
                       type="button"
                       onClick={() => {
+                        if (currentUser?.phone) {
+                          requestAirlockOtp(currentUser.phone);
+                        }
+                        setFormError(null);
                         setResendStatus('A new SMS verification code has been sent.');
                         setTimeout(() => setResendStatus(null), 3500);
                       }}
@@ -1072,6 +1131,12 @@ function ExploreContent() {
                       Send again
                     </button>
                   </div>
+
+                  {formError && (
+                    <div className="mt-3 text-xs text-rose-600 font-medium">
+                      {formError}
+                    </div>
+                  )}
 
                   {resendStatus && (
                     <div className="mt-2 text-xs text-emerald-600 font-medium">

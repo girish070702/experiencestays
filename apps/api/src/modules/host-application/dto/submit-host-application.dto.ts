@@ -4,6 +4,9 @@ import {
   IsOptional,
   IsEmail,
   IsArray,
+  IsDefined,
+  IsInt,
+  IsNotEmptyObject,
   IsNumber,
   IsBoolean,
   Min,
@@ -112,17 +115,17 @@ export class SubmitHostApplicationDto {
   @IsOptional()
   isPreciseLocation?: boolean;
 
-  @IsNumber()
+  @IsInt()
   @Min(1)
   @IsOptional()
   guestCapacity?: number;
 
-  @IsNumber()
+  @IsInt()
   @Min(0)
   @IsOptional()
   bedrooms?: number;
 
-  @IsNumber()
+  @IsInt()
   @Min(0)
   @IsOptional()
   beds?: number;
@@ -150,7 +153,7 @@ export class SubmitHostApplicationDto {
   @IsOptional()
   bookingType?: string;
 
-  @IsNumber()
+  @IsInt()
   @Min(0)
   basePricePaise!: number;
 
@@ -158,7 +161,8 @@ export class SubmitHostApplicationDto {
   @IsOptional()
   hasWeekendSurcharge?: boolean;
 
-  @IsNumber()
+  @IsInt()
+  @Min(0)
   @IsOptional()
   weekendSurchargeRate?: number;
 
@@ -169,6 +173,8 @@ export class SubmitHostApplicationDto {
   safetyDisclosures?: Record<string, any>;
 
   // Phase 02.3 Fields
+  @IsDefined({ message: 'Residential address is required' })
+  @IsNotEmptyObject({}, { message: 'Residential address must be a valid object' })
   @ValidateNested()
   @Type(() => ResidentialAddressDto)
   residentialAddress!: ResidentialAddressDto;

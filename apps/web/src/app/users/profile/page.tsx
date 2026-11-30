@@ -234,6 +234,7 @@ function ProfileContent() {
   // Interests Modal State (Image 11)
   const [isInterestsModalOpen, setIsInterestsModalOpen] = useState(false);
   const [tempInterests, setTempInterests] = useState<string[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Load User & Profile
   useEffect(() => {
@@ -271,97 +272,65 @@ function ProfileContent() {
     fetchProfile(token);
   }, [router, searchParams]);
 
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+
   const fetchProfile = async (token: string) => {
     setIsLoading(true);
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-
-    // Hydrate from persistent cache first so changes are immediately visible
-    if (typeof window !== 'undefined') {
-      const cached = localStorage.getItem('userProfile_cache');
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          setProfile(parsed);
-          setSelectedVisibility(parsed.visibility || 'ANYONE');
-        } catch {}
-      }
-    }
-
+    setSaveError(null);
     try {
       const res = await fetch(`${apiUrl}/users/profile/me`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setProfile(json.data);
         setSelectedVisibility(json.data.visibility || 'ANYONE');
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('userProfile_cache', JSON.stringify(json.data));
-        }
         if (!json.data.hasSeenOnboarding) {
           // Trigger first-time onboarding modal sequence (Image 1)
           setOnboardingStep(1);
         }
-        return;
+      } else {
+        setSaveError(json.message || 'Could not load profile.');
       }
     } catch {
-      // Offline fallback state if no cache existed
+      setSaveError('Network error while loading profile. Please try again.');
     } finally {
       setIsLoading(false);
     }
-
-    // Fallback if no server data and no cache
-    setProfile((prev: any) => {
-      if (prev) return prev;
-      const mockProfile = {
-        visibility: 'ANYONE',
-        hasSeenOnboarding: false,
-        aboutMe: '',
-        showTravelStamps: false,
-        interests: [],
-      };
-      setOnboardingStep(1);
-      return mockProfile;
-    });
   };
 
-  const handleUpdateProfile = async (partial: Record<string, any>) => {
+  const handleUpdateProfile = async (partial: Record<string, any>): Promise<boolean> => {
     setIsSaving(true);
+    setSaveError(null);
     const token =
       (typeof window !== 'undefined' &&
         (localStorage.getItem('accessToken') || localStorage.getItem('adminAccessToken'))) ||
       null;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-
-    // Optimistically update profile in state and localStorage immediately
-    setProfile((prev: any) => {
-      const next = { ...prev, ...partial };
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('userProfile_cache', JSON.stringify(next));
-      }
-      return next;
-    });
+    if (!token) {
+      setSaveError('Your session has expired. Please sign in again.');
+      setIsSaving(false);
+      return false;
+    }
 
     try {
-      if (token) {
-        const res = await fetch(`${apiUrl}/users/profile/me`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(partial),
-        });
-        const json = await res.json();
-        if (json.success && json.data) {
-          setProfile(json.data);
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('userProfile_cache', JSON.stringify(json.data));
-          }
-        }
+      const res = await fetch(`${apiUrl}/users/profile/me`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(partial),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data) {
+        setSaveError(json.message || 'Failed to save profile changes.');
+        return false;
       }
+      setProfile(json.data);
+      return true;
     } catch {
-      // Optimistic cache is already set
+      setSaveError('Network error while saving profile changes. Please try again.');
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -369,6 +338,7 @@ function ProfileContent() {
 
   // Open prompt editor
   const handleOpenPromptModal = (config: PromptConfig) => {
+    setSaveError(null);
     setActivePrompt(config);
     const currentVal = profile?.[config.key] || '';
     setPromptInputValue(Array.isArray(currentVal) ? currentVal.join(', ') : currentVal);
@@ -379,25 +349,29 @@ function ProfileContent() {
     e.preventDefault();
     if (!activePrompt) return;
     const value = promptInputValue.trim();
-    if (activePrompt.key === 'languages') {
-      const langs = value
-        ? value
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : [];
-      await handleUpdateProfile({ languages: langs });
-    } else {
-      await handleUpdateProfile({ [activePrompt.key]: value });
+    const ok =
+      activePrompt.key === 'languages'
+        ? await handleUpdateProfile({
+            languages: value
+              ? value
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : [],
+          })
+        : await handleUpdateProfile({ [activePrompt.key]: value || null });
+    if (ok) {
+      setActivePrompt(null);
     }
-    setActivePrompt(null);
   };
 
   // Save "About me"
   const handleSaveIntro = async (e: React.FormEvent) => {
     e.preventDefault();
-    await handleUpdateProfile({ aboutMe: introValue.trim() });
-    setIsIntroModalOpen(false);
+    const ok = await handleUpdateProfile({ aboutMe: introValue.trim() || null });
+    if (ok) {
+      setIsIntroModalOpen(false);
+    }
   };
 
   // Toggle Travel Stamps (Image 7 & 10)
@@ -408,6 +382,7 @@ function ProfileContent() {
 
   // Open Interests Modal (Image 11)
   const handleOpenInterests = () => {
+    setSaveError(null);
     setTempInterests(profile?.interests || []);
     setIsInterestsModalOpen(true);
   };
@@ -425,8 +400,10 @@ function ProfileContent() {
 
   // Save Interests (Image 12)
   const handleSaveInterests = async () => {
-    await handleUpdateProfile({ interests: tempInterests });
-    setIsInterestsModalOpen(false);
+    const ok = await handleUpdateProfile({ interests: tempInterests });
+    if (ok) {
+      setIsInterestsModalOpen(false);
+    }
   };
 
   // Finish Onboarding Sequence
@@ -493,6 +470,19 @@ function ProfileContent() {
           </div>
         </div>
       </header>
+
+      {saveError && (
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[70] max-w-md w-[90%] px-4 py-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium shadow-lg flex items-center justify-between gap-3">
+          <span>{saveError}</span>
+          <button
+            type="button"
+            onClick={() => setSaveError(null)}
+            className="text-red-500 hover:text-red-800 font-bold text-xs shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Main Studio Layout (Images 5 & 6) */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
