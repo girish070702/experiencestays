@@ -63,6 +63,9 @@ function AirlockContent() {
         if (parsed.email) {
           setNewEmail(parsed.email);
         }
+        if (parsed.isEmailVerified && !parsed.isPhoneVerified) {
+          setStep('VERIFY_PHONE');
+        }
       }
     } catch {
       // Ignored
@@ -73,7 +76,7 @@ function AirlockContent() {
     if (!identifierToSend) return;
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      const res = await fetch(`${apiUrl}/auth/request-otp`, {
+      const res = await fetch(`${apiUrl}/auth/otp-request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: identifierToSend }),
@@ -127,6 +130,7 @@ function AirlockContent() {
 
   const handlePhoneOtpChange = (val: string) => {
     const digits = val.replace(/[^0-9]/g, '').slice(0, 6);
+    setFormError(null);
     setPhoneOtp(digits);
     if (digits.length === 6) {
       completeVerification(digits);
@@ -299,12 +303,19 @@ function AirlockContent() {
                 className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10"
                 aria-label="6-digit verification code"
               />
-              <div className="w-full py-4 px-4 rounded-xl border border-neutral-400 focus-within:border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl text-neutral-900 select-none bg-white">
+              <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl sm:text-2xl text-neutral-900 select-none bg-white">
                 {[0, 1, 2, 3, 4, 5].map((idx) => {
                   const char = emailOtp[idx];
+                  const isCursor = idx === emailOtp.length && emailOtp.length < 6;
                   return (
-                    <span key={idx} className="w-4 text-center font-medium">
-                      {char ? char : '-'}
+                    <span key={idx} className="relative w-4 h-7 flex items-center justify-center font-medium">
+                      {char ? (
+                        <span>{char}</span>
+                      ) : isCursor ? (
+                        <span className="w-[2px] h-5 sm:h-6 bg-neutral-900 rounded-full animate-caret inline-block" />
+                      ) : (
+                        <span className="text-neutral-400 font-normal">-</span>
+                      )}
                     </span>
                   );
                 })}
@@ -426,12 +437,19 @@ function AirlockContent() {
                 className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10"
                 aria-label="6-digit new email verification code"
               />
-              <div className="w-full py-4 px-4 rounded-xl border border-neutral-400 focus-within:border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl text-neutral-900 select-none bg-white">
+              <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl sm:text-2xl text-neutral-900 select-none bg-white">
                 {[0, 1, 2, 3, 4, 5].map((idx) => {
                   const char = emailOtp[idx];
+                  const isCursor = idx === emailOtp.length && emailOtp.length < 6;
                   return (
-                    <span key={idx} className="w-4 text-center font-medium">
-                      {char ? char : '-'}
+                    <span key={idx} className="relative w-4 h-7 flex items-center justify-center font-medium">
+                      {char ? (
+                        <span>{char}</span>
+                      ) : isCursor ? (
+                        <span className="w-[2px] h-5 sm:h-6 bg-neutral-900 rounded-full animate-caret inline-block" />
+                      ) : (
+                        <span className="text-neutral-400 font-normal">-</span>
+                      )}
                     </span>
                   );
                 })}
@@ -504,12 +522,19 @@ function AirlockContent() {
                 className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10"
                 aria-label="6-digit mobile verification code"
               />
-              <div className="w-full py-4 px-4 rounded-xl border border-neutral-400 focus-within:border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl text-neutral-900 select-none bg-white">
+              <div className="w-full py-3.5 px-4 rounded-xl border border-neutral-900 flex items-center justify-center gap-3.5 sm:gap-4 font-mono text-xl sm:text-2xl text-neutral-900 select-none bg-white">
                 {[0, 1, 2, 3, 4, 5].map((idx) => {
                   const char = phoneOtp[idx];
+                  const isCursor = idx === phoneOtp.length && phoneOtp.length < 6;
                   return (
-                    <span key={idx} className="w-4 text-center font-medium">
-                      {char ? char : '-'}
+                    <span key={idx} className="relative w-4 h-7 flex items-center justify-center font-medium">
+                      {char ? (
+                        <span>{char}</span>
+                      ) : isCursor ? (
+                        <span className="w-[2px] h-5 sm:h-6 bg-neutral-900 rounded-full animate-caret inline-block" />
+                      ) : (
+                        <span className="text-neutral-400 font-normal">-</span>
+                      )}
                     </span>
                   );
                 })}
@@ -521,6 +546,10 @@ function AirlockContent() {
               <button
                 type="button"
                 onClick={() => {
+                  if (currentUser?.phone) {
+                    requestVerificationOtp(currentUser.phone);
+                  }
+                  setFormError(null);
                   setResendText('A new SMS verification code has been sent.');
                   setTimeout(() => setResendText(null), 3500);
                 }}
@@ -529,6 +558,12 @@ function AirlockContent() {
                 Send again
               </button>
             </div>
+
+            {formError && (
+              <div className="mt-3 text-xs text-rose-600 font-medium">
+                {formError}
+              </div>
+            )}
 
             {resendText && (
               <div className="mt-2 text-xs text-emerald-600 font-medium">

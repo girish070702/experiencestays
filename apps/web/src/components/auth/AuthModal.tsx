@@ -127,6 +127,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setAccountExists(data.data.exists);
       if (data.data.devOtp) {
         setDevOtp(data.data.devOtp);
+        console.log('[Dev] Confirmation code:', data.data.devOtp);
       }
       setStep('OTP');
     } catch (err: any) {
@@ -213,6 +214,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
       if (data.data?.devOtp) {
         setDevOtp(data.data.devOtp);
+        console.log('[Dev] Resent confirmation code:', data.data.devOtp);
       }
       setResendSuccess('A new code has been sent.');
       setTimeout(() => setResendSuccess(null), 4000);
