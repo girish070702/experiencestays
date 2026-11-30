@@ -28,7 +28,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: JwtPayload) {
+  async validate(payload: JwtPayload & { purpose?: string }) {
+    if (payload?.purpose === 'ACCOUNT_APPEAL') {
+      throw new UnauthorizedException('Appeal-scoped tokens cannot access authenticated routes');
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       include: {

@@ -354,7 +354,7 @@ The database schema defined in Phase 01 (`host_applications` and `users`) alread
 * "Apply For Host" button in header.
 * Multi-step wizard matching reference images 1–15 with bottom navigation line.
 * Host application API endpoint and PostgreSQL persistence.
-* Seeded Super Admin user (`admin@experiencestays.com` / `Girish@123`).
+* Seeded Super Admin user (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` configured via environment; random one-time password generated in dev if unset).
 * Super Admin login and "Requested Host Query" read-only portal.
 
 ---

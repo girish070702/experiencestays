@@ -76,11 +76,12 @@ function LoginFormContent() {
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
-  // Password strength check
+  // Password strength check (matches RegisterGuestDto)
   const hasMinLength = password.length >= 8;
-  const hasLetter = /[a-zA-Z]/.test(password);
+  const hasUpperCase = /[A-Z]/.test(password);
+  const hasLowerCase = /[a-z]/.test(password);
   const hasNumberOrSymbol = /[0-9!@#$%^&*(),.?":{}|<>]/.test(password);
-  const isPasswordGood = hasMinLength && hasLetter && hasNumberOrSymbol;
+  const isPasswordGood = hasMinLength && hasUpperCase && hasLowerCase && hasNumberOrSymbol;
 
   // Step 1: Request OTP
   const handleRequestOtp = async (e: React.FormEvent) => {

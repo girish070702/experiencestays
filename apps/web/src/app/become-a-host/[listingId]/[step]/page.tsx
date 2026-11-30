@@ -221,9 +221,18 @@ export default function BecomeAHostDynamicStepPage({
 
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      const token =
+        typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+      if (!token) {
+        throw new Error('Please sign in to submit your host application.');
+      }
+
       const res = await fetch(`${apiUrl}/host-applications/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(payload),
       });
 

@@ -402,8 +402,8 @@ model HostApplication {
 
 #### Endpoint: Submit Host Application
 - **Method:** `POST`
-- **Route:** `/api/v1/host-applications/submit`
-- **Auth:** Optional / Bearer Token if logged in; Guest applicant validation via email/phone if unauthenticated.
+- **Route:** `/api/v1/host-applications/submit` *(supersedes the initial Phase 02.1 `/api/v1/host-applications` draft route)*
+- **Auth:** Required (`JwtAuthGuard` Bearer Token).
 - **Request Headers:** `Content-Type: application/json`
 
 #### Request Body DTO (`SubmitHostApplicationDto`):
@@ -592,7 +592,7 @@ sequenceDiagram
     DB-->>API: Application Created (ID: HA-20261126-0042)
     API-->>UI: HTTP 201 Created { success: true, applicationNumber }
     UI->>Host: Renders Center-Screen Celebratory "Thank You!" Pop Modal
-    Admin->>API: GET /api/v1/admin/host-queries
+    Admin->>API: GET /api/v1/host-applications/admin/queries
     API->>DB: SELECT * FROM host_applications ORDER BY createdAt DESC
     DB-->>Admin: Returns submitted listing with all 3 phases of data
 ```

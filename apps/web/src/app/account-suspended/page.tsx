@@ -197,8 +197,9 @@ function AccountSuspendedContent() {
                 Why we made this decision
               </h2>
               <p className="mt-2 text-sm text-neutral-700 leading-relaxed">
-                Your profile contains false information – for example, a fake profile photo or email
-                address.
+                Your account has been suspended following a review of activity that may violate
+                Experience Stays platform or community policies. You can submit an appeal below if
+                you believe this decision was made in error.
               </p>
             </div>
 

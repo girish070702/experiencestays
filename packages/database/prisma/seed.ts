@@ -89,13 +89,24 @@ async function main() {
     });
 
     if (!hasRole) {
+      const seedPassword = process.env.SEED_ADMIN_PASSWORD;
+      const isPasswordVerified = seedPassword
+        ? await argon2.verify(existingAdmin.passwordHash, seedPassword).catch(() => false)
+        : false;
+
+      if (!isPasswordVerified) {
+        throw new Error(
+          `Refusing to grant SUPER_ADMIN to existing account ${adminEmail}: SEED_ADMIN_PASSWORD is missing or does not match the existing account password.`,
+        );
+      }
+
       await prisma.userRole.create({
         data: {
           userId: existingAdmin.id,
           roleId: superAdminRole.id,
         },
       });
-      console.log('Assigned SUPER_ADMIN role to existing admin user.');
+      console.log('Assigned SUPER_ADMIN role to verified existing admin user.');
     } else {
       console.log('Super Admin user and role already active.');
     }

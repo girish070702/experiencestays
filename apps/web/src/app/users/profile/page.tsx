@@ -234,6 +234,8 @@ function ProfileContent() {
   // Interests Modal State (Image 11)
   const [isInterestsModalOpen, setIsInterestsModalOpen] = useState(false);
   const [tempInterests, setTempInterests] = useState<string[]>([]);
+  const [isStampsModalOpen, setIsStampsModalOpen] = useState(false);
+  const [tempStamps, setTempStamps] = useState<string[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   // Load User & Profile
@@ -676,6 +678,11 @@ function ProfileContent() {
               <button
                 type="button"
                 disabled={!profile?.showTravelStamps}
+                onClick={() => {
+                  setSaveError(null);
+                  setTempStamps(Array.isArray(profile?.travelStamps) ? profile.travelStamps : []);
+                  setIsStampsModalOpen(true);
+                }}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-100 text-neutral-700 hover:bg-neutral-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 Edit travel stamps
@@ -999,6 +1006,82 @@ function ProfileContent() {
             >
               Learn more
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TRAVEL STAMPS MODAL */}
+      {/* ========================================================================= */}
+      {isStampsModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-neutral-100 overflow-hidden relative p-6 sm:p-8 animate-scale-up">
+            <button
+              type="button"
+              onClick={() => setIsStampsModalOpen(false)}
+              className="absolute left-6 top-6 w-8 h-8 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-600 hover:text-neutral-900 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="pt-8 space-y-4">
+              <h2 className="text-2xl font-bold text-neutral-900 tracking-tight">
+                Edit travel stamps
+              </h2>
+              <p className="text-xs sm:text-sm text-neutral-600">
+                Choose the destinations you&apos;ve visited to display on your profile.
+              </p>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                {[
+                  'Jaipur, India',
+                  'Goa, India',
+                  'Manali, India',
+                  'Udaipur, India',
+                  'Rishikesh, India',
+                  'Kerala, India',
+                  'Mumbai, India',
+                  'Bengaluru, India',
+                ].map((place) => {
+                  const selected = tempStamps.includes(place);
+                  return (
+                    <button
+                      key={place}
+                      type="button"
+                      onClick={() =>
+                        setTempStamps((prev) =>
+                          prev.includes(place) ? prev.filter((p) => p !== place) : [...prev, place],
+                        )
+                      }
+                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border text-left transition-all flex items-center justify-between ${
+                        selected
+                          ? 'border-neutral-900 bg-neutral-900 text-white'
+                          : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
+                      }`}
+                    >
+                      <span>{place}</span>
+                      {selected && <Check className="w-3.5 h-3.5" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-3 flex justify-end">
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={async () => {
+                    const ok = await handleUpdateProfile({ travelStamps: tempStamps });
+                    if (ok) {
+                      setIsStampsModalOpen(false);
+                    }
+                  }}
+                  className="px-6 py-2.5 rounded-xl bg-neutral-900 hover:bg-black text-white text-sm font-semibold disabled:opacity-60"
+                >
+                  {isSaving ? 'Saving...' : 'Save stamps'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

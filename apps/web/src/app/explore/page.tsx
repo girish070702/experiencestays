@@ -140,7 +140,7 @@ function ExploreContent() {
                   ) {
                     hasListing = true;
                   }
-                } catch {}
+                } catch { }
               }
             }
             setHasHostListing(hasListing);
@@ -167,7 +167,7 @@ function ExploreContent() {
           const updated = { ...parsed, isPhoneVerified: true, isEmailVerified: true };
           setCurrentUser(updated);
           localStorage.setItem('currentUser', JSON.stringify(updated));
-        } catch {}
+        } catch { }
       }
       setShowThankYou(true);
       const timer = setTimeout(() => {
@@ -400,7 +400,7 @@ function ExploreContent() {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-neutral-900 relative">
-      
+
       {/* Switching to Host Mode Loading Overlay */}
       {isSwitchingToHost && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-white animate-fade-in">
@@ -458,7 +458,7 @@ function ExploreContent() {
       {/* Explore Header (Image 2 & 11) */}
       <header className="sticky top-0 z-40 w-full border-b border-neutral-200 bg-white/95 backdrop-blur">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          
+
           {/* Left Brand Logo */}
           <Link href="/" className="flex items-center group">
             <Image
@@ -473,7 +473,7 @@ function ExploreContent() {
 
           {/* Right Header Navigation - 3 Separate Items (Ref Image 2 & 11) */}
           <div className="flex items-center gap-2.5 relative" ref={menuRef}>
-            
+
             {/* 1. "Switch to host" / "Become a host" Button */}
             <button
               type="button"
@@ -521,7 +521,7 @@ function ExploreContent() {
             {/* DROPDOWN MENU */}
             {isMenuOpen && (
               <div className="absolute right-0 top-14 w-64 bg-white rounded-2xl shadow-xl border border-neutral-200/80 py-2 z-50 animate-fade-in text-sm">
-                
+
                 {/* STATE A: NOT LOGGED IN */}
                 {!currentUser ? (
                   <div className="flex flex-col">
@@ -536,7 +536,7 @@ function ExploreContent() {
                     >
                       Log in or sign up
                     </button>
-                    
+
                     <div className="h-px bg-neutral-100 my-1" />
 
                     <button
@@ -770,7 +770,7 @@ function ExploreContent() {
       {isVerificationModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in select-none">
           <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-neutral-100 overflow-hidden relative animate-scale-up">
-            
+
             {/* Modal Header: "Confirm account" with Dismiss Cross Button */}
             <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between relative">
               {airlockStep !== 'OPTIONS' ? (
@@ -925,6 +925,10 @@ function ExploreContent() {
                     <button
                       type="button"
                       onClick={() => {
+                        if (currentUser?.email) {
+                          requestAirlockOtp(currentUser.email);
+                        }
+                        setFormError(null);
                         setResendStatus('A new email confirmation code has been sent.');
                         setTimeout(() => setResendStatus(null), 3500);
                       }}
@@ -1043,6 +1047,10 @@ function ExploreContent() {
                     <button
                       type="button"
                       onClick={() => {
+                        if (newEmail.trim()) {
+                          requestAirlockOtp(newEmail.trim());
+                        }
+                        setFormError(null);
                         setResendStatus('A new code has been sent to your updated email.');
                         setTimeout(() => setResendStatus(null), 3500);
                       }}

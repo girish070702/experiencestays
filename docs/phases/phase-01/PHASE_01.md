@@ -115,9 +115,9 @@ This phase is engineered to support the first deployment milestone: **Version v1
 | `POST /api/v1/auth/login` | Permitted | Permitted | Permitted | Permitted | Permitted |
 | `POST /api/v1/auth/refresh` | Permitted (Cookie) | Permitted | Permitted | Permitted | Permitted |
 | `POST /api/v1/auth/logout` | Denied | Permitted | Permitted | Permitted | Permitted |
-| `GET /api/v1/users/me` | Denied | Permitted (Own) | Permitted (Own) | Permitted (Own) | Permitted (Own) |
-| `POST /api/v1/host-applications` | Denied | Permitted | Permitted | Denied (Already Host) | Denied |
-| `GET /api/v1/admin/host-applications` | Denied | Denied | Denied | Denied | **Permitted (Admin Only)** |
+| `GET /api/v1/auth/me` | Denied | Permitted (Own) | Permitted (Own) | Permitted (Own) | Permitted (Own) |
+| `POST /api/v1/host-applications/submit` | Denied | Permitted | Permitted | Denied (Already Host) | Denied |
+| `GET /api/v1/host-applications/admin/queries` | Denied | Denied | Denied | Denied | **Permitted (Admin Only)** |
 
 ---
 
@@ -298,8 +298,10 @@ model HostApplication {
   userId          String            @map("user_id") @db.Uuid
   propertyName    String            @map("property_name") @db.VarChar(255)
   stayType        String            @map("stay_type") @db.VarChar(50) // Villa, Apartment, Homestay
+  formattedAddress String?           @map("formatted_address") @db.VarChar(500)
   city            String            @db.VarChar(100)
   state           String            @db.VarChar(100)
+  postalCode      String?           @map("postal_code") @db.VarChar(20)
   bedroomCount    Int               @map("bedroom_count")
   expectedPrice   BigInt            @map("expected_price_paise") // stored in integer paise
   queryNotes      String?           @map("query_notes") @db.Text

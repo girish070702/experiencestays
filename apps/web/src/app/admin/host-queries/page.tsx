@@ -36,6 +36,8 @@ export default function RequestedHostQueriesPage() {
   const [selectedApplication, setSelectedApplication] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   const fetchQueries = async () => {
     setIsLoading(true);
@@ -78,6 +80,10 @@ export default function RequestedHostQueriesPage() {
     fetchQueries();
   }, []);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchFilter]);
+
   const filteredQueries = queries.filter((q) => {
     const term = searchFilter.toLowerCase();
     return (
@@ -87,6 +93,11 @@ export default function RequestedHostQueriesPage() {
       (q.applicationNumber && q.applicationNumber.toLowerCase().includes(term))
     );
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredQueries.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const paginatedQueries = filteredQueries.slice(startIndex, startIndex + pageSize);
 
   const pendingCount = queries.filter((q) => q.status === 'PENDING_REVIEW').length;
   const approvedCount = queries.filter((q) => q.status === 'APPROVED').length;
@@ -366,7 +377,7 @@ export default function RequestedHostQueriesPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100">
-                    {filteredQueries.map((app) => {
+                    {paginatedQueries.map((app) => {
                       const refParts = formatRefNumber(app.applicationNumber);
                       const dt = formatDateTime(app.createdAt);
                       const thumbnail = getThumbnailUrl(app.photos);
@@ -540,35 +551,36 @@ export default function RequestedHostQueriesPage() {
             {/* Pagination Footer */}
             <div className="border-t border-neutral-100 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white">
               <span className="text-xs text-neutral-400 font-medium">
-                Showing 1 to {filteredQueries.length} of {filteredQueries.length} results
+                {filteredQueries.length === 0
+                  ? 'Showing 0 results'
+                  : `Showing ${startIndex + 1} to ${Math.min(startIndex + pageSize, filteredQueries.length)} of ${filteredQueries.length} results`}
               </span>
 
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    disabled
-                    className="w-7 h-7 rounded-lg border border-neutral-200 flex items-center justify-center text-neutral-300 cursor-not-allowed"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="w-7 h-7 rounded-lg border border-neutral-200 flex items-center justify-center text-neutral-600 hover:bg-neutral-50 disabled:text-neutral-300 disabled:cursor-not-allowed"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
+                  <span className="w-7 h-7 rounded-lg bg-rose-500 text-white font-semibold text-xs flex items-center justify-center shadow-xs">
+                    {safePage}
+                  </span>
                   <button
                     type="button"
-                    className="w-7 h-7 rounded-lg bg-rose-500 text-white font-semibold text-xs flex items-center justify-center shadow-xs"
-                  >
-                    1
-                  </button>
-                  <button
-                    type="button"
-                    disabled
-                    className="w-7 h-7 rounded-lg border border-neutral-200 flex items-center justify-center text-neutral-300 cursor-not-allowed"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="w-7 h-7 rounded-lg border border-neutral-200 flex items-center justify-center text-neutral-600 hover:bg-neutral-50 disabled:text-neutral-300 disabled:cursor-not-allowed"
                   >
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
                 <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 text-xs text-neutral-700 bg-white">
-                  <span>10 / page</span>
+                  <span>{pageSize} / page</span>
                   <ChevronDown className="w-3 h-3 text-neutral-400" />
                 </div>
               </div>

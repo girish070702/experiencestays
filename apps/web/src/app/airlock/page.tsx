@@ -327,6 +327,10 @@ function AirlockContent() {
               <button
                 type="button"
                 onClick={() => {
+                  if (currentUser?.email) {
+                    requestVerificationOtp(currentUser.email);
+                  }
+                  setFormError(null);
                   setResendText('A new verification code has been sent.');
                   setTimeout(() => setResendText(null), 3500);
                 }}
@@ -461,6 +465,10 @@ function AirlockContent() {
               <button
                 type="button"
                 onClick={() => {
+                  if (newEmail.trim()) {
+                    requestVerificationOtp(newEmail.trim());
+                  }
+                  setFormError(null);
                   setResendText('A new verification code has been sent to your new email.');
                   setTimeout(() => setResendText(null), 3500);
                 }}
