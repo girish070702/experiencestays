@@ -1,4 +1,4 @@
-﻿-- CreateEnum
+-- CreateEnum
 CREATE TYPE "ProfileVisibility" AS ENUM ('ANYONE', 'TRAVEL_COMPANIONS', 'ONLY_HOSTS_CONNECTIONS');
 
 -- CreateEnum
