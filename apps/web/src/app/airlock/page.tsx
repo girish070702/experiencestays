@@ -148,18 +148,40 @@ function AirlockContent() {
         return;
       }
 
-      const res = await fetch(`${apiUrl}/auth/airlock-confirm`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
-          emailOtp: emailOtp.length === 6 ? emailOtp : undefined,
-          phoneOtp: (submittedPhoneOtp || phoneOtp).length === 6 ? (submittedPhoneOtp || phoneOtp) : undefined,
-        }),
-      });
+      const sendConfirm = (bearerToken: string) =>
+        fetch(`${apiUrl}/auth/airlock-confirm`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${bearerToken}`,
+          },
+          body: JSON.stringify({
+            email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
+            emailOtp: emailOtp.length === 6 ? emailOtp : undefined,
+            phoneOtp: (submittedPhoneOtp || phoneOtp).length === 6 ? (submittedPhoneOtp || phoneOtp) : undefined,
+          }),
+        });
+
+      let res = await sendConfirm(token);
+      if (res.status === 401) {
+        const refreshRes = await fetch(`${apiUrl}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        const refreshJson = await refreshRes.json().catch(() => ({}));
+        const freshToken = refreshJson?.data?.accessToken;
+        if (refreshRes.ok && freshToken) {
+          localStorage.setItem('accessToken', freshToken);
+          res = await sendConfirm(freshToken);
+        } else {
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('currentUser');
+          router.replace('/login?redirect_url=/airlock');
+          return;
+        }
+      }
       const json = await res.json();
       if (!res.ok) {
         setFormError(json?.message || 'Verification failed. Please check your confirmation codes.');

@@ -1,8 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   Text,
@@ -11,8 +9,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { ExperienceStaysLoader } from '../components/ExperienceStaysLoader';
+import { CommunityCommitmentStep } from '../components/auth/CommunityCommitmentStep';
+import { DobFieldInput } from '../components/auth/DobFieldInput';
 import { RegisterGuestPayload } from '../services/auth-api';
 import { COLORS, sharedStyles } from '../theme/tokens';
 
@@ -57,62 +55,11 @@ export const SignupScreen: React.FC<SignupScreenProps> = ({
   const [email, setEmail] = useState(startedWithEmail ? verifiedIdentifier : '');
   const [phone, setPhone] = useState(!startedWithEmail ? verifiedIdentifier : '');
   const [dob, setDob] = useState('');
-  const [dobDay, setDobDay] = useState('');
-  const [dobMonth, setDobMonth] = useState('');
-  const [dobYear, setDobYear] = useState('');
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [iosPickerDate, setIosPickerDate] = useState<Date>(() => new Date(2000, 0, 1));
-  const monthInputRef = useRef<any>(null);
-  const yearInputRef = useRef<any>(null);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const syncDobFromParts = (d: string, m: string, y: string) => {
-    if (d.length === 2 && m.length === 2 && y.length === 4) {
-      setDob(`${y}-${m}-${d}`);
-    } else {
-      setDob('');
-    }
-  };
-
-  const applySelectedDate = (date: Date) => {
-    const d = String(date.getDate()).padStart(2, '0');
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const y = String(date.getFullYear());
-    setDobDay(d);
-    setDobMonth(m);
-    setDobYear(y);
-    setDob(`${y}-${m}-${d}`);
-  };
-
-  const getCurrentPickerDate = (): Date => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
-      const parsed = new Date(`${dob}T00:00:00`);
-      if (!Number.isNaN(parsed.getTime())) return parsed;
-    }
-    return new Date(2000, 0, 1);
-  };
-
-  const handleOpenCalendar = () => {
-    setIosPickerDate(getCurrentPickerDate());
-    setShowDatePicker(true);
-  };
-
-  const handleDatePickerChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
-    if (Platform.OS === 'android') {
-      setShowDatePicker(false);
-      if (event.type === 'set' && selectedDate) {
-        applySelectedDate(selectedDate);
-      }
-      return;
-    }
-    if (selectedDate) {
-      setIosPickerDate(selectedDate);
-    }
-  };
 
   const hasMinLen = password.length >= 8;
   const hasUpper = /[A-Z]/.test(password);
@@ -142,7 +89,9 @@ export const SignupScreen: React.FC<SignupScreenProps> = ({
       return;
     }
     if (!hasUpper || !hasLower || !hasNumOrSym) {
-      setError('Password must contain at least 1 uppercase letter, 1 lowercase letter, and 1 number or special character.');
+      setError(
+        'Password must contain at least 1 uppercase letter, 1 lowercase letter, and 1 number or special character.',
+      );
       return;
     }
     setError(null);
@@ -173,110 +122,13 @@ export const SignupScreen: React.FC<SignupScreenProps> = ({
 
   if (subStep === 'COMMITMENT') {
     return (
-      <ScrollView style={sharedStyles.screen} contentContainerStyle={sharedStyles.container}>
-        <View style={[sharedStyles.headerRow, { justifyContent: 'space-between', marginBottom: 20 }]}>
-          <TouchableOpacity style={sharedStyles.backBtn} onPress={() => setSubStep('DETAILS')}>
-            <Ionicons name="arrow-back" size={20} color={COLORS.textPrimary} />
-          </TouchableOpacity>
-          {onClose ? (
-            <TouchableOpacity style={sharedStyles.backBtn} onPress={onClose}>
-              <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-            </TouchableOpacity>
-          ) : (
-            <View style={{ width: 38 }} />
-          )}
-        </View>
-
-        <View style={{ alignItems: 'center', marginBottom: 16 }}>
-          <View
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              borderWidth: 1,
-              borderColor: '#F3F4F6',
-              backgroundColor: '#FFFFFF',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 14,
-            }}
-          >
-            <Image
-              source={require('../../assets/half-logo.png')}
-              style={{ width: 36, height: 36 }}
-              resizeMode="contain"
-            />
-          </View>
-          <Text
-            style={{
-              fontSize: 24,
-              fontWeight: '700',
-              color: COLORS.textPrimary,
-              textAlign: 'center',
-              marginBottom: 10,
-            }}
-          >
-            Everyone belongs here
-          </Text>
-          <Text
-            style={{
-              fontSize: 13,
-              lineHeight: 19,
-              color: COLORS.textSecondary,
-              textAlign: 'center',
-              marginBottom: 14,
-            }}
-          >
-            When you join Experience Stays, we ask you to agree to our{' '}
-            <Text style={{ textDecorationLine: 'underline', color: COLORS.textPrimary, fontWeight: '500' }}>
-              Community Commitment
-            </Text>
-            :
-          </Text>
-          <Text
-            style={{
-              fontSize: 13,
-              lineHeight: 20,
-              color: COLORS.textSecondary,
-              textAlign: 'center',
-              marginBottom: 26,
-            }}
-          >
-            I will treat everyone in the community – regardless of their race, religion, national origin, ethnicity, skin colour, disability, sex, gender identity, sexual orientation or age – with respect and without judgement or bias.
-          </Text>
-        </View>
-
-        {error && (
-          <View style={sharedStyles.errorBox}>
-            <Text style={sharedStyles.errorText}>{error}</Text>
-          </View>
-        )}
-
-        <TouchableOpacity
-          style={[
-            sharedStyles.primaryBtn,
-            { backgroundColor: '#E51D53', minHeight: 50, borderRadius: 12 },
-            isLoading && sharedStyles.primaryBtnDisabled,
-          ]}
-          onPress={handleAgreeAndSignup}
-          disabled={isLoading}
-          activeOpacity={0.85}
-        >
-          {isLoading ? (
-            <ExperienceStaysLoader size="xs" light />
-          ) : (
-            <Text style={sharedStyles.primaryBtnText}>Agree and continue</Text>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => setSubStep('DETAILS')}
-          disabled={isLoading}
-          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}
-        >
-          <Text style={{ fontSize: 15, fontWeight: '600', color: COLORS.textPrimary }}>Decline</Text>
-        </TouchableOpacity>
-      </ScrollView>
+      <CommunityCommitmentStep
+        error={error}
+        isLoading={isLoading}
+        onBackToDetails={() => setSubStep('DETAILS')}
+        onClose={onClose}
+        onAgreeAndSignup={handleAgreeAndSignup}
+      />
     );
   }
 
@@ -326,7 +178,6 @@ export const SignupScreen: React.FC<SignupScreenProps> = ({
           </View>
         )}
 
-        {/* Side-by-side First Name & Last Name matching Image 3 */}
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <Text style={sharedStyles.label}>First name</Text>
@@ -350,173 +201,7 @@ export const SignupScreen: React.FC<SignupScreenProps> = ({
           </View>
         </View>
 
-        <Text style={sharedStyles.label}>Date of birth</Text>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            borderWidth: 1,
-            borderColor: COLORS.border,
-            borderRadius: 12,
-            backgroundColor: COLORS.bg,
-            minHeight: 48,
-            marginBottom: 6,
-            paddingLeft: 14,
-            paddingRight: 4,
-          }}
-        >
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-            <TextInput
-              style={{
-                width: 30,
-                fontSize: 15,
-                color: COLORS.textPrimary,
-                textAlign: 'center',
-                paddingVertical: 10,
-              }}
-              value={dobDay}
-              onChangeText={(val) => {
-                const digits = val.replace(/[^0-9]/g, '').slice(0, 2);
-                setDobDay(digits);
-                syncDobFromParts(digits, dobMonth, dobYear);
-                if (digits.length === 2) {
-                  monthInputRef.current?.focus();
-                }
-              }}
-              placeholder="dd"
-              placeholderTextColor={COLORS.textMuted}
-              keyboardType="number-pad"
-              maxLength={2}
-            />
-            <Text style={{ fontSize: 15, color: COLORS.textMuted, marginHorizontal: 2 }}>-</Text>
-            <TextInput
-              ref={monthInputRef}
-              style={{
-                width: 34,
-                fontSize: 15,
-                color: COLORS.textPrimary,
-                textAlign: 'center',
-                paddingVertical: 10,
-              }}
-              value={dobMonth}
-              onChangeText={(val) => {
-                const digits = val.replace(/[^0-9]/g, '').slice(0, 2);
-                setDobMonth(digits);
-                syncDobFromParts(dobDay, digits, dobYear);
-                if (digits.length === 2) {
-                  yearInputRef.current?.focus();
-                }
-              }}
-              placeholder="mm"
-              placeholderTextColor={COLORS.textMuted}
-              keyboardType="number-pad"
-              maxLength={2}
-            />
-            <Text style={{ fontSize: 15, color: COLORS.textMuted, marginHorizontal: 2 }}>-</Text>
-            <TextInput
-              ref={yearInputRef}
-              style={{
-                width: 52,
-                fontSize: 15,
-                color: COLORS.textPrimary,
-                textAlign: 'center',
-                paddingVertical: 10,
-              }}
-              value={dobYear}
-              onChangeText={(val) => {
-                const digits = val.replace(/[^0-9]/g, '').slice(0, 4);
-                setDobYear(digits);
-                syncDobFromParts(dobDay, dobMonth, digits);
-              }}
-              placeholder="yyyy"
-              placeholderTextColor={COLORS.textMuted}
-              keyboardType="number-pad"
-              maxLength={4}
-            />
-          </View>
-
-          <TouchableOpacity
-            onPress={handleOpenCalendar}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            activeOpacity={0.7}
-            accessibilityLabel="Open date of birth calendar"
-            style={{
-              width: 44,
-              height: 44,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="calendar-outline" size={20} color={COLORS.textSecondary} />
-          </TouchableOpacity>
-        </View>
-
-        {showDatePicker && Platform.OS === 'android' && (
-          <DateTimePicker
-            value={getCurrentPickerDate()}
-            mode="date"
-            display="calendar"
-            maximumDate={new Date()}
-            minimumDate={new Date(1900, 0, 1)}
-            onChange={handleDatePickerChange}
-          />
-        )}
-
-        {Platform.OS === 'ios' && (
-          <Modal visible={showDatePicker} transparent animationType="slide">
-            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
-              <View
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  borderTopLeftRadius: 20,
-                  borderTopRightRadius: 20,
-                  paddingBottom: 24,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    paddingHorizontal: 18,
-                    paddingVertical: 14,
-                    borderBottomWidth: 1,
-                    borderBottomColor: '#F3F4F6',
-                  }}
-                >
-                  <TouchableOpacity onPress={() => setShowDatePicker(false)}>
-                    <Text style={{ fontSize: 15, color: COLORS.textSecondary, fontWeight: '600' }}>
-                      Cancel
-                    </Text>
-                  </TouchableOpacity>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: COLORS.textPrimary }}>
-                    Date of birth
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => {
-                      applySelectedDate(iosPickerDate);
-                      setShowDatePicker(false);
-                    }}
-                  >
-                    <Text style={{ fontSize: 15, color: '#E51D53', fontWeight: '700' }}>Done</Text>
-                  </TouchableOpacity>
-                </View>
-                <DateTimePicker
-                  value={iosPickerDate}
-                  mode="date"
-                  display="spinner"
-                  maximumDate={new Date()}
-                  minimumDate={new Date(1900, 0, 1)}
-                  onChange={handleDatePickerChange}
-                />
-              </View>
-            </View>
-          </Modal>
-        )}
-
-        <Text style={{ fontSize: 11, lineHeight: 16, color: COLORS.textMuted, marginBottom: 14 }}>
-          To sign up, you need to be at least 18. Your birthday won&apos;t be shared publicly.
-        </Text>
+        <DobFieldInput dob={dob} onChangeDob={setDob} />
 
         {startedWithEmail ? (
           <>

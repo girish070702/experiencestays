@@ -30,6 +30,42 @@ export class HostApplicationService {
     };
   }
 
+  private serializePublicListing(app: any) {
+    if (!app) return null;
+    const basePricePaise = app.basePricePaise ? Number(app.basePricePaise) : 0;
+    return {
+      id: app.id,
+      applicationNumber: app.applicationNumber,
+      category: app.category,
+      placeType: app.placeType,
+      propertyTitle: app.propertyTitle,
+      propertyDescription: app.propertyDescription,
+      highlights: Array.isArray(app.highlights) ? app.highlights : [],
+      formattedAddress: app.formattedAddress,
+      latitude: app.latitude,
+      longitude: app.longitude,
+      city: app.city,
+      state: app.state,
+      country: app.country,
+      isPreciseLocation: Boolean(app.isPreciseLocation),
+      guestCapacity: app.guestCapacity,
+      bedrooms: app.bedrooms,
+      beds: app.beds,
+      bathrooms: app.bathrooms,
+      hasBedroomLock: Boolean(app.hasBedroomLock),
+      amenityIds: Array.isArray(app.amenityIds) ? app.amenityIds : [],
+      photos: Array.isArray(app.photos) ? app.photos : [],
+      bookingType: app.bookingType,
+      basePricePaise,
+      basePriceRupees: basePricePaise / 100,
+      hasWeekendSurcharge: Boolean(app.hasWeekendSurcharge),
+      weekendSurchargeRate: app.weekendSurchargeRate ?? 0,
+      discounts: app.discounts || {},
+      safetyDisclosures: app.safetyDisclosures || {},
+      createdAt: app.createdAt,
+    };
+  }
+
   async submitApplication(dto: SubmitHostApplicationDto, userId?: string) {
     if (!dto.photos || dto.photos.length < 5) {
       throw new BadRequestException('A minimum of 5 photos is required to submit a listing.');
@@ -116,5 +152,107 @@ export class HostApplicationService {
     }
 
     return this.serializeApplication(found);
+  }
+
+  async approveForAdmin(id: string, adminUserId: string) {
+    const existing = await this.prisma.hostApplication.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Host application with ID ${id} not found.`);
+    }
+
+    const updated = await this.prisma.hostApplication.update({
+      where: { id },
+      data: {
+        status: 'APPROVED',
+        rejectionReason: null,
+        reviewedBy: adminUserId,
+        reviewedAt: new Date(),
+      },
+    });
+
+    if (existing.userId) {
+      const hostRole = await this.prisma.role.findUnique({
+        where: { name: 'HOST' },
+      });
+      if (hostRole) {
+        await this.prisma.userRole.createMany({
+          data: [{ userId: existing.userId, roleId: hostRole.id }],
+          skipDuplicates: true,
+        });
+      }
+    }
+
+    return this.serializeApplication(updated);
+  }
+
+  async rejectForAdmin(id: string, adminUserId: string, reason: string) {
+    const existing = await this.prisma.hostApplication.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Host application with ID ${id} not found.`);
+    }
+
+    const cleanReason = reason.trim();
+    if (!cleanReason) {
+      throw new BadRequestException('Rejection reason cannot be empty.');
+    }
+
+    const updated = await this.prisma.hostApplication.update({
+      where: { id },
+      data: {
+        status: 'REJECTED',
+        rejectionReason: cleanReason,
+        reviewedBy: adminUserId,
+        reviewedAt: new Date(),
+      },
+    });
+
+    return this.serializeApplication(updated);
+  }
+
+  async getMyListings(userId: string) {
+    const list = await this.prisma.hostApplication.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return list.map((item) => this.serializeApplication(item));
+  }
+
+  async getPublicExplore(category?: string, search?: string) {
+    const where: any = { status: 'APPROVED' };
+
+    if (category && category.trim() && category.trim().toLowerCase() !== 'all') {
+      where.category = { equals: category.trim(), mode: 'insensitive' };
+    }
+
+    if (search && search.trim()) {
+      const q = search.trim();
+      where.OR = [
+        { propertyTitle: { contains: q, mode: 'insensitive' } },
+        { city: { contains: q, mode: 'insensitive' } },
+        { state: { contains: q, mode: 'insensitive' } },
+        { category: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+
+    const list = await this.prisma.hostApplication.findMany({
+      where,
+      orderBy: [{ reviewedAt: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    return list.map((item) => this.serializePublicListing(item));
+  }
+
+  async getPublicExploreById(id: string) {
+    const found = await this.prisma.hostApplication.findFirst({
+      where: { id, status: 'APPROVED' },
+    });
+    if (!found) {
+      throw new NotFoundException('Approved listing not found.');
+    }
+    return this.serializePublicListing(found);
   }
 }

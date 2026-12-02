@@ -14,6 +14,9 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { HostListingDraft } from './wizard-types';
+import { CountrySelect } from '../common/CountrySelect';
+import { CountryOption, DEFAULT_COUNTRY } from '@/lib/countries';
+import { ExperienceStaysLoader } from '../common/ExperienceStaysLoader';
 import { BasePriceModal } from './BasePriceModal';
 import { WeekendAdjustmentModal } from './WeekendAdjustmentModal';
 import {
@@ -123,6 +126,7 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
   onOpenAddressModal,
   onOpenSimilarModal,
 }) => {
+  const [residentialCountry, setResidentialCountry] = useState<CountryOption>(DEFAULT_COUNTRY);
   const categories = [
     { id: 'House', label: 'House', icon: HouseIcon },
     { id: 'Apartment', label: 'Flat/apartment', icon: ApartmentIcon },
@@ -245,8 +249,11 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
 
   const [isBasePriceModalOpen, setIsBasePriceModalOpen] = useState<boolean>(false);
   const [isWeekendModalOpen, setIsWeekendModalOpen] = useState<boolean>(false);
+  const [isVideoReady, setIsVideoReady] = useState<boolean>(false);
 
   useEffect(() => {
+    setIsVideoReady(false);
+    const timer = setTimeout(() => setIsVideoReady(true), 2500);
     if (currentStep === 2 && videoRef.current) {
       videoRef.current.currentTime = 0;
       videoRef.current.play().catch(() => { });
@@ -259,6 +266,7 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
       videoRef3.current.currentTime = 0;
       videoRef3.current.play().catch(() => { });
     }
+    return () => clearTimeout(timer);
   }, [currentStep]);
 
   return (
@@ -280,14 +288,23 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
           </div>
 
           {/* Right Video Column (Matching user's exact specification) */}
-          <div className="flex items-center justify-center w-full">
+          <div className="relative flex items-center justify-center w-full min-h-[280px]">
+            {!isVideoReady && (
+              <div className="absolute inset-0 flex items-center justify-center rounded-3xl bg-neutral-100 animate-pulse">
+                <ExperienceStaysLoader size="md" />
+              </div>
+            )}
             <video
               ref={videoRef}
               src="/animations/step-1-animation.mp4"
               autoPlay
               muted
               playsInline
-              className="w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none"
+              onLoadedData={() => setIsVideoReady(true)}
+              onCanPlay={() => setIsVideoReady(true)}
+              className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${
+                isVideoReady ? 'opacity-100' : 'opacity-0'
+              }`}
               onEnded={(e) => {
                 const v = e.currentTarget;
                 v.pause();
@@ -758,14 +775,23 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
           </div>
 
           {/* Right Video Column (Large Video with zero controls/borders/loops) */}
-          <div className="flex items-center justify-center w-full">
+          <div className="relative flex items-center justify-center w-full min-h-[280px]">
+            {!isVideoReady && (
+              <div className="absolute inset-0 flex items-center justify-center rounded-3xl bg-neutral-100 animate-pulse">
+                <ExperienceStaysLoader size="md" />
+              </div>
+            )}
             <video
               ref={videoRef2}
               src="/animations/step-2-animation.mp4"
               autoPlay
               muted
               playsInline
-              className="w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none"
+              onLoadedData={() => setIsVideoReady(true)}
+              onCanPlay={() => setIsVideoReady(true)}
+              className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${
+                isVideoReady ? 'opacity-100' : 'opacity-0'
+              }`}
               onEnded={(e) => {
                 const v = e.currentTarget;
                 v.pause();
@@ -1032,14 +1058,23 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
           </div>
 
           {/* Right Video Column (Large Video with zero controls/borders/loops) */}
-          <div className="flex items-center justify-center w-full">
+          <div className="relative flex items-center justify-center w-full min-h-[280px]">
+            {!isVideoReady && (
+              <div className="absolute inset-0 flex items-center justify-center rounded-3xl bg-neutral-100 animate-pulse">
+                <ExperienceStaysLoader size="md" />
+              </div>
+            )}
             <video
               ref={videoRef3}
               src="/animations/step-3-animation.mp4"
               autoPlay
               muted
               playsInline
-              className="w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none"
+              onLoadedData={() => setIsVideoReady(true)}
+              onCanPlay={() => setIsVideoReady(true)}
+              className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${
+                isVideoReady ? 'opacity-100' : 'opacity-0'
+              }`}
               onEnded={(e) => {
                 const v = e.currentTarget;
                 v.pause();
@@ -1444,12 +1479,11 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
             </p>
 
             {/* Country / Region Dropdown */}
-            <div className="mt-4 p-4 rounded-2xl border border-neutral-300 bg-white flex items-center justify-between text-base font-medium text-neutral-900">
-              <div className="flex flex-col text-left">
-                <span className="text-xs text-neutral-500 font-normal">Country/region</span>
-                <span className="text-base font-normal text-neutral-900">India</span>
-              </div>
-              <ChevronDown className="w-5 h-5 text-neutral-600" />
+            <div className="mt-4 p-4 rounded-2xl border border-neutral-300 bg-white text-base font-medium text-neutral-900">
+              <CountrySelect
+                value={residentialCountry.name}
+                onChange={setResidentialCountry}
+              />
             </div>
 
             {/* Stacked Bordered Form (Image 10 Parity) */}
@@ -1597,24 +1631,24 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
                 className="p-3.5 rounded-xl border border-neutral-300 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-neutral-900"
               />
             </div>
-            <div className="relative mt-3">
-              <span className="absolute left-3.5 top-3.5 text-neutral-400 text-sm font-medium select-none pointer-events-none">
-                +91
+            <div className="mt-3 flex items-center rounded-xl border border-neutral-300 bg-white focus-within:ring-1 focus-within:ring-neutral-900 overflow-hidden">
+              <span className="pl-3.5 pr-2.5 py-3.5 text-neutral-500 text-sm font-medium select-none border-r border-neutral-200 bg-neutral-50/70 shrink-0">
+                {residentialCountry.dialCode}
               </span>
               <input
                 type="tel"
-                maxLength={10}
+                maxLength={12}
                 placeholder="9876543210"
                 value={draft.applicant.phone}
                 onChange={(e) =>
                   updateDraft({
                     applicant: {
                       ...draft.applicant,
-                      phone: e.target.value.replace(/\D/g, '').slice(0, 10),
+                      phone: e.target.value.replace(/\D/g, '').slice(0, 12),
                     },
                   })
                 }
-                className="w-full pl-12 pr-3.5 py-3.5 rounded-xl border border-neutral-300 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                className="w-full px-3.5 py-3.5 text-sm bg-transparent focus:outline-none"
               />
             </div>
           </div>

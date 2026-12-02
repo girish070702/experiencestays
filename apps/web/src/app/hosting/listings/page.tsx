@@ -19,6 +19,7 @@ interface SavedListing {
   photoUrl?: string;
   basePrice?: number;
   status: string;
+  rejectionReason?: string | null;
   createdAt: string;
 }
 
@@ -30,6 +31,7 @@ export default function HostListingsPage() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [listing, setListing] = useState<SavedListing | null>(null);
+  const [listings, setListings] = useState<SavedListing[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState<boolean>(false);
@@ -111,15 +113,42 @@ export default function HostListingsPage() {
 
       if (foundListing) {
         setListing(foundListing);
-      } else {
-        // User has not created any listing yet -> redirect to become-a-host
-        router.push('/become-a-host');
-        return;
+        setListings([foundListing]);
       }
     } catch {
-      router.push('/become-a-host');
-      return;
+      // Ignore local fallback errors
     }
+
+    // 3. Hydrate live listings & approval statuses from Backend API
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+    const token = localStorage.getItem('accessToken');
+    fetch(`${apiUrl}/host-applications/my-listings`, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        if (rows.length > 0) {
+          const mapped: SavedListing[] = rows.map((r: any) => ({
+            id: r.id,
+            title: r.propertyTitle,
+            category: r.category,
+            city: r.city,
+            state: r.state,
+            photoUrl: r.photos?.find((p: any) => p.isCover)?.url || r.photos?.[0]?.url,
+            basePrice: Math.round(r.basePriceRupees || (Number(r.basePricePaise) || 0) / 100),
+            status: r.status,
+            rejectionReason: r.rejectionReason,
+            createdAt: r.createdAt,
+          }));
+          setListings(mapped);
+          setListing(mapped[0] ?? null);
+        } else if (!localStorage.getItem(userKey ? `experience_stays_created_listing_${userKey}` : 'experience_stays_created_listing')) {
+          router.push('/become-a-host');
+        }
+      })
+      .catch(() => {});
   }, [router]);
 
   return (
@@ -286,70 +315,68 @@ export default function HostListingsPage() {
           </div>
         </div>
 
-        {/* Listing Card (Image 12 Parity - Click navigates to Listing Editor) */}
-        {listing && (
-          <Link
-            href="/hosting/listings/editor"
-            className="block w-full max-w-sm rounded-3xl overflow-hidden group cursor-pointer text-left"
-          >
-            {/* Card Image Slot with Action Required Badge (Image 4 Parity) */}
-            <div className="relative aspect-[4/3] w-full min-h-[220px] rounded-3xl overflow-hidden bg-white border border-neutral-200 flex items-center justify-center">
-              {listing.photoUrl ? (
-                <img
-                  src={listing.photoUrl}
-                  alt={listing.title}
-                  className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
-                />
-              ) : (
-                /* Minimal House Wave Illustration matching Image 4 */
-                <div className="w-full h-full flex flex-col items-center justify-center bg-white p-6 sm:p-8">
-                  <svg viewBox="0 0 100 80" className="w-44 h-auto select-none" aria-hidden="true">
-                    {/* Roof */}
-                    <path
-                      d="M10 50L50 15l40 35h-8L50 24 18 50z"
-                      fill="#B84B12"
+        {/* Listing Cards Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {listings.map((item) => {
+            const isApproved = item.status === 'APPROVED';
+            const isRejected = item.status === 'REJECTED';
+            const dotClass = isApproved ? 'bg-emerald-500' : isRejected ? 'bg-rose-600' : 'bg-amber-500';
+            const badgeText = isApproved
+              ? 'Approved • Live'
+              : isRejected
+                ? 'Rejected'
+                : 'Pending review';
+            return (
+              <Link
+                key={item.id}
+                href="/hosting/listings/editor"
+                className="block w-full rounded-3xl overflow-hidden group cursor-pointer text-left"
+              >
+                <div className="relative aspect-[4/3] w-full min-h-[220px] rounded-3xl overflow-hidden bg-white border border-neutral-200 flex items-center justify-center">
+                  {item.photoUrl ? (
+                    <img
+                      src={item.photoUrl}
+                      alt={item.title}
+                      className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
                     />
-                    <path d="M72 32v-12h8v19z" fill="#B84B12" />
-                    {/* 4 Windows */}
-                    <rect x="34" y="38" width="9" height="9" rx="2" fill="#B84B12" />
-                    <rect x="47" y="38" width="9" height="9" rx="2" fill="#B84B12" />
-                    <rect x="34" y="50" width="9" height="9" rx="2" fill="#B84B12" />
-                    <rect x="47" y="50" width="9" height="9" rx="2" fill="#B84B12" />
-                    {/* Blue Ocean Wave at bottom */}
-                    <path
-                      d="M10 65c15 0 20-8 35-8s20 8 35 8 15-4 15-4v10H10z"
-                      fill="#0B2545"
-                    />
-                  </svg>
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-white p-6 sm:p-8">
+                      <svg viewBox="0 0 100 80" className="w-44 h-auto select-none" aria-hidden="true">
+                        <path d="M10 50L50 15l40 35h-8L50 24 18 50z" fill="#B84B12" />
+                        <path d="M72 32v-12h8v19z" fill="#B84B12" />
+                        <rect x="34" y="38" width="9" height="9" rx="2" fill="#B84B12" />
+                        <rect x="47" y="38" width="9" height="9" rx="2" fill="#B84B12" />
+                        <rect x="34" y="50" width="9" height="9" rx="2" fill="#B84B12" />
+                        <rect x="47" y="50" width="9" height="9" rx="2" fill="#B84B12" />
+                        <path d="M10 65c15 0 20-8 35-8s20 8 35 8 15-4 15-4v10H10z" fill="#0B2545" />
+                      </svg>
+                    </div>
+                  )}
+
+                  <div className="absolute top-3.5 left-3.5 bg-white/95 backdrop-blur-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-sm text-xs font-semibold text-neutral-900 select-none">
+                    <div className={`w-2 h-2 rounded-full ${dotClass}`} />
+                    <span>{badgeText}</span>
+                  </div>
                 </div>
-              )}
 
-              {/* Listing Status Indicator Badge */}
-              <div className="absolute top-3.5 left-3.5 bg-white/95 backdrop-blur-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-sm text-xs font-semibold text-neutral-900 select-none">
-                <div
-                  className={`w-2 h-2 rounded-full ${
-                    isPhoneConfirmed && isIdentityVerified
-                      ? 'bg-emerald-500'
-                      : 'bg-rose-600 animate-pulse'
-                  }`}
-                />
-                <span>
-                  {isPhoneConfirmed && isIdentityVerified ? 'Ready to publish' : 'Action required'}
-                </span>
-              </div>
-            </div>
-
-            {/* Listing Title & Subtitle Info */}
-            <div className="mt-3">
-              <h3 className="text-sm font-semibold text-neutral-900 group-hover:underline">
-                {listing.title || 'yejsnsa nasb nas kjbfj'}
-              </h3>
-              <p className="text-xs text-neutral-500 mt-0.5">
-                {listing.category || 'Home'} in {listing.city || 'Jaipur'}, India
-              </p>
-            </div>
-          </Link>
-        )}
+                <div className="mt-3">
+                  <h3 className="text-sm font-semibold text-neutral-900 group-hover:underline">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    {item.category || 'Home'} in {item.city || 'Jaipur'}, India
+                    {item.basePrice ? ` • ₹${item.basePrice.toLocaleString('en-IN')}/night` : ''}
+                  </p>
+                  {isRejected && item.rejectionReason && (
+                    <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 mt-2">
+                      Reason: {item.rejectionReason}
+                    </p>
+                  )}
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </main>
 
       {/* Steps to Publish Sliding Drawer (Images 1 & 3 Parity) */}

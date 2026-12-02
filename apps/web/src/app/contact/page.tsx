@@ -32,7 +32,7 @@ export default function ContactPage() {
             </div>
             <h2 className="text-base font-bold text-neutral-900">Email Inquiries</h2>
             <p className="text-xs text-neutral-500 mt-1">Direct inquiries &amp; applications</p>
-            <p className="text-sm font-semibold text-neutral-900 mt-3">admin@experiencestays.com</p>
+            <p className="text-sm font-semibold text-neutral-900 mt-3">support@experiencestays.com</p>
           </div>
 
           <div className="p-6 rounded-2xl border border-neutral-200 bg-neutral-50/50">
@@ -41,7 +41,7 @@ export default function ContactPage() {
             </div>
             <h2 className="text-base font-bold text-neutral-900">Developer Support</h2>
             <p className="text-xs text-neutral-500 mt-1">Platform development contact</p>
-            <p className="text-sm font-semibold text-neutral-900 mt-3">+91 77908 13609</p>
+            <p className="text-sm font-semibold text-neutral-900 mt-3">+91 9358002691</p>
           </div>
 
           <div className="p-6 rounded-2xl border border-neutral-200 bg-neutral-50/50">

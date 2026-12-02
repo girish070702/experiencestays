@@ -33,6 +33,7 @@ export default function RequestedHostQueriesPage() {
   const [queries, setQueries] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchFilter, setSearchFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'>('ALL');
   const [selectedApplication, setSelectedApplication] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -85,6 +86,7 @@ export default function RequestedHostQueriesPage() {
   }, [searchFilter]);
 
   const filteredQueries = queries.filter((q) => {
+    if (statusFilter !== 'ALL' && q.status !== statusFilter) return false;
     const term = searchFilter.toLowerCase();
     return (
       (q.propertyTitle && q.propertyTitle.toLowerCase().includes(term)) ||
@@ -304,22 +306,31 @@ export default function RequestedHostQueriesPage() {
               />
             </div>
 
-            <div className="flex items-center gap-3 self-end sm:self-auto">
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 shadow-2xs transition-colors"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-neutral-500" />
-                <span>Filters</span>
-              </button>
-
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 shadow-2xs transition-colors"
-              >
-                <span>Sort by</span>
-                <ChevronDown className="w-3.5 h-3.5 text-neutral-500" />
-              </button>
+            <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+              {(
+                [
+                  { id: 'ALL', label: 'All' },
+                  { id: 'PENDING_REVIEW', label: 'Pending' },
+                  { id: 'APPROVED', label: 'Approved' },
+                  { id: 'REJECTED', label: 'Rejected' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(tab.id);
+                    setCurrentPage(1);
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    statusFilter === tab.id
+                      ? 'bg-neutral-900 text-white border-neutral-900'
+                      : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -507,6 +518,10 @@ export default function RequestedHostQueriesPage() {
                                 <CheckCircle className="w-3 h-3 text-emerald-500" />
                                 <span>Approved</span>
                               </span>
+                            ) : app.status === 'REJECTED' ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-rose-50 text-rose-700 border border-rose-200">
+                                <span>Rejected</span>
+                              </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-neutral-100 text-neutral-700 border border-neutral-200">
                                 <span>{app.status}</span>
@@ -594,6 +609,10 @@ export default function RequestedHostQueriesPage() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         application={selectedApplication}
+        onApplicationUpdated={(updated) => {
+          setQueries((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
+          setSelectedApplication(updated);
+        }}
       />
     </div>
   );

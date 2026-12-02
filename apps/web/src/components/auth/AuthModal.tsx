@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
@@ -860,7 +861,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <p className="text-xs sm:text-sm text-neutral-700 text-center mb-4 leading-relaxed font-normal">
               When you join Experience Stays, we ask you to agree to our{' '}
-              <span className="font-semibold underline cursor-pointer">Community Commitment</span>:
+              <Link
+                href="/privacy-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold underline cursor-pointer hover:text-neutral-900"
+              >
+                Privacy Policy
+              </Link>
+              :
             </p>
 
             <p className="text-xs sm:text-sm text-neutral-800 text-center leading-relaxed mb-6 font-normal">
@@ -899,7 +908,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               Are you sure?
             </h2>
             <p className="text-xs sm:text-sm text-neutral-600 mb-6 leading-relaxed">
-              If you decline the community commitment, you won't be able to create an account or host/book on Experience Stays.
+              If you decline the privacy policy, you won&apos;t be able to create an account or host/book on Experience Stays.
             </p>
 
             <div className="space-y-2.5">

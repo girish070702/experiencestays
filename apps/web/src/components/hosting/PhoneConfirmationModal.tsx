@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, ChevronDown, Check } from 'lucide-react';
+import { COUNTRIES } from '@/lib/countries';
 
 interface PhoneConfirmationModalProps {
   isOpen: boolean;
@@ -88,12 +89,11 @@ export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
                     }}
                     className="w-full bg-transparent text-sm font-medium text-neutral-900 focus:outline-none appearance-none cursor-pointer pr-8"
                   >
-                    <option value="India|+91">India (+91)</option>
-                    <option value="United States|+1">United States (+1)</option>
-                    <option value="United Kingdom|+44">United Kingdom (+44)</option>
-                    <option value="United Arab Emirates|+971">United Arab Emirates (+971)</option>
-                    <option value="Australia|+61">Australia (+61)</option>
-                    <option value="Canada|+1">Canada (+1)</option>
+                    {COUNTRIES.map((c) => (
+                      <option key={c.code} value={`${c.name}|${c.dialCode}`}>
+                        {c.name} ({c.dialCode})
+                      </option>
+                    ))}
                   </select>
                   <ChevronDown className="w-4 h-4 text-neutral-500 absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>

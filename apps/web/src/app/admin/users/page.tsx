@@ -364,6 +364,7 @@ export default function AdminUsersPage() {
                   <tbody className="divide-y divide-neutral-100">
                     {filteredUsers.map((user) => {
                       const isBlocked = user.status === 'SUSPENDED';
+                      const isDeleted = user.status === 'DELETED';
                       const initial = user.firstName ? user.firstName.charAt(0).toUpperCase() : 'U';
 
                       return (
@@ -427,7 +428,12 @@ export default function AdminUsersPage() {
 
                           {/* Status Badge */}
                           <td className="py-4 px-6 whitespace-nowrap">
-                            {isBlocked ? (
+                            {isDeleted ? (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-neutral-200 text-neutral-700 border border-neutral-300">
+                                <span className="w-1.5 h-1.5 rounded-full bg-neutral-600"></span>
+                                <span>DELETED</span>
+                              </span>
+                            ) : isBlocked ? (
                               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-red-50 text-red-600 border border-red-100">
                                 <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
                                 <span>BLOCKED</span>
@@ -447,6 +453,11 @@ export default function AdminUsersPage() {
 
                           {/* Actions */}
                           <td className="py-4 px-6 whitespace-nowrap text-right">
+                            {isDeleted ? (
+                              <span className="text-[11px] font-medium text-neutral-400 italic">
+                                Account Deleted
+                              </span>
+                            ) : (
                             <div className="flex items-center justify-end gap-2">
                               <button
                                 type="button"
@@ -471,6 +482,7 @@ export default function AdminUsersPage() {
                                 <span>Delete</span>
                               </button>
                             </div>
+                            )}
                           </td>
                         </tr>
                       );

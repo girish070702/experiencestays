@@ -15,7 +15,7 @@ export const Footer: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-6 text-xs text-neutral-500">
+          <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-neutral-500">
             <Link href="/" className="hover:text-neutral-900 transition-colors">
               Home
             </Link>
@@ -24,6 +24,12 @@ export const Footer: React.FC = () => {
             </Link>
             <Link href="/contact" className="hover:text-neutral-900 transition-colors">
               Contact Us
+            </Link>
+            <Link href="/deletion-guide" className="hover:text-neutral-900 transition-colors">
+              Deletion Guide
+            </Link>
+            <Link href="/privacy-policy" className="hover:text-neutral-900 transition-colors">
+              Privacy Policy
             </Link>
             <Link href="/become-a-host" className="text-rose-600 font-semibold hover:underline">
               Become a Host

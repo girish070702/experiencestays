@@ -26,3 +26,49 @@ export function getApiBaseUrl(): string {
 }
 
 export const API_BASE_URL = getApiBaseUrl();
+
+/**
+ * Resolves the public Web base URL for deployed builds, Expo Go LAN dev, and Expo Web.
+ * Priority: EXPO_PUBLIC_WEB_URL -> derived from EXPO_PUBLIC_API_URL -> Expo Metro host IP:3000 -> window.location.origin -> localhost:3000.
+ */
+export function getWebBaseUrl(): string {
+  const envWebUrl = process.env.EXPO_PUBLIC_WEB_URL?.trim();
+  if (envWebUrl) {
+    return envWebUrl.replace(/\/+$/, '');
+  }
+
+  const envApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (envApiUrl) {
+    try {
+      const parsed = new URL(envApiUrl);
+      if (parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+        const cleanHost = parsed.hostname.startsWith('api.')
+          ? parsed.hostname.slice(4)
+          : parsed.hostname;
+        return `${parsed.protocol}//${cleanHost}${parsed.port ? `:${parsed.port}` : ''}`;
+      }
+    } catch {
+      // Ignore malformed URL
+    }
+  }
+
+  if (typeof window !== 'undefined' && window.location?.origin && !window.location.origin.includes(':808')) {
+    return window.location.origin;
+  }
+
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as unknown as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } })
+      .manifest2?.extra?.expoGo?.debuggerHost;
+
+  if (hostUri) {
+    const host = hostUri.split(':')[0];
+    if (host) {
+      return `http://${host}:3000`;
+    }
+  }
+
+  return 'http://localhost:3000';
+}
+
+export const WEB_BASE_URL = getWebBaseUrl();

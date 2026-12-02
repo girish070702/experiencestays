@@ -27,6 +27,7 @@ import {
 import { Footer } from '../../components/common/Footer';
 import { AuthModal } from '../../components/auth/AuthModal';
 import { ExperienceStaysLoader } from '../../components/common/ExperienceStaysLoader';
+import { ExploreStaysSection } from '../../components/explore/ExploreStaysSection';
 
 function maskEmail(email?: string) {
   if (!email || typeof email !== 'string' || !email.includes('@')) {
@@ -144,6 +145,50 @@ function ExploreContent() {
               }
             }
             setHasHostListing(hasListing);
+
+            // Verify session against backend; auto-logout if token & refresh cookie are expired
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+            (async () => {
+              try {
+                const meRes = await fetch(`${apiUrl}/auth/me`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                if (meRes.ok) {
+                  const meJson = await meRes.json().catch(() => ({}));
+                  if (meJson?.data) {
+                    setCurrentUser(meJson.data);
+                    localStorage.setItem('currentUser', JSON.stringify(meJson.data));
+                  }
+                  return;
+                }
+                if (meRes.status === 401) {
+                  const refreshRes = await fetch(`${apiUrl}/auth/refresh`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({}),
+                  });
+                  const refreshJson = await refreshRes.json().catch(() => ({}));
+                  const freshToken = refreshJson?.data?.accessToken;
+                  if (refreshRes.ok && freshToken) {
+                    localStorage.setItem('accessToken', freshToken);
+                    if (refreshJson?.data?.user) {
+                      setCurrentUser(refreshJson.data.user);
+                      localStorage.setItem('currentUser', JSON.stringify(refreshJson.data.user));
+                    }
+                    return;
+                  }
+                  // Both access token and refresh cookie expired -> automatic logout
+                  localStorage.removeItem('accessToken');
+                  localStorage.removeItem('currentUser');
+                  setCurrentUser(null);
+                  setHasHostListing(false);
+                  setIsMenuOpen(false);
+                }
+              } catch {
+                // Network error: keep current state without crashing UI
+              }
+            })();
           }
         } else {
           setCurrentUser(null);
@@ -339,18 +384,44 @@ function ExploreContent() {
         return;
       }
 
-      const res = await fetch(`${apiUrl}/auth/airlock-confirm`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
-          emailOtp: emailOtp.length === 6 ? emailOtp : undefined,
-          phoneOtp: (submittedPhoneOtp || phoneOtp).length === 6 ? (submittedPhoneOtp || phoneOtp) : undefined,
-        }),
-      });
+      const sendConfirm = (bearerToken: string) =>
+        fetch(`${apiUrl}/auth/airlock-confirm`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${bearerToken}`,
+          },
+          body: JSON.stringify({
+            email: newEmail && newEmail.includes('@') ? newEmail.trim() : undefined,
+            emailOtp: emailOtp.length === 6 ? emailOtp : undefined,
+            phoneOtp: (submittedPhoneOtp || phoneOtp).length === 6 ? (submittedPhoneOtp || phoneOtp) : undefined,
+          }),
+        });
+
+      let res = await sendConfirm(token);
+      if (res.status === 401) {
+        const refreshRes = await fetch(`${apiUrl}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        const refreshJson = await refreshRes.json().catch(() => ({}));
+        const freshToken = refreshJson?.data?.accessToken;
+        if (refreshRes.ok && freshToken) {
+          localStorage.setItem('accessToken', freshToken);
+          res = await sendConfirm(freshToken);
+        } else {
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('currentUser');
+          setCurrentUser(null);
+          setHasHostListing(false);
+          setIsVerificationModalOpen(false);
+          setIsMenuOpen(false);
+          setFormError('Your session has expired. Please sign in again.');
+          return;
+        }
+      }
       const json = await res.json();
       if (!res.ok) {
         setFormError(json?.message || 'Verification failed. Please check your confirmation codes.');
@@ -750,19 +821,9 @@ function ExploreContent() {
         </div>
       </header>
 
-      {/* Main Clean White Body */}
-      <main className="flex-1 flex flex-col items-center justify-center p-8 bg-white min-h-[60vh]">
-        <div className="text-center max-w-md mx-auto space-y-4">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-neutral-100 text-neutral-400 mx-auto">
-            <Sparkles className="w-6 h-6 text-neutral-400" />
-          </div>
-          <h1 className="text-xl sm:text-2xl font-medium text-neutral-400 tracking-tight">
-            Site under development
-          </h1>
-          <p className="text-xs text-neutral-400">
-            Explore features, curated stays and experiences are being prepared.
-          </p>
-        </div>
+      {/* Main Approved Stays Explore Section */}
+      <main className="flex-1 flex flex-col bg-white min-h-[60vh]">
+        <ExploreStaysSection />
       </main>
 
       {/* MANDATORY CONFIRM ACCOUNT MODAL (Matching Reference Image 1) - Zero Cross Button */}

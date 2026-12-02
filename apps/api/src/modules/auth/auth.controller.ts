@@ -23,6 +23,7 @@ import { OtpRequestDto } from './dto/otp-request.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { RegisterGuestDto } from './dto/register-guest.dto';
 import { AirlockConfirmDto } from './dto/airlock-confirm.dto';
+import { ConfirmDeleteAccountDto } from './dto/confirm-delete-account.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
@@ -275,6 +276,48 @@ export class AuthController {
       statusCode: HttpStatus.OK,
       message: 'Account verification completed successfully',
       data: user,
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('delete-account/otp-request')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async requestDeleteAccountOtp(
+    @CurrentUser('id') userId: string,
+  ): Promise<ApiResponse<{ destination: string; devOtp?: string }>> {
+    const result = await this.authService.requestDeleteAccountOtp(userId);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: result.message,
+      data: {
+        destination: result.destination,
+        ...(result.devOtp !== undefined ? { devOtp: result.devOtp } : {}),
+      },
+      meta: {
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  @Post('delete-account/confirm')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async confirmDeleteAccount(
+    @CurrentUser('id') userId: string,
+    @Body() dto: ConfirmDeleteAccountDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ApiResponse<{ id: string; status: string; deletedAt: Date }>> {
+    const result = await this.authService.confirmDeleteAccount(userId, dto.code);
+    res.clearCookie('refresh_token', { path: '/' });
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Your account has been deleted.',
+      data: result,
       meta: {
         timestamp: new Date().toISOString(),
       },

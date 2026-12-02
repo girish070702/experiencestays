@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Image,
   Modal,
   ScrollView,
   Text,
@@ -10,9 +11,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { MobileUser } from '../services/auth-api';
 import {
+  fetchMyMobileListings,
   getHostVerification,
   MobileCreatedListing,
   MobileHostVerification,
+  RemoteHostListing,
   saveHostVerification,
 } from '../services/host-api';
 import { ExperienceStaysLoader } from '../components/ExperienceStaysLoader';
@@ -37,24 +40,25 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
     identityVerified: false,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [remoteListings, setRemoteListings] = useState<RemoteHostListing[]>([]);
   const [showPhoneModal, setShowPhoneModal] = useState(false);
   const [phoneInput, setPhoneInput] = useState(user.phone || '');
   const [showIdentityModal, setShowIdentityModal] = useState(false);
   const [idNumber, setIdNumber] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const state = await getHostVerification(userKey, Boolean(user.isPhoneVerified));
-      if (active) {
-        setVerification(state);
-        setIsLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
+  const loadData = useCallback(async () => {
+    const [state, apiListings] = await Promise.all([
+      getHostVerification(userKey, Boolean(user.isPhoneVerified)),
+      fetchMyMobileListings().catch(() => []),
+    ]);
+    setVerification(state);
+    setRemoteListings(apiListings);
+    setIsLoading(false);
   }, [userKey, user.isPhoneVerified]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handleConfirmPhone = async () => {
     const clean = phoneInput.replace(/[^0-9]/g, '').slice(0, 10);
@@ -83,7 +87,7 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
   const isFullyVerified = verification.phoneConfirmed && verification.identityVerified;
 
   if (isLoading) {
-    return <ExperienceStaysLoader size="lg" fullScreen text="Loading your listing..." />;
+    return <ExperienceStaysLoader size="xl" fullScreen text="Loading your listing..." />;
   }
 
   return (
@@ -206,85 +210,112 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
           }}
         >
           <Text style={{ fontSize: 26, fontWeight: '700', color: COLORS.textPrimary }}>
-            Your listing
+            Your listings
           </Text>
-          <TouchableOpacity
-            onPress={onCreateAnother}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              borderWidth: 1,
-              borderColor: '#D4D4D4',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="add" size={20} color={COLORS.textPrimary} />
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => {
+                setIsLoading(true);
+                loadData();
+              }}
+              style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: '#D4D4D4', alignItems: 'center', justifyContent: 'center' }}
+              accessibilityLabel="Refresh listings"
+            >
+              <Ionicons name="refresh" size={18} color={COLORS.textPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={onCreateAnother}
+              style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: '#D4D4D4', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="add" size={20} color={COLORS.textPrimary} />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Listing Card */}
-        <View
-          style={{
-            borderRadius: 24,
-            borderWidth: 1,
-            borderColor: '#E5E7EB',
-            overflow: 'hidden',
-            backgroundColor: '#FFFFFF',
-          }}
-        >
-          <View
-            style={{
-              height: 190,
-              backgroundColor: '#FAFAFA',
-              alignItems: 'center',
-              justifyContent: 'center',
-              position: 'relative',
-            }}
-          >
-            <Ionicons name="home-outline" size={56} color="#B84B12" />
+        {/* Listing Cards (Live DB status with local fallback) */}
+        {(remoteListings.length > 0
+          ? remoteListings.map((item) => ({
+              id: item.id,
+              title: item.propertyTitle,
+              category: item.category,
+              city: item.city,
+              basePrice: Math.round(item.basePriceRupees || (item.basePricePaise || 0) / 100),
+              status: item.status,
+              rejectionReason: item.rejectionReason,
+              coverUrl: item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url,
+            }))
+          : [
+              {
+                id: listing.id,
+                title: listing.title,
+                category: listing.category,
+                city: listing.city,
+                basePrice: listing.basePrice,
+                status: listing.status || 'PENDING_REVIEW',
+                rejectionReason: null as string | null,
+                coverUrl: undefined as string | undefined,
+              },
+            ]
+        ).map((card) => {
+          const isApproved = card.status === 'APPROVED';
+          const isRejected = card.status === 'REJECTED';
+          const badgeDot = isApproved ? '#10B981' : isRejected ? '#E11D48' : '#F59E0B';
+          const badgeLabel = isApproved ? 'Approved • Live' : isRejected ? 'Rejected' : 'Pending review';
+          return (
             <View
+              key={card.id}
               style={{
-                position: 'absolute',
-                top: 14,
-                left: 14,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
+                borderRadius: 24,
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+                overflow: 'hidden',
                 backgroundColor: '#FFFFFF',
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 999,
-                shadowColor: '#000',
-                shadowOpacity: 0.08,
-                shadowRadius: 4,
-                elevation: 2,
+                marginBottom: 18,
               }}
             >
-              <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: isFullyVerified ? '#10B981' : '#E11D48',
-                }}
-              />
-              <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.textPrimary }}>
-                {isFullyVerified ? 'Ready to publish' : 'Action required'}
-              </Text>
-            </View>
-          </View>
+              <View style={{ height: 190, backgroundColor: '#FAFAFA', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                {card.coverUrl ? (
+                  <Image source={{ uri: card.coverUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                ) : (
+                  <Ionicons name="home-outline" size={56} color="#B84B12" />
+                )}
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 14,
+                    left: 14,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    backgroundColor: '#FFFFFF',
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    shadowColor: '#000',
+                    shadowOpacity: 0.08,
+                    shadowRadius: 4,
+                    elevation: 2,
+                  }}
+                >
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: badgeDot }} />
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.textPrimary }}>{badgeLabel}</Text>
+                </View>
+              </View>
 
-          <View style={{ padding: 16 }}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.textPrimary }}>
-              {listing.title}
-            </Text>
-            <Text style={{ fontSize: 13, color: COLORS.textMuted, marginTop: 3 }}>
-              {listing.category} in {listing.city}, India • ₹{listing.basePrice}/night
-            </Text>
-          </View>
-        </View>
+              <View style={{ padding: 16 }}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.textPrimary }}>{card.title}</Text>
+                <Text style={{ fontSize: 13, color: COLORS.textMuted, marginTop: 3 }}>
+                  {card.category} in {card.city}, India • ₹{card.basePrice}/night
+                </Text>
+                {isRejected && card.rejectionReason && (
+                  <View style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' }}>
+                    <Text style={{ fontSize: 12, color: '#991B1B' }}>Reason: {card.rejectionReason}</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          );
+        })}
       </ScrollView>
 
       {/* Phone Confirmation Modal */}

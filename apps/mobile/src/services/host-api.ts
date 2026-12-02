@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { API_BASE_URL } from '../config/api';
 import { getAccessToken } from './token-storage';
@@ -25,9 +26,28 @@ function sanitizeKey(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
 }
 
+async function readStorageItem(key: string): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    return typeof window !== 'undefined' && window.sessionStorage
+      ? window.sessionStorage.getItem(key)
+      : null;
+  }
+  return SecureStore.getItemAsync(key);
+}
+
+async function writeStorageItem(key: string, value: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.setItem(key, value);
+    }
+    return;
+  }
+  await SecureStore.setItemAsync(key, value);
+}
+
 export async function getSavedMobileListing(userKey: string): Promise<MobileCreatedListing | null> {
   try {
-    const raw = await SecureStore.getItemAsync(`es_listing_${sanitizeKey(userKey)}`);
+    const raw = await readStorageItem(`es_listing_${sanitizeKey(userKey)}`);
     return raw ? (JSON.parse(raw) as MobileCreatedListing) : null;
   } catch {
     return null;
@@ -38,7 +58,7 @@ export async function saveMobileListing(
   userKey: string,
   listing: MobileCreatedListing,
 ): Promise<void> {
-  await SecureStore.setItemAsync(`es_listing_${sanitizeKey(userKey)}`, JSON.stringify(listing));
+  await writeStorageItem(`es_listing_${sanitizeKey(userKey)}`, JSON.stringify(listing));
 }
 
 export async function getHostVerification(
@@ -46,7 +66,7 @@ export async function getHostVerification(
   defaultPhoneVerified = false,
 ): Promise<MobileHostVerification> {
   try {
-    const raw = await SecureStore.getItemAsync(`es_host_verif_${sanitizeKey(userKey)}`);
+    const raw = await readStorageItem(`es_host_verif_${sanitizeKey(userKey)}`);
     if (raw) {
       const parsed = JSON.parse(raw) as MobileHostVerification;
       return {
@@ -68,7 +88,7 @@ export async function saveHostVerification(
   userKey: string,
   state: MobileHostVerification,
 ): Promise<void> {
-  await SecureStore.setItemAsync(`es_host_verif_${sanitizeKey(userKey)}`, JSON.stringify(state));
+  await writeStorageItem(`es_host_verif_${sanitizeKey(userKey)}`, JSON.stringify(state));
 }
 
 export async function submitMobileHostApplication(
@@ -96,4 +116,68 @@ export async function submitMobileHostApplication(
   }
 
   return (json?.data || {}) as { applicationNumber?: string };
+}
+
+export interface RemoteHostListing {
+  id: string;
+  applicationNumber: string;
+  category: string;
+  placeType: string;
+  propertyTitle: string;
+  propertyDescription?: string | null;
+  highlights?: string[];
+  formattedAddress: string;
+  city: string;
+  state: string;
+  country: string;
+  guestCapacity: number;
+  bedrooms: number;
+  beds: number;
+  bathrooms: number;
+  hasBedroomLock?: boolean;
+  amenityIds?: string[];
+  photos: Array<{ url: string; isCover?: boolean; orderIndex?: number }>;
+  bookingType: string;
+  basePricePaise: number;
+  basePriceRupees: number;
+  hasWeekendSurcharge?: boolean;
+  weekendSurchargeRate?: number;
+  discounts?: Record<string, number>;
+  safetyDisclosures?: Record<string, boolean>;
+  status: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | string;
+  rejectionReason?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+}
+
+export async function fetchMyMobileListings(): Promise<RemoteHostListing[]> {
+  const token = await getAccessToken();
+  if (!token) return [];
+  const res = await fetch(`${API_BASE_URL}/host-applications/my-listings`, {
+    headers: {
+      'x-client-type': 'mobile',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) return [];
+  const json = await res.json().catch(() => ({}));
+  return Array.isArray(json?.data) ? (json.data as RemoteHostListing[]) : [];
+}
+
+export async function fetchPublicExploreListings(
+  category?: string,
+  search?: string,
+): Promise<RemoteHostListing[]> {
+  const params = new URLSearchParams();
+  if (category && category !== 'All') params.append('category', category);
+  if (search && search.trim()) params.append('search', search.trim());
+  const qs = params.toString();
+  const res = await fetch(`${API_BASE_URL}/host-applications/public/explore${qs ? `?${qs}` : ''}`, {
+    headers: { 'x-client-type': 'mobile' },
+  });
+  if (!res.ok) {
+    throw new Error('Failed to load explore listings.');
+  }
+  const json = await res.json().catch(() => ({}));
+  return Array.isArray(json?.data) ? (json.data as RemoteHostListing[]) : [];
 }

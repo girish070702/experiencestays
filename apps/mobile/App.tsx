@@ -20,6 +20,7 @@ import { OtpScreen } from './src/screens/OtpScreen';
 import { PasswordLoginScreen } from './src/screens/PasswordLoginScreen';
 import { SignupScreen } from './src/screens/SignupScreen';
 import { GuestHomeScreen } from './src/screens/GuestHomeScreen';
+import { ExploreScreen } from './src/screens/ExploreScreen';
 import { COLORS, sharedStyles } from './src/theme/tokens';
 
 type AppTab = 'EXPLORE' | 'WISHLISTS' | 'TRIPS' | 'MESSAGES' | 'PROFILE';
@@ -120,12 +121,12 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    await logoutGuest();
     setUser(null);
     setIdentifier('');
     setDevOtp(null);
     setAuthStep('IDENTIFIER');
     setActiveTab('PROFILE');
+    void logoutGuest();
   };
 
   if (isBooting) {
@@ -133,7 +134,7 @@ export default function App() {
       <SafeAreaProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' }}>
           <StatusBar style="dark" />
-          <ExperienceStaysLoader size="md" />
+          <ExperienceStaysLoader size="xl" />
         </SafeAreaView>
       </SafeAreaProvider>
     );
@@ -163,7 +164,9 @@ export default function App() {
 
         {/* Main Body (Always rendered underneath; no web header or footer) */}
         <View style={{ flex: 1 }}>
-          {activeTab === 'PROFILE' && user ? (
+          {activeTab === 'EXPLORE' ? (
+            <ExploreScreen />
+          ) : activeTab === 'PROFILE' && user ? (
             <GuestHomeScreen
               user={user}
               onGoExplore={() => setActiveTab('EXPLORE')}
@@ -173,7 +176,6 @@ export default function App() {
             <View style={{ flex: 1, padding: 24, justifyContent: 'center' }}>
               <Text style={sharedStyles.brandPill}>Experience Stays • Mobile</Text>
               <Text style={sharedStyles.title}>
-                {activeTab === 'EXPLORE' && 'Explore stays'}
                 {activeTab === 'WISHLISTS' && 'Your wishlists'}
                 {activeTab === 'TRIPS' && 'Your trips'}
                 {activeTab === 'MESSAGES' && 'Messages'}

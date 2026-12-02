@@ -847,9 +847,15 @@ function LoginFormContent() {
           <div className="space-y-4 text-center text-sm text-neutral-700 leading-relaxed font-normal mb-8 px-1">
             <p>
               When you join Experience Stays, we ask you to agree to our{' '}
-              <span className="font-semibold underline cursor-pointer hover:text-neutral-900">
-                Community Commitment:
-              </span>
+              <Link
+                href="/privacy-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold underline cursor-pointer hover:text-neutral-900"
+              >
+                Privacy Policy
+              </Link>
+              :
             </p>
             <p>
               I will treat everyone in the community – regardless of their race, religion, national origin, ethnicity, skin colour, disability, sex, gender identity, sexual orientation or age – with respect and without judgement or bias.
@@ -888,7 +894,7 @@ function LoginFormContent() {
             Are you sure?
           </h2>
           <p className="text-xs sm:text-sm text-neutral-600 mb-6 leading-relaxed">
-            If you decline the community commitment, you won't be able to create an account or host/book on Experience Stays.
+            If you decline the privacy policy, you won&apos;t be able to create an account or host/book on Experience Stays.
           </p>
 
           <div className="space-y-2.5">

@@ -181,15 +181,17 @@ export async function fetchMe(): Promise<MobileUser | null> {
 }
 
 export async function logoutGuest(): Promise<void> {
-  const refreshToken = await getRefreshToken();
+  const refreshToken = await getRefreshToken().catch(() => null);
+  await clearTokens();
+  if (!refreshToken) return;
   try {
     await fetch(`${API_BASE_URL}/auth/logout`, {
       method: 'POST',
       headers: MOBILE_HEADERS,
-      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+      body: JSON.stringify({ refreshToken }),
     });
-  } finally {
-    await clearTokens();
+  } catch {
+    // Best-effort server revocation after local session is cleared
   }
 }
 
@@ -294,4 +296,51 @@ export async function updateMyProfile(
   }
 
   return parseResponse<MobileUserProfile>(res);
+}
+
+export async function requestDeleteAccountOtp(): Promise<{
+  destination: string;
+  devOtp?: string;
+}> {
+  let accessToken = await getAccessToken();
+  if (!accessToken) {
+    await refreshSession();
+    accessToken = await getAccessToken();
+  }
+  if (!accessToken) {
+    throw new ApiError('Your session has expired. Please sign in again.', 401);
+  }
+
+  const res = await fetch(`${API_BASE_URL}/auth/delete-account/otp-request`, {
+    method: 'POST',
+    headers: {
+      ...MOBILE_HEADERS,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  return parseResponse<{ destination: string; devOtp?: string }>(res);
+}
+
+export async function confirmDeleteAccount(code: string): Promise<void> {
+  let accessToken = await getAccessToken();
+  if (!accessToken) {
+    await refreshSession();
+    accessToken = await getAccessToken();
+  }
+  if (!accessToken) {
+    throw new ApiError('Your session has expired. Please sign in again.', 401);
+  }
+
+  const res = await fetch(`${API_BASE_URL}/auth/delete-account/confirm`, {
+    method: 'POST',
+    headers: {
+      ...MOBILE_HEADERS,
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ code }),
+  });
+
+  await parseResponse<{ id: string; status: string }>(res);
+  await clearTokens();
 }

@@ -13,6 +13,7 @@ import {
   Home,
   AlertCircle,
 } from 'lucide-react';
+import { CountrySelect } from '../common/CountrySelect';
 
 interface AddressModalProps {
   isOpen: boolean;
@@ -256,7 +257,7 @@ export const AddressModal: React.FC<AddressModalProps> = ({
               state: fetchedState,
               postalCode: fetchedPostal,
             });
-            setShowLocationError(true);
+            setShowLocationError(!fetchedRoad && !fetchedCity);
             setView('CONFIRM');
             setIsLocating(false);
             return;
@@ -522,19 +523,15 @@ export const AddressModal: React.FC<AddressModalProps> = ({
             {/* Scrollable Form Body */}
             <div className="flex-1 overflow-y-auto pt-3 pb-2 pr-1 min-h-0 space-y-3">
               {/* Stacked Input Group (Bordered Card with Internal Dividing Lines) */}
-              <div className="border border-neutral-300 rounded-2xl overflow-hidden divide-y divide-neutral-200 bg-white shadow-2xs">
+              <div className="border border-neutral-300 rounded-2xl divide-y divide-neutral-200 bg-white shadow-2xs">
 
                 {/* 1. Country / region */}
-                <div className="px-4 py-2.5 bg-white">
-                  <span className="block text-[11px] text-neutral-500 font-normal">
-                    Country/region
-                  </span>
-                  <div className="flex items-center justify-between mt-0.5">
-                    <span className="text-sm sm:text-base font-normal text-neutral-900">
-                      {form.country}
-                    </span>
-                    <ChevronDown className="w-5 h-5 text-neutral-700" />
-                  </div>
+                <div className="px-4 py-2.5 bg-white rounded-t-2xl relative z-20">
+                  <CountrySelect
+                    value={form.country}
+                    showCodeInLabel
+                    onChange={(c) => updateFormField('country', `${c.name} - ${c.code}`)}
+                  />
                 </div>
 
                 {/* 2. Flat, house, etc. (if applicable) */}

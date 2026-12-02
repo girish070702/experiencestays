@@ -230,6 +230,7 @@ This section establishes non-negotiable negative constraints. Any implementation
 ### 3.15 Mandatory Official Brand Loader Rule (`ExperienceStaysLoader` — Web & Mobile App)
 * **MUST USE the official brand loader:** Whenever the website, portal, **React Native mobile app (`apps/mobile`)**, route transition, suspense boundary, full page, modal, or button is in a loading state, you **MUST ALWAYS** use the official `ExperienceStaysLoader` component (`apps/web/src/components/common/ExperienceStaysLoader.tsx` on Web and `apps/mobile/src/components/ExperienceStaysLoader.tsx` on Mobile, engineered directly from client asset `docs/extra/experience_stays_home_loader2.html`).
 * **MUST NOT use generic spinning circles or default `ActivityIndicator`:** Never use generic spinning circles (`<Loader2 className="animate-spin" />`, default browser spinners, or React Native's default `<ActivityIndicator />`) anywhere in the Web portal or Mobile App — all loading states (screen boot, profile fetch, OTP verification, form submission) MUST render `ExperienceStaysLoader`.
+* **Zero Black Flash / Media & Page Skeleton Rule (Web & Mobile):** Videos, images, maps, and asynchronous screens MUST NEVER display raw black rectangles, blank frames, or unstyled empty boxes while loading. Always render a soft skeleton placeholder (`#F5F5F5` / `animate-pulse`) paired with `ExperienceStaysLoader` on top until the media's first frame / `readyToPlay` / `onLoadedData` / `onLoadEnd` event fires, then smoothly reveal the loaded content.
 
 ---
 

@@ -93,14 +93,7 @@ export const initialDraftState: HostListingDraft = {
     beds: 2,
     bathrooms: 2,
   },
-  amenities: [
-    'wifi',
-    'kitchen',
-    'air_conditioning',
-    'parking_free',
-    'smoke_alarm',
-    'first_aid',
-  ],
+  amenities: [],
   photos: [
     {
       url: 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=1200&q=80',
@@ -136,11 +129,11 @@ export const initialDraftState: HostListingDraft = {
   hasWeekendSurcharge: true,
   weekendSurchargeRate: 10,
   discounts: {
-    newListing: 20,
-    weekly: 10,
+    newListing: 0,
+    weekly: 0,
     monthly: 0,
-    topRated: 15,
-    lastMinute: 6,
+    topRated: 0,
+    lastMinute: 0,
   },
   safety: {
     exteriorCamera: false,

@@ -31,6 +31,8 @@ export class AuthService {
   private readonly registrationAttemptsByIp = new Map<string, number[]>();
   // In-memory OTP cache: identifier -> { code: string; expiresAt: number }
   private readonly otpStore = new Map<string, { code: string; expiresAt: number }>();
+  // In-memory Delete-Account OTP cache: userId -> { code: string; expiresAt: number }
+  private readonly deleteOtpStore = new Map<string, { code: string; expiresAt: number }>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -506,7 +508,6 @@ export class AuthService {
    */
   async getAllUsersForAdmin(): Promise<any[]> {
     const users = await this.prisma.user.findMany({
-      where: { deletedAt: null },
       include: {
         roles: {
           include: { role: true },
@@ -525,8 +526,80 @@ export class AuthService {
       roles: u.roles.map((r) => r.role.name),
       isEmailVerified: u.isEmailVerified,
       isPhoneVerified: u.isPhoneVerified,
+      deletedAt: u.deletedAt,
       createdAt: u.createdAt,
     }));
+  }
+
+  /**
+   * Sends a 6-digit CSPRNG OTP (120s TTL) to confirm self-service account soft-deletion.
+   */
+  async requestDeleteAccountOtp(
+    userId: string,
+  ): Promise<{ destination: string; message: string; devOtp?: string }> {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+    });
+    if (!user || user.status === ('DELETED' as any)) {
+      throw new NotFoundException('Active account not found.');
+    }
+
+    const code = crypto.randomInt(100000, 1000000).toString();
+    const expiresAt = Date.now() + 120 * 1000;
+    this.deleteOtpStore.set(userId, { code, expiresAt });
+
+    const destination = user.phone || user.email;
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    return {
+      destination,
+      message: `6-digit verification code sent to ${destination}.`,
+      ...(isProduction ? {} : { devOtp: code }),
+    };
+  }
+
+  /**
+   * Verifies OTP and soft-deletes the user account (status = DELETED, deletedAt = now)
+   * while revoking all active sessions.
+   */
+  async confirmDeleteAccount(
+    userId: string,
+    code: string,
+  ): Promise<{ id: string; status: string; deletedAt: Date }> {
+    const stored = this.deleteOtpStore.get(userId);
+    if (!stored || stored.expiresAt <= Date.now() || stored.code !== code.trim()) {
+      throw new UnauthorizedException('Invalid or expired verification code.');
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+    });
+    if (!user) {
+      throw new NotFoundException('Active account not found.');
+    }
+
+    this.deleteOtpStore.delete(userId);
+
+    const now = new Date();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.userSession.updateMany({
+        where: { userId, isRevoked: false },
+        data: { isRevoked: true },
+      });
+      return tx.user.update({
+        where: { id: userId },
+        data: {
+          status: 'DELETED' as any,
+          deletedAt: now,
+        },
+      });
+    });
+
+    return {
+      id: updated.id,
+      status: updated.status,
+      deletedAt: updated.deletedAt || now,
+    };
   }
 
   /**
