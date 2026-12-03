@@ -1,0 +1,17 @@
+# Exclude heavy non-mobile source/media/docs while preserving workspace package.json files for pnpm-lock.yaml
+node_modules/
+**/node_modules/
+apps/web/src/
+apps/web/public/
+apps/web/.next/
+apps/api/src/
+apps/api/dist/
+apps/api/test/
+packages/database/prisma/
+packages/types/src/
+docs/
+skills/
+workflow-scripts/
+**/.turbo/
+.git/
+*.log
