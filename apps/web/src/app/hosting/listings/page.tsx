@@ -144,7 +144,10 @@ export default function HostListingsPage() {
           }));
           setListings(mapped);
           setListing(mapped[0] ?? null);
-        } else if (!localStorage.getItem(userKey ? `experience_stays_created_listing_${userKey}` : 'experience_stays_created_listing')) {
+        } else if (
+          !localStorage.getItem(userKey ? `experience_stays_created_listing_${userKey}` : 'experience_stays_created_listing') &&
+          !localStorage.getItem('experience_stays_created_listing')
+        ) {
           router.push('/become-a-host');
         }
       })

@@ -305,10 +305,13 @@ function ProfileContent() {
   const handleUpdateProfile = async (partial: Record<string, any>): Promise<boolean> => {
     setIsSaving(true);
     setSaveError(null);
+    const isAdminContext = typeof window !== 'undefined' && window.location.search.includes('from=admin');
     const token =
-      (typeof window !== 'undefined' &&
-        (localStorage.getItem('accessToken') || localStorage.getItem('adminAccessToken'))) ||
-      null;
+      typeof window !== 'undefined'
+        ? isAdminContext
+          ? localStorage.getItem('adminAccessToken') || localStorage.getItem('accessToken')
+          : localStorage.getItem('accessToken') || localStorage.getItem('adminAccessToken')
+        : null;
     if (!token) {
       setSaveError('Your session has expired. Please sign in again.');
       setIsSaving(false);

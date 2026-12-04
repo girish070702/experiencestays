@@ -282,45 +282,7 @@ export default function BecomeAHostDynamicStepPage({
       }
       router.push('/hosting/listings');
     } catch (err: any) {
-      // In local mode if backend is not reachable, save user-scoped and still transition to /hosting/listings
-      if (typeof window !== 'undefined') {
-        let userId = '';
-        let userEmail = '';
-        let userKey = 'anonymous';
-        try {
-          const u = localStorage.getItem('currentUser');
-          if (u) {
-            const parsedUser = JSON.parse(u);
-            userId = parsedUser.id || '';
-            userEmail = parsedUser.email || '';
-            userKey = parsedUser.id || parsedUser.email || parsedUser.phone || 'anonymous';
-          }
-        } catch {}
-
-        const fallbackListing = {
-          id: `HOST-${listingId.slice(-6)}`,
-          userId,
-          userEmail,
-          title: draft.title || 'yejsnsa nasb nas kjbfj',
-          category: draft.category || 'Home',
-          city: draft.address?.city || 'Jaipur',
-          state: draft.address?.state || 'Rajasthan',
-          photoUrl: draft.photos?.[0]?.url,
-          basePrice: draft.basePrice || 2034,
-          status: 'Action required',
-          createdAt: new Date().toISOString(),
-        };
-
-        localStorage.setItem(
-          `experience_stays_created_listing_${userKey}`,
-          JSON.stringify(fallbackListing)
-        );
-        localStorage.setItem(
-          'experience_stays_created_listing',
-          JSON.stringify(fallbackListing)
-        );
-      }
-      router.push('/hosting/listings');
+      alert(err?.message || 'Unable to submit listing. Please check your details and try again.');
     } finally {
       setIsSubmitting(false);
     }
