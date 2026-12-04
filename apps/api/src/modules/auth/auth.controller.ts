@@ -42,7 +42,7 @@ export class AuthController {
     @Body() dto: RegisterDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string }>> {
+  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string; refreshToken?: string }>> {
     const meta = {
       userAgent: req.headers['user-agent'],
       ip: req.ip || req.socket.remoteAddress,
@@ -60,6 +60,7 @@ export class AuthController {
       data: {
         user: result.user,
         accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
       },
       meta: {
         timestamp: new Date().toISOString(),
@@ -73,7 +74,7 @@ export class AuthController {
     @Body() dto: LoginDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string }>> {
+  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string; refreshToken?: string }>> {
     const meta = {
       userAgent: req.headers['user-agent'],
       ip: req.ip || req.socket.remoteAddress,
@@ -104,7 +105,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Body() body: RefreshTokenDto,
-  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string }>> {
+  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string; refreshToken?: string }>> {
     const rawToken = req.cookies?.[REFRESH_TOKEN_COOKIE] || body.refreshToken;
     const meta = {
       userAgent: req.headers['user-agent'],
@@ -238,7 +239,7 @@ export class AuthController {
     @Body() dto: RegisterGuestDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string }>> {
+  ): Promise<ApiResponse<{ user: AuthenticatedUser; accessToken: string; refreshToken?: string }>> {
     const meta = {
       userAgent: req.headers['user-agent'],
       ip: req.ip || req.socket.remoteAddress,

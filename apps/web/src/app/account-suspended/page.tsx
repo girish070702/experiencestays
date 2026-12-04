@@ -17,8 +17,6 @@ import { ExperienceStaysLoader } from '../../components/common/ExperienceStaysLo
 
 function AccountSuspendedContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const tokenParam = searchParams.get('token') || '';
 
   const [appealToken, setAppealToken] = useState('');
   const [view, setView] = useState<'NOTICE' | 'STATEMENT'>('NOTICE');
@@ -71,8 +69,7 @@ function AccountSuspendedContent() {
 
   useEffect(() => {
     const storedToken =
-      tokenParam ||
-      (typeof window !== 'undefined' ? sessionStorage.getItem('es_appeal_token') || '' : '');
+      typeof window !== 'undefined' ? sessionStorage.getItem('es_appeal_token') || '' : '';
     if (storedToken) {
       setAppealToken(storedToken);
       fetchAppealStatus(storedToken);
@@ -80,7 +77,7 @@ function AccountSuspendedContent() {
       setErrorMsg('Please sign in to verify your identity and view your appeal status.');
       setIsLoading(false);
     }
-  }, [tokenParam]);
+  }, []);
 
   const handleSubmitAppeal = async (e: React.FormEvent) => {
     e.preventDefault();

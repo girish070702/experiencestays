@@ -879,7 +879,7 @@ function ProfileContent() {
             </p>
 
             {/* 3 Radio Options (Image 2) */}
-            <div className="space-y-4 mb-6">
+            <div role="radiogroup" aria-label="Profile visibility" className="space-y-4 mb-6">
               {[
                 {
                   id: 'ANYONE' as ProfileVisibility,
@@ -899,9 +899,16 @@ function ProfileContent() {
               ].map((opt) => (
                 <label
                   key={opt.id}
-                  onClick={() => setSelectedVisibility(opt.id)}
-                  className="flex items-start gap-3.5 p-3.5 rounded-2xl border border-neutral-200 hover:border-neutral-300 cursor-pointer transition-all"
+                  className="flex items-start gap-3.5 p-3.5 rounded-2xl border border-neutral-200 hover:border-neutral-300 focus-within:ring-2 focus-within:ring-neutral-900 cursor-pointer transition-all"
                 >
+                  <input
+                    type="radio"
+                    name="profile-visibility"
+                    value={opt.id}
+                    checked={selectedVisibility === opt.id}
+                    onChange={() => setSelectedVisibility(opt.id)}
+                    className="sr-only"
+                  />
                   <div className="pt-0.5">
                     <div
                       className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${

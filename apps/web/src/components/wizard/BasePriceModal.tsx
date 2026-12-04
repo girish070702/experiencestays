@@ -138,7 +138,7 @@ export const BasePriceModal: React.FC<BasePriceModalProps> = ({
           <button
             type="button"
             onClick={() => {
-              onClose();
+              handleDone();
               onOpenSimilarModal();
             }}
             className="text-xs sm:text-sm font-semibold text-neutral-900 underline hover:text-neutral-700 cursor-pointer"

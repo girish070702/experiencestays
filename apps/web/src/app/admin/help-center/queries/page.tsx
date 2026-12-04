@@ -53,6 +53,7 @@ export default function AdminQueriesDeskPage() {
   const router = useRouter();
   const [queries, setQueries] = useState<QueryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -88,9 +89,13 @@ export default function AdminQueriesDeskPage() {
       }
 
       const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.message || 'Failed to load queries.');
+      }
+      setFetchError(null);
       setQueries(json.data || []);
-    } catch {
-      // ignore
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to load queries.');
     } finally {
       setIsLoading(false);
     }
@@ -154,9 +159,11 @@ export default function AdminQueriesDeskPage() {
       setQueries((prev) =>
         prev.map((q) => (q.id === id ? { ...q, status: newStatus, internalNotes: notes ?? q.internalNotes } : q))
       );
-      if (activeQuery && activeQuery.id === id) {
-        setActiveQuery((prev) => (prev ? { ...prev, status: newStatus, internalNotes: notes ?? prev.internalNotes } : null));
-      }
+      setActiveQuery((prev) =>
+        prev && prev.id === id
+          ? { ...prev, status: newStatus, internalNotes: notes ?? prev.internalNotes }
+          : prev
+      );
     } catch (err: any) {
       alert(err.message || 'Failed to update status.');
     } finally {

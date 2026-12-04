@@ -94,10 +94,12 @@ export const WizardStep19Regulatory: React.FC<WizardStep19RegulatoryProps> = ({
             }}
             placeholder={placeholder}
             placeholderTextColor="#737373"
+            keyboardType={idx === 6 ? 'number-pad' : 'default'}
+            maxLength={idx === 6 ? 6 : undefined}
             value={resParts[idx] || ''}
             onChangeText={(val) => {
               const next = [...resParts];
-              next[idx] = val;
+              next[idx] = idx === 6 ? val.replace(/\D/g, '').slice(0, 6) : val;
               setResParts(next);
             }}
           />
@@ -169,9 +171,9 @@ export const WizardStep19Regulatory: React.FC<WizardStep19RegulatoryProps> = ({
           style={{ flex: 1, fontSize: 14, color: COLORS.textPrimary }}
           placeholder="9876543210"
           value={applicantPhone}
-          onChangeText={(v) => setApplicantPhone(v.replace(/\D/g, '').slice(0, 12))}
+          onChangeText={(v) => setApplicantPhone(v.replace(/\D/g, '').slice(0, 10))}
           keyboardType="number-pad"
-          maxLength={12}
+          maxLength={10}
           placeholderTextColor={COLORS.textMuted}
         />
       </View>

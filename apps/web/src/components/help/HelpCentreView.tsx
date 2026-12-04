@@ -67,7 +67,10 @@ export function HelpCentreView({ isAdminMode = false }: { isAdminMode?: boolean 
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('currentUser');
     if (isAdminMode) {
+      localStorage.removeItem('adminAccessToken');
       localStorage.removeItem('adminUser');
+      sessionStorage.removeItem('adminAccessToken');
+      sessionStorage.removeItem('adminUser');
     }
     setCurrentUser(null);
     setIsProfileMenuOpen(false);
@@ -496,7 +499,7 @@ export function HelpCentreView({ isAdminMode = false }: { isAdminMode?: boolean 
               <Link
                 key={article.id}
                 href={`/help/articles/${article.slug}`}
-                className="group flex flex-col focus:outline-none"
+                className="group flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 rounded-2xl"
               >
                 {/* Rounded Cover Photography */}
                 <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-neutral-100 shadow-sm group-hover:shadow-md transition-all">

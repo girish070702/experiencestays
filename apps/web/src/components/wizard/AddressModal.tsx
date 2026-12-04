@@ -191,10 +191,10 @@ export const AddressModal: React.FC<AddressModalProps> = ({
         flatHouse: '',
         streetAddress: '',
         landmark: '',
-        districtLocality: 'jaipur',
-        city: 'sanganer',
-        state: 'rajasthan',
-        postalCode: '302029',
+        districtLocality: '',
+        city: '',
+        state: '',
+        postalCode: '',
       });
       setShowLocationError(true);
       setView('CONFIRM');

@@ -40,7 +40,11 @@ export class HelpService {
     // If no articles exist yet in the database, seed default articles
     const totalCount = await this.prisma.helpArticle.count();
     if (totalCount === 0) {
-      await this.seedDefaultArticles();
+      try {
+        await this.seedDefaultArticles();
+      } catch (err: any) {
+        if (err?.code !== 'P2002') throw err;
+      }
     }
 
     const whereClause: any = { isPublished: true };
@@ -92,29 +96,31 @@ export class HelpService {
     let refNum = this.generateReferenceNumber();
 
     // Ensure uniqueness
-    let attempts = 0;
-    while (attempts < 5) {
-      const existing = await this.prisma.helpQuery.findUnique({
-        where: { referenceNumber: refNum },
-      });
-      if (!existing) break;
-      refNum = this.generateReferenceNumber();
-      attempts++;
+    let query: any;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidateRef = this.generateReferenceNumber();
+      try {
+        query = await this.prisma.helpQuery.create({
+          data: {
+            referenceNumber: candidateRef,
+            userId: userId || null,
+            name: dto.name.trim(),
+            email: dto.email.trim().toLowerCase(),
+            phone: dto.phone ? dto.phone.trim() : null,
+            category: dto.category,
+            subject: dto.subject.trim(),
+            message: dto.message.trim(),
+            status: QueryStatus.UNREAD,
+          },
+        });
+        break;
+      } catch (err: any) {
+        if (err?.code === 'P2002' && attempt < 4) {
+          continue;
+        }
+        throw err;
+      }
     }
-
-    const query = await this.prisma.helpQuery.create({
-      data: {
-        referenceNumber: refNum,
-        userId: userId || null,
-        name: dto.name.trim(),
-        email: dto.email.trim().toLowerCase(),
-        phone: dto.phone ? dto.phone.trim() : null,
-        category: dto.category,
-        subject: dto.subject.trim(),
-        message: dto.message.trim(),
-        status: QueryStatus.UNREAD,
-      },
-    });
 
     return {
       referenceNumber: query.referenceNumber,

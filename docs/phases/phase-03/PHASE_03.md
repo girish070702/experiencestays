@@ -123,7 +123,7 @@ Key capabilities delivered:
   - Radio Options:
     1. `ANYONE`: *"Anyone on Experience Stays"* (Hosts, connections, reviewers).
     2. `TRAVEL_COMPANIONS`: *"People you travel and plan with"* (Trip companions, hosts, connections).
-    3. `HOSTS_CONNECTIONS`: *"Only hosts and connections"* (Confirmed hosts and personal connections).
+    3. `ONLY_HOSTS_CONNECTIONS`: *"Only hosts and connections"* (Confirmed hosts and personal connections).
   - Bottom Section: *"Preview your profile"* carousel comparing:
     - **Full view:** Avatar, name, prompt lines.
     - **Limited view:** Avatar, name, padlock security icon.

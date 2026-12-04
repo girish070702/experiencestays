@@ -52,6 +52,18 @@ export default function BecomeAHostAddressPage() {
       address: addr,
     });
 
+    // Verify draft was persisted before navigating
+    try {
+      const persisted = localStorage.getItem(`es_listing_draft_${newListingId}`) || localStorage.getItem(`listing_draft_${newListingId}`);
+      if (!persisted && typeof window !== 'undefined' && !window.localStorage) {
+        alert('Unable to save your listing draft. Please enable browser storage and try again.');
+        return;
+      }
+    } catch {
+      alert('Unable to save your listing draft. Please enable browser storage and try again.');
+      return;
+    }
+
     // 3. Seamlessly transition to Step 2 with the dynamic listing route (Image 2 Parity)
     router.push(`/become-a-host/${newListingId}/about-your-place`);
   };

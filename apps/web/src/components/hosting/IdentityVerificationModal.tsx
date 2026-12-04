@@ -94,22 +94,14 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
   };
 
   const handleDigiLockerVerify = () => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      onSuccess();
-      onClose();
-    }, 1500);
+    setIsLoading(false);
+    alert('DigiLocker identity verification service is not connected yet. Please configure the KYC provider integration.');
   };
 
   const handleCompleteUploadVerification = () => {
-    setIsLoading(true);
+    setIsLoading(false);
     handleStopWebcam();
-    setTimeout(() => {
-      setIsLoading(false);
-      onSuccess();
-      onClose();
-    }, 1200);
+    alert('Document verification service is not connected yet. Please configure the KYC provider integration.');
   };
 
   return (
@@ -790,54 +782,16 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
               Point your phone&apos;s camera at this code, tap the link and we&apos;ll take you where you need to go.
             </p>
 
-            {/* Large Centered QR Code (Image 12 Parity) */}
+            {/* Large Centered Scannable QR Code */}
             <div className="flex justify-center mb-10">
               <div className="p-6 rounded-3xl bg-white border border-neutral-200 shadow-md">
-                <svg viewBox="0 0 200 200" className="w-52 h-52 select-none" aria-label="QR Code">
-                  {/* Outer corner blocks */}
-                  <rect x="15" y="15" width="50" height="50" rx="6" fill="#000" />
-                  <rect x="25" y="25" width="30" height="30" rx="3" fill="#FFF" />
-                  <rect x="33" y="33" width="14" height="14" rx="2" fill="#000" />
-
-                  <rect x="135" y="15" width="50" height="50" rx="6" fill="#000" />
-                  <rect x="145" y="25" width="30" height="30" rx="3" fill="#FFF" />
-                  <rect x="153" y="33" width="14" height="14" rx="2" fill="#000" />
-
-                  <rect x="15" y="135" width="50" height="50" rx="6" fill="#000" />
-                  <rect x="25" y="145" width="30" height="30" rx="3" fill="#FFF" />
-                  <rect x="33" y="153" width="14" height="14" rx="2" fill="#000" />
-
-                  {/* Matrix dots simulating real QR */}
-                  <rect x="75" y="20" width="12" height="12" fill="#000" />
-                  <rect x="95" y="35" width="12" height="12" fill="#000" />
-                  <rect x="115" y="20" width="12" height="12" fill="#000" />
-                  <rect x="75" y="55" width="12" height="12" fill="#000" />
-                  <rect x="95" y="70" width="12" height="12" fill="#000" />
-                  <rect x="115" y="55" width="12" height="12" fill="#000" />
-
-                  <rect x="20" y="75" width="12" height="12" fill="#000" />
-                  <rect x="40" y="95" width="12" height="12" fill="#000" />
-                  <rect x="20" y="115" width="12" height="12" fill="#000" />
-
-                  <rect x="75" y="95" width="14" height="14" rx="2" fill="#000" />
-                  <rect x="110" y="95" width="14" height="14" rx="2" fill="#000" />
-                  <rect x="92" y="115" width="14" height="14" rx="2" fill="#000" />
-
-                  <rect x="140" y="75" width="12" height="12" fill="#000" />
-                  <rect x="160" y="95" width="12" height="12" fill="#000" />
-                  <rect x="175" y="115" width="12" height="12" fill="#000" />
-
-                  <rect x="75" y="140" width="12" height="12" fill="#000" />
-                  <rect x="95" y="155" width="12" height="12" fill="#000" />
-                  <rect x="115" y="140" width="12" height="12" fill="#000" />
-                  <rect x="75" y="170" width="12" height="12" fill="#000" />
-                  <rect x="95" y="180" width="12" height="12" fill="#000" />
-                  <rect x="115" y="170" width="12" height="12" fill="#000" />
-
-                  <rect x="140" y="140" width="12" height="12" fill="#000" />
-                  <rect x="165" y="155" width="12" height="12" fill="#000" />
-                  <rect x="150" y="175" width="12" height="12" fill="#000" />
-                </svg>
+                <img
+                  src="https://api.qrserver.com/v1/create-qr-code/?size=208x208&data=https%3A%2F%2Frunwaybyyogesh.com"
+                  alt="Scan QR code to open https://runwaybyyogesh.com"
+                  width={208}
+                  height={208}
+                  className="w-52 h-52 select-none"
+                />
               </div>
             </div>
 

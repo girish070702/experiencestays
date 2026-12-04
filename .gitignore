@@ -42,3 +42,6 @@ Thumbs.db
 .playwright-mcp/
 scratch/
 *.tsbuildinfo
+
+# Uploaded media (local storage provider)
+uploads/

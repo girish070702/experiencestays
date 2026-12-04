@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { clearAdminSession } from '@/lib/admin-auth';
@@ -14,11 +14,14 @@ import {
   AlertCircle,
   BookOpen,
   Inbox,
+  Menu,
+  X,
 } from 'lucide-react';
 
 export const AdminSidebar: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   const handleLogout = () => {
     clearAdminSession();
@@ -62,7 +65,30 @@ export const AdminSidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="relative w-64 h-screen bg-[#0a0f1d] text-white shrink-0 border-r border-neutral-800 flex flex-col justify-between overflow-hidden z-20 select-none">
+    <>
+      {/* Mobile Sidebar Toggle Button */}
+      <button
+        type="button"
+        onClick={() => setIsMobileOpen(true)}
+        aria-label="Open admin navigation"
+        className="md:hidden fixed bottom-5 left-5 z-40 w-11 h-11 rounded-full bg-[#0a0f1d] text-white shadow-lg border border-white/15 flex items-center justify-center hover:bg-neutral-900 transition-colors cursor-pointer"
+      >
+        <Menu className="w-5 h-5" />
+      </button>
+
+      {/* Mobile Backdrop */}
+      {isMobileOpen && (
+        <div
+          onClick={() => setIsMobileOpen(false)}
+          className="md:hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-40"
+        />
+      )}
+
+      <aside
+        className={`fixed md:relative inset-y-0 left-0 w-64 h-screen bg-[#0a0f1d] text-white shrink-0 border-r border-neutral-800 flex flex-col justify-between overflow-hidden z-50 md:z-20 select-none transition-transform duration-200 ${
+          isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        }`}
+      >
       {/* Background Villa Image */}
       <div
         className="absolute inset-0 bg-cover bg-bottom pointer-events-none z-0"
@@ -78,14 +104,24 @@ export const AdminSidebar: React.FC = () => {
       {/* Main Navigation Area */}
       <div className="relative z-10">
         {/* Brand Header */}
-        <div className="h-16 px-6 border-b border-white/10 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-rose-600 flex items-center justify-center text-white shadow-md shadow-rose-500/20 shrink-0">
-            <ShieldCheck className="w-5 h-5" />
+        <div className="h-16 px-6 border-b border-white/10 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-rose-600 flex items-center justify-center text-white shadow-md shadow-rose-500/20 shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="font-bold text-sm text-white tracking-tight">Admin Portal</h1>
+              <p className="text-[10px] text-neutral-400 font-medium">Experience Stays</p>
+            </div>
           </div>
-          <div>
-            <h1 className="font-bold text-sm text-white tracking-tight">Admin Portal</h1>
-            <p className="text-[10px] text-neutral-400 font-medium">Experience Stays</p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsMobileOpen(false)}
+            aria-label="Close admin navigation"
+            className="md:hidden w-8 h-8 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 flex items-center justify-center"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Navigation Tabs */}
@@ -173,6 +209,7 @@ export const AdminSidebar: React.FC = () => {
           <span>Sign Out</span>
         </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 };

@@ -94,33 +94,7 @@ export const initialDraftState: HostListingDraft = {
     bathrooms: 2,
   },
   amenities: [],
-  photos: [
-    {
-      url: 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=1200&q=80',
-      isCover: true,
-      orderIndex: 0,
-    },
-    {
-      url: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=800&q=80',
-      isCover: false,
-      orderIndex: 1,
-    },
-    {
-      url: 'https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=800&q=80',
-      isCover: false,
-      orderIndex: 2,
-    },
-    {
-      url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80',
-      isCover: false,
-      orderIndex: 3,
-    },
-    {
-      url: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=800&q=80',
-      isCover: false,
-      orderIndex: 4,
-    },
-  ],
+  photos: [],
   title: '',
   description: '',
   highlights: [],

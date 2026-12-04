@@ -98,6 +98,7 @@ export class UpdateProfileDto {
   showTravelStamps?: boolean;
 
   @IsOptional()
+  @IsArray()
   travelStamps?: any;
 
   @IsOptional()

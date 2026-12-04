@@ -7,13 +7,13 @@ import {
   Plus,
   Minus,
   Check,
-  Trash2,
   Sparkles,
   CalendarCheck,
   Zap,
   ChevronDown,
 } from 'lucide-react';
 import { HostListingDraft } from './wizard-types';
+import { StepPhotosUpload } from './StepPhotosUpload';
 import { CountrySelect } from '../common/CountrySelect';
 import { CountryOption, DEFAULT_COUNTRY } from '@/lib/countries';
 import { ExperienceStaysLoader } from '../common/ExperienceStaysLoader';
@@ -297,10 +297,15 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
             <video
               ref={videoRef}
               src="/animations/step-1-animation.mp4"
-              autoPlay
+              autoPlay={typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches}
               muted
               playsInline
-              onLoadedData={() => setIsVideoReady(true)}
+              onLoadedData={(e) => {
+                setIsVideoReady(true);
+                if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                  e.currentTarget.pause();
+                }
+              }}
               onCanPlay={() => setIsVideoReady(true)}
               className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${
                 isVideoReady ? 'opacity-100' : 'opacity-0'
@@ -858,86 +863,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
         </div>
       )}
 
-      {/* ================= STEP 10: PHOTOS GALLERY (Image 8 Parity) ================= */}
+      {/* ================= STEP 10: PHOTOS GALLERY ================= */}
       {currentStep === 10 && (
-        <div className="w-full max-w-2xl animate-fade-in text-left py-2 sm:py-4 pb-16 sm:pb-24 flex flex-col">
-          <h2 className="text-2xl sm:text-3xl md:text-[34px] font-semibold text-neutral-900 tracking-tight">
-            Add some photos of your {draft.category ? draft.category.toLowerCase() : 'house'}
-          </h2>
-          <p className="text-sm sm:text-base text-neutral-500 mt-2 font-normal">
-            You&apos;ll need at least 5 photos to get started. ({draft.photos.length} added)
-          </p>
-
-          <div className="mt-8 space-y-4">
-            {/* Cover Photo Slot */}
-            {draft.photos.length > 0 && draft.photos[0] && (
-              <div className="relative rounded-3xl overflow-hidden border-2 border-neutral-900 aspect-video shadow-md group">
-                <Image
-                  src={draft.photos[0].url}
-                  alt="Cover Photo"
-                  fill
-                  className="object-cover"
-                />
-                <div className="absolute top-4 left-4 bg-white/95 px-3 py-1 rounded-full text-xs font-extrabold text-neutral-900 shadow">
-                  Cover Photo
-                </div>
-                <button
-                  type="button"
-                  onClick={() => updateDraft({ photos: draft.photos.slice(1) })}
-                  className="absolute top-4 right-4 p-2 rounded-full bg-black/60 text-white hover:bg-black transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            {/* Grid of Remaining Photos */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {draft.photos.slice(1).map((p, idx) => (
-                <div
-                  key={idx}
-                  className="relative rounded-2xl overflow-hidden border border-neutral-200 aspect-video group"
-                >
-                  <Image src={p.url} alt={`Photo ${idx + 2}`} fill className="object-cover" />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateDraft({ photos: draft.photos.filter((_, i) => i !== idx + 1) })
-                    }
-                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white hover:bg-black opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-
-              {/* Add Photo Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  const sampleUrls = [
-                    'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80',
-                    'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=800&q=80',
-                    'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=800&q=80',
-                  ];
-                  const randomUrl: string =
-                    sampleUrls[Math.floor(Math.random() * sampleUrls.length)] ??
-                    'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80';
-                  updateDraft({
-                    photos: [
-                      ...draft.photos,
-                      { url: randomUrl, isCover: false, orderIndex: draft.photos.length },
-                    ],
-                  });
-                }}
-                className="rounded-2xl border-2 border-dashed border-neutral-300 hover:border-neutral-900 p-4 aspect-video flex flex-col items-center justify-center text-neutral-500 hover:text-neutral-900 transition-colors cursor-pointer"
-              >
-                <Plus className="w-6 h-6 mb-1" />
-                <span className="text-xs font-semibold">Add more</span>
-              </button>
-            </div>
-          </div>
-        </div>
+        <StepPhotosUpload
+          category={draft.category}
+          photos={draft.photos}
+          onChange={(photos) => updateDraft({ photos })}
+        />
       )}
 
       {/* ================= STEP 11: TITLE (Image 8 Parity) ================= */}
@@ -1184,10 +1116,10 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               <span className="text-xs sm:text-sm font-normal text-neutral-600">Weekend adjustment</span>
               <div className="mt-1 flex items-center justify-between w-full">
                 <span className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
-                  +{draft.weekendSurchargeRate || 10}%
+                  +{draft.weekendSurchargeRate ?? 10}%
                 </span>
                 <span className="text-xs sm:text-sm text-neutral-500 font-normal">
-                  ₹{Math.round((draft.basePrice || 2034) * (1 + (draft.weekendSurchargeRate || 10) / 100)).toLocaleString('en-IN')} for Fri and Sat
+                  ₹{Math.round((draft.basePrice || 2034) * (1 + (draft.weekendSurchargeRate ?? 10) / 100)).toLocaleString('en-IN')} for Fri and Sat
                 </span>
               </div>
             </button>
@@ -1218,7 +1150,7 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
             isOpen={isWeekendModalOpen}
             onClose={() => setIsWeekendModalOpen(false)}
             basePrice={draft.basePrice || 2034}
-            currentRate={draft.weekendSurchargeRate || 10}
+            currentRate={draft.weekendSurchargeRate ?? 10}
             onSaveRate={(newRate) => updateDraft({ weekendSurchargeRate: newRate, hasWeekendSurcharge: true })}
             onOpenSimilarModal={onOpenSimilarModal}
           />
@@ -1556,11 +1488,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               />
               <input
                 type="text"
+                inputMode="numeric"
+                maxLength={6}
                 placeholder="PIN code"
-                defaultValue={draft.residentialAddress ? draft.residentialAddress.split('; ')[6] : ''}
+                value={draft.residentialAddress ? (draft.residentialAddress.split('; ')[6] ?? '') : ''}
                 onChange={(e) => {
                   const parts = draft.residentialAddress ? draft.residentialAddress.split('; ') : [];
-                  parts[6] = e.target.value;
+                  parts[6] = e.target.value.replace(/\D/g, '').slice(0, 6);
                   updateDraft({ residentialAddress: parts.join('; ') });
                 }}
                 className="w-full p-4 text-sm sm:text-base text-neutral-900 placeholder:text-neutral-500 focus:outline-none bg-transparent"
@@ -1637,14 +1571,15 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               </span>
               <input
                 type="tel"
-                maxLength={12}
+                inputMode="numeric"
+                maxLength={10}
                 placeholder="9876543210"
                 value={draft.applicant.phone}
                 onChange={(e) =>
                   updateDraft({
                     applicant: {
                       ...draft.applicant,
-                      phone: e.target.value.replace(/\D/g, '').slice(0, 12),
+                      phone: e.target.value.replace(/\D/g, '').slice(0, 10),
                     },
                   })
                 }

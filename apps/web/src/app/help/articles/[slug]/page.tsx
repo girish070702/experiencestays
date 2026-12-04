@@ -45,25 +45,38 @@ export default function ArticleReaderPage() {
 
   useEffect(() => {
     if (!slug) return;
+    let isCurrent = true;
+    const controller = new AbortController();
 
     const fetchArticle = async () => {
       setIsLoading(true);
       setErrorMsg(null);
       try {
-        const res = await fetch(`${apiUrl}/help/articles/${slug}`);
+        const res = await fetch(`${apiUrl}/help/articles/${slug}`, {
+          signal: controller.signal,
+        });
         const json = await res.json();
         if (!res.ok) {
           throw new Error(json.message || 'Help article not found.');
         }
-        setArticle(json.data);
+        if (isCurrent) {
+          setArticle(json.data);
+        }
       } catch (err: any) {
+        if (err?.name === 'AbortError' || !isCurrent) return;
         setErrorMsg(err.message || 'Unable to load article.');
       } finally {
-        setIsLoading(false);
+        if (isCurrent) {
+          setIsLoading(false);
+        }
       }
     };
 
     fetchArticle();
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
   }, [slug]);
 
   const categoryLabelMap: Record<string, string> = {
@@ -168,6 +181,7 @@ export default function ArticleReaderPage() {
                 alt={article.title}
                 fill
                 priority
+                unoptimized
                 className="object-cover"
               />
             </div>

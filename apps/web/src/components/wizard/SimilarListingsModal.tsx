@@ -27,21 +27,8 @@ export const SimilarListingsModal: React.FC<SimilarListingsModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Real benchmark pins matching Image 12 positions & prices
-  const benchmarkPins = [
-    { id: 1, price: 2866, top: '18%', left: '53%' },
-    { id: 2, price: 3421, top: '25%', left: '53%' },
-    { id: 3, price: 2126, top: '29%', left: '52%' },
-    { id: 4, price: 2034, top: '32%', left: '53%' },
-    { id: 5, price: 2592, top: '35%', left: '55%' },
-    { id: 6, price: 2034, top: '39%', left: '53%' },
-    { id: 7, price: 2497, top: '40%', left: '58%' },
-    { id: 8, price: 2866, top: '43%', left: '54%' },
-    { id: 9, price: 2126, top: '56%', left: '50%' },
-    { id: 10, price: 2312, top: '75%', left: '48%' },
-    { id: 11, price: 1804, top: '80%', left: '35%' },
-    { id: 12, price: 2219, top: '78%', left: '18%' },
-  ];
+  // Live nearby benchmark pins will be populated from the market-comparison API
+  const benchmarkPins: Array<{ id: string | number; price: number; top: string; left: string }> = [];
 
   const currentYear = new Date().getFullYear();
   const nextYear = currentYear + 1;
@@ -131,12 +118,14 @@ export const SimilarListingsModal: React.FC<SimilarListingsModalProps> = ({
           <div className="mt-6 pt-5 border-t border-neutral-100">
             <h4 className="text-base sm:text-lg font-semibold text-neutral-900">Booked listings</h4>
             <p className="text-xs sm:text-sm text-neutral-600 mt-1.5 leading-relaxed font-normal">
-              Most listings with reservations during these dates were an average of ₹1,017 &ndash; ₹3,502 per night.
+              {benchmarkPins.length > 0
+                ? 'Comparison prices are based on verified local stays booked for similar dates.'
+                : 'Live local booking comparison data is not available for this address yet.'}
             </p>
             <button
               type="button"
               onClick={() => {
-                alert('Experience Stays benchmark pricing is computed from verified local booked stays.');
+                alert('Experience Stays benchmark pricing is computed from verified local booked stays when available.');
               }}
               className="underline font-semibold text-neutral-900 text-xs sm:text-sm mt-3.5 inline-block cursor-pointer hover:text-black text-left"
             >
