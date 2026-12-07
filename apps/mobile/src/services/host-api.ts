@@ -181,3 +181,28 @@ export async function fetchPublicExploreListings(
   const json = await res.json().catch(() => ({}));
   return Array.isArray(json?.data) ? (json.data as RemoteHostListing[]) : [];
 }
+
+export async function verifyHostPhoneOnBackend(phone: string): Promise<void> {
+  const token = await getAccessToken();
+  if (!token) return;
+  await fetch(`${API_BASE_URL}/users/profile/verify-phone`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ phone }),
+  });
+}
+
+export async function verifyHostIdentityOnBackend(): Promise<void> {
+  const token = await getAccessToken();
+  if (!token) return;
+  await fetch(`${API_BASE_URL}/users/profile/verify-identity`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}

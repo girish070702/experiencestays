@@ -526,6 +526,7 @@ export class AuthService {
       roles: u.roles.map((r) => r.role.name),
       isEmailVerified: u.isEmailVerified,
       isPhoneVerified: u.isPhoneVerified,
+      isIdentityVerified: u.isIdentityVerified,
       deletedAt: u.deletedAt,
       createdAt: u.createdAt,
     }));
@@ -783,6 +784,7 @@ export class AuthService {
       roles: user.roles.map((ur: any) => ur.role.name as RoleType),
       isEmailVerified: Boolean(user.isEmailVerified),
       isPhoneVerified: Boolean(user.isPhoneVerified),
+      isIdentityVerified: Boolean(user.isIdentityVerified),
     };
   }
 

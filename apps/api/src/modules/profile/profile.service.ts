@@ -83,4 +83,33 @@ export class ProfileService {
 
     return updated;
   }
+
+  async verifyMyPhone(userId: string, phone: string) {
+    const cleanPhone = phone.trim();
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        phone: cleanPhone,
+        isPhoneVerified: true,
+      },
+      select: {
+        id: true,
+        phone: true,
+        isPhoneVerified: true,
+      },
+    });
+  }
+
+  async verifyMyIdentity(userId: string) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        isIdentityVerified: true,
+      },
+      select: {
+        id: true,
+        isIdentityVerified: true,
+      },
+    });
+  }
 }

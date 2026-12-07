@@ -171,9 +171,9 @@ export const WizardStep19Regulatory: React.FC<WizardStep19RegulatoryProps> = ({
           style={{ flex: 1, fontSize: 14, color: COLORS.textPrimary }}
           placeholder="9876543210"
           value={applicantPhone}
-          onChangeText={(v) => setApplicantPhone(v.replace(/\D/g, '').slice(0, 10))}
+          onChangeText={(v) => setApplicantPhone(v.replace(/\D/g, '').slice(0, 15))}
           keyboardType="number-pad"
-          maxLength={10}
+          maxLength={15}
           placeholderTextColor={COLORS.textMuted}
         />
       </View>

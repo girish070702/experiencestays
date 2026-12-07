@@ -75,23 +75,32 @@ export async function uploadMediaImages(
     throw new Error('Your session has expired. Please log in again to upload photos.');
   }
 
-  let res = await sendUploadRequest(apiUrl, folder, files, token);
+  const MAX_FILES_PER_REQUEST = 15;
+  const uploadedItems: UploadedMediaItem[] = [];
 
-  if (res.status === 401) {
-    const freshToken = await refreshAccessToken(apiUrl);
-    if (freshToken) {
-      res = await sendUploadRequest(apiUrl, folder, files, freshToken);
-    } else {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('currentUser');
-      throw new Error('Your session has expired. Please log in again to upload photos.');
+  for (let i = 0; i < files.length; i += MAX_FILES_PER_REQUEST) {
+    const chunk = files.slice(i, i + MAX_FILES_PER_REQUEST);
+    let res = await sendUploadRequest(apiUrl, folder, chunk, token);
+
+    if (res.status === 401) {
+      const freshToken = await refreshAccessToken(apiUrl);
+      if (freshToken) {
+        token = freshToken;
+        res = await sendUploadRequest(apiUrl, folder, chunk, freshToken);
+      } else {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('currentUser');
+        throw new Error('Your session has expired. Please log in again to upload photos.');
+      }
     }
+
+    const payload = await res.json().catch(() => null);
+    if (!res.ok || !payload?.success || !Array.isArray(payload?.data?.items)) {
+      throw new Error(payload?.message || 'Failed to upload images. Please try again.');
+    }
+
+    uploadedItems.push(...(payload.data.items as UploadedMediaItem[]));
   }
 
-  const payload = await res.json().catch(() => null);
-  if (!res.ok || !payload?.success || !Array.isArray(payload?.data?.items)) {
-    throw new Error(payload?.message || 'Failed to upload images. Please try again.');
-  }
-
-  return payload.data.items as UploadedMediaItem[];
+  return uploadedItems;
 }

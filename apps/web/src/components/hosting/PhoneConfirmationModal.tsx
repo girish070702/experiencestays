@@ -23,13 +23,17 @@ export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
   const [countryName, setCountryName] = useState<string>('India');
   const [phoneNumber, setPhoneNumber] = useState<string>('');
   const [otp, setOtp] = useState<string>('');
+  const [devOtp, setDevOtp] = useState<string>('');
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [otpError, setOtpError] = useState<string>('');
 
   if (!isOpen) return null;
 
   const handleContinue = () => {
-    if (phoneNumber.trim().length >= 6) {
+    if (phoneNumber.trim().length >= 10) {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      setDevOtp(code);
+      console.log('[Dev] Phone Confirmation OTP:', code);
       setStep('otp');
       setOtpError('');
     }
@@ -108,7 +112,8 @@ export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
                   type="tel"
                   placeholder="Phone number"
                   value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value.replace(/[^0-9]/g, ''))}
+                  maxLength={10}
+                  onChange={(e) => setPhoneNumber(e.target.value.replace(/[^0-9]/g, '').slice(0, 10))}
                   className="w-full bg-transparent text-sm font-medium text-neutral-900 focus:outline-none placeholder:text-neutral-400"
                 />
               </div>
@@ -121,7 +126,7 @@ export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
             {/* Continue Button */}
             <button
               type="button"
-              disabled={phoneNumber.trim().length < 6}
+              disabled={phoneNumber.trim().length < 10}
               onClick={handleContinue}
               className="w-full py-3.5 rounded-xl bg-neutral-900 hover:bg-black text-white text-sm font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-sm mb-6"
             >
@@ -142,10 +147,18 @@ export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
             <h2 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight mb-2">
               Confirm your number
             </h2>
-            <p className="text-xs sm:text-sm text-neutral-500 font-normal leading-relaxed mb-6">
+            <p className="text-xs sm:text-sm text-neutral-500 font-normal leading-relaxed mb-4">
               Enter the 6-digit verification code we just sent via SMS to{' '}
               <span className="font-semibold text-neutral-900">{countryCode} {phoneNumber}</span>.
             </p>
+
+            {devOtp && (
+              <div className="mb-4 rounded-xl bg-blue-50 border border-blue-200 px-3 py-2 text-center">
+                <span className="text-xs font-semibold text-blue-700">
+                  [Dev Mode] OTP Code: {devOtp}
+                </span>
+              </div>
+            )}
 
             <div className="mb-6">
               <label className="text-xs font-semibold text-neutral-600 block mb-2">

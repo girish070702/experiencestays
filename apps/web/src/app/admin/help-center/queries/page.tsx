@@ -374,7 +374,22 @@ export default function AdminQueriesDeskPage() {
                     </tr>
                   )}
 
-                  {!isLoading && filteredQueries.length === 0 && (
+                  {!isLoading && fetchError && (
+                    <tr>
+                      <td colSpan={7} className="px-5 py-12 text-center text-red-600">
+                        <p className="font-medium">{fetchError}</p>
+                        <button
+                          type="button"
+                          onClick={fetchQueries}
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+
+                  {!isLoading && !fetchError && filteredQueries.length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-5 py-12 text-center text-neutral-400">
                         <Inbox className="w-8 h-8 mx-auto mb-2 text-neutral-300" />
@@ -384,6 +399,7 @@ export default function AdminQueriesDeskPage() {
                   )}
 
                   {!isLoading &&
+                    !fetchError &&
                     filteredQueries.map((item) => (
                       <tr key={item.id} className="hover:bg-neutral-50/60 transition-colors">
                         {/* Reference Number */}

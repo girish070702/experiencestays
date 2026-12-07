@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import '../styles/globals.css';
+import { SessionBootstrap } from '@/components/common/SessionBootstrap';
 
 export const metadata: Metadata = {
   title: 'Experience Stays — Premium Accommodation & Stay Management',
@@ -30,6 +31,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full">
       <body className="h-full flex flex-col font-sans text-neutral-900 bg-white antialiased">
+        <SessionBootstrap />
         {children}
       </body>
     </html>

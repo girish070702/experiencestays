@@ -45,4 +45,33 @@ export class ProfileController {
       data,
     };
   }
+
+  @Put('verify-phone')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async verifyMyPhone(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body('phone') phone: string,
+  ) {
+    const data = await this.profileService.verifyMyPhone(user.id, phone || '');
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Phone number verified successfully',
+      data,
+    };
+  }
+
+  @Put('verify-identity')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async verifyMyIdentity(@CurrentUser() user: AuthenticatedUser) {
+    const data = await this.profileService.verifyMyIdentity(user.id);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Identity verified successfully',
+      data,
+    };
+  }
 }

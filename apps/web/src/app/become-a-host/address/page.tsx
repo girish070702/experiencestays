@@ -9,6 +9,7 @@ import { BecomeAHostHeroShowcase } from '../../../components/host/BecomeAHostHer
 import { Search } from 'lucide-react';
 import {
   generateListingId,
+  getDraftStorageKey,
   saveListingDraft,
   initialDraftState,
 } from '../../../components/wizard/wizard-types';
@@ -19,15 +20,48 @@ export default function BecomeAHostAddressPage() {
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [selectedAddress, setSelectedAddress] = useState('');
 
-  // Authentication Guard: Unauthenticated users must log in before accessing host wizard
+  // Authentication & Existing Host Guard
   useEffect(() => {
-    const storedUser = localStorage.getItem('currentUser');
-    const token = localStorage.getItem('accessToken');
-    if (!storedUser || !token) {
-      router.replace('/login?redirect_url=/become-a-host/address');
-      return;
-    }
-    setIsAuthChecking(false);
+    let isCurrent = true;
+    const checkHostStatus = async () => {
+      const storedUser = localStorage.getItem('currentUser');
+      const token = localStorage.getItem('accessToken');
+      if (!storedUser || !token) {
+        router.replace('/login?redirect_url=/become-a-host/address');
+        return;
+      }
+
+      const isAddingNew =
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('new') === '1';
+
+      if (!isAddingNew) {
+        try {
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+          const res = await fetch(`${apiUrl}/host-applications/my-listings`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) {
+            const json = await res.json().catch(() => ({}));
+            if (Array.isArray(json?.data) && json.data.length > 0) {
+              router.replace('/hosting/listings');
+              return;
+            }
+          }
+        } catch {
+          // Proceed to wizard if check fails
+        }
+      }
+
+      if (isCurrent) {
+        setIsAuthChecking(false);
+      }
+    };
+
+    checkHostStatus();
+    return () => {
+      isCurrent = false;
+    };
   }, [router]);
 
   if (isAuthChecking) {
@@ -54,8 +88,8 @@ export default function BecomeAHostAddressPage() {
 
     // Verify draft was persisted before navigating
     try {
-      const persisted = localStorage.getItem(`es_listing_draft_${newListingId}`) || localStorage.getItem(`listing_draft_${newListingId}`);
-      if (!persisted && typeof window !== 'undefined' && !window.localStorage) {
+      const persisted = localStorage.getItem(getDraftStorageKey(newListingId));
+      if (!persisted) {
         alert('Unable to save your listing draft. Please enable browser storage and try again.');
         return;
       }

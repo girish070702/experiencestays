@@ -17,8 +17,12 @@ import {
   MobileHostVerification,
   RemoteHostListing,
   saveHostVerification,
+  verifyHostPhoneOnBackend,
+  verifyHostIdentityOnBackend,
 } from '../services/host-api';
 import { ExperienceStaysLoader } from '../components/ExperienceStaysLoader';
+import { StepsToPublishModal } from '../components/hosting/StepsToPublishModal';
+import { IdentityVerificationModal } from '../components/hosting/IdentityVerificationModal';
 import { COLORS, sharedStyles } from '../theme/tokens';
 
 interface HostListingsScreenProps {
@@ -60,9 +64,9 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
     loadData();
   }, [loadData]);
 
-  const handleConfirmPhone = async () => {
-    const clean = phoneInput.replace(/[^0-9]/g, '').slice(0, 10);
-    if (clean.length !== 10) return;
+  const handleConfirmPhone = async (fullPhone: string) => {
+    const clean = fullPhone.replace(/[^0-9+ ]/g, '').trim();
+    if (clean.length < 6) return;
     const next: MobileHostVerification = {
       ...verification,
       phoneConfirmed: true,
@@ -70,17 +74,18 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
     };
     setVerification(next);
     await saveHostVerification(userKey, next);
+    await verifyHostPhoneOnBackend(clean);
     setShowPhoneModal(false);
   };
 
   const handleVerifyIdentity = async () => {
-    if (idNumber.trim().length < 4) return;
     const next: MobileHostVerification = {
       ...verification,
       identityVerified: true,
     };
     setVerification(next);
     await saveHostVerification(userKey, next);
+    await verifyHostIdentityOnBackend();
     setShowIdentityModal(false);
   };
 
@@ -318,67 +323,23 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
         })}
       </ScrollView>
 
-      {/* Phone Confirmation Modal */}
-      <Modal visible={showPhoneModal} transparent animationType="slide">
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22 }}>
-            <TouchableOpacity onPress={() => setShowPhoneModal(false)} style={{ marginBottom: 10 }}>
-              <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-            </TouchableOpacity>
-            <Text style={{ fontSize: 22, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 6 }}>
-              Confirm your phone number
-            </Text>
-            <Text style={{ fontSize: 13, color: COLORS.textSecondary, marginBottom: 16 }}>
-              Enter your 10-digit mobile number so guests and Experience Stays can reach you.
-            </Text>
-            <TextInput
-              style={[sharedStyles.input, { borderRadius: 12 }]}
-              value={phoneInput}
-              onChangeText={(v) => setPhoneInput(v.replace(/[^0-9]/g, '').slice(0, 10))}
-              keyboardType="number-pad"
-              maxLength={10}
-              placeholder="9876543210"
-              placeholderTextColor={COLORS.textMuted}
-            />
-            <TouchableOpacity
-              onPress={handleConfirmPhone}
-              style={[sharedStyles.primaryBtn, { backgroundColor: '#171717', borderRadius: 12 }]}
-            >
-              <Text style={sharedStyles.primaryBtnText}>Confirm phone</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      {/* Steps to Publish & Phone Confirmation Modal (Web Parity) */}
+      <StepsToPublishModal
+        visible={showPhoneModal}
+        onClose={() => setShowPhoneModal(false)}
+        listingTitle="Your listing"
+        isPhoneConfirmed={verification.phoneConfirmed}
+        isIdentityVerified={verification.identityVerified}
+        onConfirmPhoneSuccess={handleConfirmPhone}
+        onStartIdentityVerification={() => setShowIdentityModal(true)}
+      />
 
-      {/* Identity Verification Modal */}
-      <Modal visible={showIdentityModal} transparent animationType="slide">
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22 }}>
-            <TouchableOpacity onPress={() => setShowIdentityModal(false)} style={{ marginBottom: 10 }}>
-              <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-            </TouchableOpacity>
-            <Text style={{ fontSize: 22, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 6 }}>
-              Verify your identity
-            </Text>
-            <Text style={{ fontSize: 13, color: COLORS.textSecondary, marginBottom: 16 }}>
-              Enter the last 4 digits of your Government ID (Aadhaar / PAN / Passport) to complete host verification.
-            </Text>
-            <TextInput
-              style={[sharedStyles.input, { borderRadius: 12 }]}
-              value={idNumber}
-              onChangeText={setIdNumber}
-              placeholder="Last 4+ characters of ID"
-              placeholderTextColor={COLORS.textMuted}
-            />
-            <TouchableOpacity
-              onPress={handleVerifyIdentity}
-              style={[sharedStyles.primaryBtn, { backgroundColor: '#E51D53', borderRadius: 12 }]}
-            >
-              <Text style={sharedStyles.primaryBtnText}>Complete verification</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      {/* Identity Verification Modal (Web Parity) */}
+      <IdentityVerificationModal
+        visible={showIdentityModal}
+        onClose={() => setShowIdentityModal(false)}
+        onSuccess={handleVerifyIdentity}
+      />
     </View>
   );
 };

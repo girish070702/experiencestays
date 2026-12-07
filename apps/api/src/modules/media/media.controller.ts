@@ -61,10 +61,29 @@ export class MediaController {
 
     const publicApiBaseUrl = this.resolvePublicApiBaseUrl(req);
 
-    const items = await Promise.all(
+    const results = await Promise.allSettled(
       files.map((file) =>
         this.storageProvider.uploadPublicImage(file, folder, publicApiBaseUrl),
       ),
+    );
+
+    const rejected = results.find(
+      (r): r is PromiseRejectedResult => r.status === 'rejected',
+    );
+    if (rejected) {
+      await Promise.all(
+        results
+          .filter(
+            (r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof this.storageProvider.uploadPublicImage>>> =>
+              r.status === 'fulfilled',
+          )
+          .map((r) => this.storageProvider.deleteFile?.(r.value.key)),
+      );
+      throw rejected.reason;
+    }
+
+    const items = results.map(
+      (r) => (r as PromiseFulfilledResult<Awaited<ReturnType<typeof this.storageProvider.uploadPublicImage>>>).value,
     );
 
     return {

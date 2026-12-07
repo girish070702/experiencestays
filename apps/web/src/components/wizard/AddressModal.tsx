@@ -669,7 +669,7 @@ export const AddressModal: React.FC<AddressModalProps> = ({
 
       {/* ================= CONFIRMATION POPUP MODAL (Compact & Well-Proportioned) ================= */}
       {showConfirmPopup && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in">
           <div className="bg-white rounded-[28px] sm:rounded-[32px] max-w-md sm:max-w-[480px] w-full p-6 sm:p-7 shadow-2xl border border-neutral-100 flex flex-col items-center text-center relative animate-fade-in">
             {/* Top Close X */}
             <button

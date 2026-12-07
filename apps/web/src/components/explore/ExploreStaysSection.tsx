@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Search, MapPin, Sparkles, RefreshCw } from 'lucide-react';
 import { PublicExploreListing, PublicListingDetailModal } from './PublicListingDetailModal';
 
@@ -120,11 +121,12 @@ export const ExploreStaysSection: React.FC = () => {
             const cover = item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url;
             const priceRupees = Math.round(item.basePriceRupees || (item.basePricePaise || 0) / 100);
             return (
-              <button
+              <Link
                 key={item.id}
-                type="button"
-                onClick={() => setActiveListing(item)}
-                className="group text-left cursor-pointer focus:outline-none"
+                href={`/rooms/${item.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 rounded-2xl block"
               >
                 <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200/80">
                   {cover ? (
@@ -159,7 +161,7 @@ export const ExploreStaysSection: React.FC = () => {
                     <span className="font-normal text-neutral-500 text-sm">night</span>
                   </p>
                 </div>
-              </button>
+              </Link>
             );
           })}
         </div>

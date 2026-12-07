@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { WizardHeader } from '../../../../components/wizard/WizardHeader';
 import { WizardFooter } from '../../../../components/wizard/WizardFooter';
+import { refreshAccessToken } from '@/lib/auth-session';
 import { WizardStepRenderer } from '../../../../components/wizard/WizardStepRenderer';
 import { CelebrationModal } from '../../../../components/wizard/CelebrationModal';
 import { SimilarListingsModal } from '../../../../components/wizard/SimilarListingsModal';
@@ -36,6 +37,7 @@ export default function BecomeAHostDynamicStepPage({
   // Modals
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [isSimilarModalOpen, setIsSimilarModalOpen] = useState(false);
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [celebrationData, setCelebrationData] = useState<{
     isOpen: boolean;
     applicationNumber: string;
@@ -139,7 +141,8 @@ export default function BecomeAHostDynamicStepPage({
           Boolean(draft.residentialAddress.trim()) &&
           Boolean(draft.applicant.name.trim()) &&
           Boolean(draft.applicant.email.trim()) &&
-          draft.applicant.phone.length === 10
+          draft.applicant.phone.length === 10 &&
+          ((draft.applicant as any).alternatePhone || '').length === 10
         );
       default:
         return true;
@@ -159,7 +162,7 @@ export default function BecomeAHostDynamicStepPage({
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } else {
-      handleSubmit();
+      setIsConfirmModalOpen(true);
     }
   };
 
@@ -212,7 +215,16 @@ export default function BecomeAHostDynamicStepPage({
       weekendSurchargeRate: 6,
       discounts: draft.discounts,
       safetyDisclosures: draft.safety,
-      residentialAddress: draft.residentialAddress,
+      residentialAddress:
+        typeof draft.residentialAddress === 'string'
+          ? {
+              streetAddress: draft.residentialAddress.trim() || draft.address.formattedAddress || 'N/A',
+              city: draft.address.city || 'Jaipur',
+              state: draft.address.state || 'Rajasthan',
+              pinCode: draft.address.postalCode || '302001',
+              country: 'India',
+            }
+          : draft.residentialAddress,
       isBusinessEntity: draft.isBusinessEntity,
       applicantName: draft.applicant.name,
       applicantEmail: draft.applicant.email,
@@ -227,14 +239,25 @@ export default function BecomeAHostDynamicStepPage({
         throw new Error('Please sign in to submit your host application.');
       }
 
-      const res = await fetch(`${apiUrl}/host-applications/submit`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
+      const sendSubmit = (bearerToken: string) =>
+        fetch(`${apiUrl}/host-applications/submit`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${bearerToken}`,
+          },
+          body: JSON.stringify(payload),
+        });
+
+      let res = await sendSubmit(token);
+      if (res.status === 401) {
+        const freshToken = await refreshAccessToken();
+        if (freshToken) {
+          res = await sendSubmit(freshToken);
+        } else {
+          throw new Error('Your session expired. Please sign in again and retry.');
+        }
+      }
 
       const data = await res.json();
       if (!res.ok) {
@@ -282,7 +305,7 @@ export default function BecomeAHostDynamicStepPage({
       }
       router.push('/hosting/listings');
     } catch (err: any) {
-      alert(err?.message || 'Unable to submit listing. Please check your details and try again.');
+      setSubmitError(err?.message || 'Unable to submit listing. Please check your details and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -355,6 +378,38 @@ export default function BecomeAHostDynamicStepPage({
         propertyTitle={draft.title || 'Experience Stays Listing'}
         applicantEmail={draft.applicant.email || 'your-email@domain.com'}
       />
+      {/* Confirmation Modal before Final Listing Submission */}
+      {isConfirmModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-neutral-100">
+            <h3 className="text-xl font-bold text-neutral-900">Confirm &amp; submit listing</h3>
+            <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+              Please confirm that your property details, pricing, and both contact phone numbers are accurate. By agreeing, your listing will be submitted for review.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsConfirmModalOpen(false)}
+                disabled={isSubmitting}
+                className="px-4 py-2.5 rounded-xl border border-neutral-300 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsConfirmModalOpen(false);
+                  handleSubmit();
+                }}
+                disabled={isSubmitting}
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {isSubmitting ? 'Submitting...' : 'Agree & Submit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

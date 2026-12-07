@@ -12,10 +12,14 @@ const nextConfig = {
         protocol: 'https',
         hostname: 'official.experiencestays.in',
       },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-      },
+      ...(process.env.NODE_ENV !== 'production'
+        ? [
+            {
+              protocol: 'http',
+              hostname: 'localhost',
+            },
+          ]
+        : []),
     ],
   },
   headers: async () => [

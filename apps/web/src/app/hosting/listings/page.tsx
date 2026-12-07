@@ -8,6 +8,7 @@ import { Phone, Plus, LayoutGrid, Menu, ArrowRight, Check } from 'lucide-react';
 import { StepsToPublishDrawer } from '@/components/hosting/StepsToPublishDrawer';
 import { PhoneConfirmationModal } from '@/components/hosting/PhoneConfirmationModal';
 import { IdentityVerificationModal } from '@/components/hosting/IdentityVerificationModal';
+import { refreshAccessToken } from '@/lib/auth-session';
 import { ExperienceStaysLoader } from '@/components/common/ExperienceStaysLoader';
 
 interface SavedListing {
@@ -32,6 +33,7 @@ export default function HostListingsPage() {
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [listing, setListing] = useState<SavedListing | null>(null);
   const [listings, setListings] = useState<SavedListing[]>([]);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState<boolean>(false);
@@ -80,12 +82,24 @@ export default function HostListingsPage() {
         setIsPhoneConfirmed(true);
       }
       const idSaved = localStorage.getItem(idKey);
-      if (idSaved === 'true') {
+      if (Boolean((user as { isIdentityVerified?: boolean } | null)?.isIdentityVerified) || idSaved === 'true') {
         setIsIdentityVerified(true);
       }
     } catch {
       // Ignore storage errors
     }
+
+    // Sync live verification status from backend DB (/api/v1/auth/me)
+    fetch('/api/v1/auth/me', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const liveUser = json?.data;
+        if (liveUser?.isPhoneVerified) setIsPhoneConfirmed(true);
+        if (liveUser?.isIdentityVerified) setIsIdentityVerified(true);
+      })
+      .catch(() => {
+        // Ignore network errors
+      });
 
     // 2. Strict User-Scoped Listing Isolation: Load ONLY this user's listing
     try {
@@ -121,13 +135,23 @@ export default function HostListingsPage() {
 
     // 3. Hydrate live listings & approval statuses from Backend API
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-    const token = localStorage.getItem('accessToken');
-    fetch(`${apiUrl}/host-applications/my-listings`, {
-      credentials: 'include',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
+    const fetchMyListings = async () => {
+      try {
+        let token = localStorage.getItem('accessToken');
+        const doFetch = (bearer: string | null) =>
+          fetch(`${apiUrl}/host-applications/my-listings`, {
+            credentials: 'include',
+            headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+          });
+
+        let res = await doFetch(token);
+        if (res.status === 401) {
+          token = await refreshAccessToken();
+          if (token) {
+            res = await doFetch(token);
+          }
+        }
+        const json = res.ok ? await res.json().catch(() => null) : null;
         const rows = Array.isArray(json?.data) ? json.data : [];
         if (rows.length > 0) {
           const mapped: SavedListing[] = rows.map((r: any) => ({
@@ -144,14 +168,20 @@ export default function HostListingsPage() {
           }));
           setListings(mapped);
           setListing(mapped[0] ?? null);
+          if (userKey) {
+            localStorage.setItem(`experience_stays_created_listing_${userKey}`, JSON.stringify(mapped[0]));
+          }
         } else if (
           !localStorage.getItem(userKey ? `experience_stays_created_listing_${userKey}` : 'experience_stays_created_listing') &&
           !localStorage.getItem('experience_stays_created_listing')
         ) {
           router.push('/become-a-host');
         }
-      })
-      .catch(() => {});
+      } catch {
+        // Ignore network errors and keep local fallback
+      }
+    };
+    fetchMyListings();
   }, [router]);
 
   return (
@@ -244,7 +274,7 @@ export default function HostListingsPage() {
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-6 sm:px-12 py-8 flex flex-col">
         {/* Top Notification Banner: Matching Image 7 & 9 Parity */}
-        {!isIdentityVerified && (
+        {currentUser && !isIdentityVerified && (
           <div
             onClick={() => setIsDrawerOpen(true)}
             className="w-fit mx-auto mb-10 px-4 py-2.5 rounded-2xl bg-white border border-neutral-200 shadow-2xs hover:shadow-sm flex items-center gap-3.5 transition-all cursor-pointer select-none"
@@ -300,7 +330,8 @@ export default function HostListingsPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label="Grid layout"
+              onClick={() => setViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'))}
+              aria-label={viewMode === 'grid' ? 'Switch to list layout' : 'Switch to grid layout'}
               className="w-9 h-9 rounded-full border border-neutral-300 hover:border-neutral-900 flex items-center justify-center text-neutral-700 transition-colors cursor-pointer"
             >
               <svg viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4 text-neutral-700">
@@ -309,7 +340,7 @@ export default function HostListingsPage() {
               </svg>
             </button>
             <Link
-              href="/become-a-host"
+              href="/become-a-host/address?new=1"
               aria-label="Create new listing"
               className="w-9 h-9 rounded-full border border-neutral-300 hover:border-neutral-900 flex items-center justify-center text-neutral-700 transition-colors cursor-pointer"
             >
@@ -319,7 +350,7 @@ export default function HostListingsPage() {
         </div>
 
         {/* Listing Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className={`grid gap-6 ${viewMode === 'list' ? 'grid-cols-1 max-w-2xl' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'}`}>
           {listings.map((item) => {
             const isApproved = item.status === 'APPROVED';
             const isRejected = item.status === 'REJECTED';
@@ -397,8 +428,18 @@ export default function HostListingsPage() {
       <PhoneConfirmationModal
         isOpen={isPhoneModalOpen}
         onClose={() => setIsPhoneModalOpen(false)}
-        onSuccess={(phone) => {
+        onSuccess={async (phone) => {
           setIsPhoneConfirmed(true);
+          try {
+            await fetch('/api/v1/users/profile/verify-phone', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ phone }),
+            });
+          } catch {
+            // Ignore network error; local state updated
+          }
           try {
             const userKey = currentUser?.id || currentUser?.email || currentUser?.phone;
             const phoneKey = userKey
@@ -419,8 +460,17 @@ export default function HostListingsPage() {
       <IdentityVerificationModal
         isOpen={isIdentityModalOpen}
         onClose={() => setIsIdentityModalOpen(false)}
-        onSuccess={() => {
+        onSuccess={async () => {
           setIsIdentityVerified(true);
+          try {
+            await fetch('/api/v1/users/profile/verify-identity', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+            });
+          } catch {
+            // Ignore network error; local state updated
+          }
           try {
             const userKey = currentUser?.id || currentUser?.email || currentUser?.phone;
             const idKey = userKey

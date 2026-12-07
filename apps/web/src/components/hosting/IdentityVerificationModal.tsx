@@ -786,8 +786,10 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
             <div className="flex justify-center mb-10">
               <div className="p-6 rounded-3xl bg-white border border-neutral-200 shadow-md">
                 <img
-                  src="https://api.qrserver.com/v1/create-qr-code/?size=208x208&data=https%3A%2F%2Frunwaybyyogesh.com"
-                  alt="Scan QR code to open https://runwaybyyogesh.com"
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=208x208&data=${encodeURIComponent(
+                    process.env.NEXT_PUBLIC_APP_URL || 'https://experiencestays.in',
+                  )}`}
+                  alt="Scan QR code to open Experience Stays"
                   width={208}
                   height={208}
                   className="w-52 h-52 select-none"

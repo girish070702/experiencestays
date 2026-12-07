@@ -14,6 +14,7 @@ export interface AuthenticatedUser {
   roles: RoleType[];
   isEmailVerified?: boolean;
   isPhoneVerified?: boolean;
+  isIdentityVerified?: boolean;
 }
 
 export interface AuthTokens {

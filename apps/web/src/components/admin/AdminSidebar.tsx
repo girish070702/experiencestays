@@ -86,7 +86,7 @@ export const AdminSidebar: React.FC = () => {
 
       <aside
         className={`fixed md:relative inset-y-0 left-0 w-64 h-screen bg-[#0a0f1d] text-white shrink-0 border-r border-neutral-800 flex flex-col justify-between overflow-hidden z-50 md:z-20 select-none transition-transform duration-200 ${
-          isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+          isMobileOpen ? 'translate-x-0 visible' : '-translate-x-full invisible md:visible md:translate-x-0'
         }`}
       >
       {/* Background Villa Image */}

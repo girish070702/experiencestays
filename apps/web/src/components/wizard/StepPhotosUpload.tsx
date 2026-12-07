@@ -36,7 +36,13 @@ export const StepPhotosUpload: React.FC<StepPhotosUploadProps> = ({
   const handleFilesSelected = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
 
-    const files = Array.from(fileList);
+    const remainingSlots = 10 - photos.length;
+    if (remainingSlots <= 0) {
+      setUploadError('You can upload a maximum of 10 photos.');
+      return;
+    }
+
+    const files = Array.from(fileList).slice(0, remainingSlots);
     setUploadError(null);
     setIsUploading(true);
 
@@ -44,7 +50,7 @@ export const StepPhotosUpload: React.FC<StepPhotosUploadProps> = ({
       const uploaded = await uploadMediaImages(files, 'listings');
       const nextPhotos = normalizePhotoOrder([
         ...photos,
-        ...uploaded.map((item, idx) => ({
+        ...uploaded.slice(0, remainingSlots).map((item, idx) => ({
           url: item.url,
           isCover: photos.length === 0 && idx === 0,
           orderIndex: photos.length + idx,
@@ -162,8 +168,7 @@ export const StepPhotosUpload: React.FC<StepPhotosUploadProps> = ({
                 src={photos[0].url}
                 alt="Cover Photo"
                 fill
-                unoptimized
-                className="object-cover"
+                className="object-contain"
               />
               <div className="absolute top-4 left-4 bg-white/95 px-3 py-1 rounded-full text-xs font-semibold text-neutral-900 shadow-sm">
                 Cover Photo
@@ -191,13 +196,12 @@ export const StepPhotosUpload: React.FC<StepPhotosUploadProps> = ({
                     src={photo.url}
                     alt={`Property photo ${actualIndex + 1}`}
                     fill
-                    unoptimized
-                    className="object-cover"
+                    className="object-contain"
                   />
                   <button
                     type="button"
                     onClick={() => handleSetAsCover(actualIndex)}
-                    className="absolute bottom-2 left-2 px-2.5 py-1 rounded-md bg-white/95 text-[11px] font-semibold text-neutral-900 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-sm"
+                    className="absolute bottom-2 left-2 px-2.5 py-1 rounded-md bg-white/95 text-[11px] font-semibold text-neutral-900 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shadow-sm"
                   >
                     Make cover
                   </button>
@@ -205,7 +209,7 @@ export const StepPhotosUpload: React.FC<StepPhotosUploadProps> = ({
                     type="button"
                     aria-label={`Remove photo ${actualIndex + 1}`}
                     onClick={() => handleRemovePhoto(actualIndex)}
-                    className="absolute top-2 right-2 p-2 rounded-full bg-black/65 text-white hover:bg-black opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
+                    className="absolute top-2 right-2 p-2 rounded-full bg-black/65 text-white hover:bg-black opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -216,7 +220,7 @@ export const StepPhotosUpload: React.FC<StepPhotosUploadProps> = ({
             <button
               type="button"
               onClick={openFilePicker}
-              disabled={isUploading}
+              disabled={isUploading || photos.length >= 10}
               className="rounded-xl border-2 border-dashed border-neutral-300 hover:border-neutral-900 p-4 aspect-video flex flex-col items-center justify-center text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer disabled:opacity-60"
             >
               {isUploading ? (

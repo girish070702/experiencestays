@@ -7,22 +7,28 @@ interface BasePriceModalProps {
   isOpen: boolean;
   onClose: () => void;
   basePrice: number;
-  onSavePrice: (newPrice: number) => void;
+  minPrice?: number;
+  maxPrice?: number;
+  onSavePrice: (newPrice: number, minPrice?: number, maxPrice?: number) => void;
   onOpenSimilarModal: () => void;
 }
 
 /**
  * Base Price Edit Popup (Images 3 & 4 Parity)
- * Real interactive modal for adjusting nightly base price with live fee breakdown.
+ * Real interactive modal for adjusting nightly base price with min/max smart-pricing guardrails.
  */
 export const BasePriceModal: React.FC<BasePriceModalProps> = ({
   isOpen,
   onClose,
   basePrice,
+  minPrice,
+  maxPrice,
   onSavePrice,
   onOpenSimilarModal,
 }) => {
   const [priceInput, setPriceInput] = useState<number>(basePrice || 2034);
+  const [minPriceInput, setMinPriceInput] = useState<number>(minPrice ?? Math.max(500, Math.round((basePrice || 2034) * 0.8)));
+  const [maxPriceInput, setMaxPriceInput] = useState<number>(maxPrice ?? Math.round((basePrice || 2034) * 1.25));
   const [isBreakdownOpen, setIsBreakdownOpen] = useState<boolean>(false);
   const [isEditing, setIsEditing] = useState<boolean>(false);
 
@@ -32,7 +38,9 @@ export const BasePriceModal: React.FC<BasePriceModalProps> = ({
   const hostEarn = Math.max(0, priceInput - hostFee);
 
   const handleDone = () => {
-    onSavePrice(priceInput);
+    const safeMin = Math.max(0, Math.min(minPriceInput, priceInput));
+    const safeMax = Math.max(priceInput, maxPriceInput);
+    onSavePrice(priceInput, safeMin, safeMax);
     onClose();
   };
 
@@ -78,7 +86,10 @@ export const BasePriceModal: React.FC<BasePriceModalProps> = ({
               autoFocus
               onChange={(e) => {
                 const val = parseInt(e.target.value, 10);
-                setPriceInput(isNaN(val) ? 0 : Math.max(0, val));
+                const next = isNaN(val) ? 0 : Math.max(0, val);
+                setPriceInput(next);
+                setMinPriceInput(Math.round(next * 0.8));
+                setMaxPriceInput(Math.round(next * 1.25));
               }}
               className="text-4xl sm:text-5xl font-extrabold text-neutral-900 border-b-2 border-neutral-900 focus:outline-none p-0 w-36 sm:w-44 text-center tracking-tight"
             />
@@ -89,6 +100,36 @@ export const BasePriceModal: React.FC<BasePriceModalProps> = ({
             >
               <Pencil className="w-4 h-4" />
             </button>
+          </div>
+
+          {/* Smart Pricing Min / Max Range */}
+          <div className="mt-5 w-full max-w-sm grid grid-cols-2 gap-3 text-left">
+            <div className="rounded-xl border border-neutral-200 px-3 py-2">
+              <label htmlFor="min-price-input" className="block text-[11px] font-semibold text-neutral-500">
+                Min price (₹)
+              </label>
+              <input
+                id="min-price-input"
+                type="number"
+                min={0}
+                value={minPriceInput}
+                onChange={(e) => setMinPriceInput(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full text-sm font-bold text-neutral-900 focus:outline-none mt-0.5"
+              />
+            </div>
+            <div className="rounded-xl border border-neutral-200 px-3 py-2">
+              <label htmlFor="max-price-input" className="block text-[11px] font-semibold text-neutral-500">
+                Max price (₹)
+              </label>
+              <input
+                id="max-price-input"
+                type="number"
+                min={priceInput}
+                value={maxPriceInput}
+                onChange={(e) => setMaxPriceInput(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full text-sm font-bold text-neutral-900 focus:outline-none mt-0.5"
+              />
+            </div>
           </div>
 
           {/* Fee Breakdown Dropdown Toggle (Image 3 & 4 Parity) */}
