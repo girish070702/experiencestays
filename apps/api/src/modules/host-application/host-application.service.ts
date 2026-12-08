@@ -1,9 +1,13 @@
 import {
   Injectable,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
   InternalServerErrorException,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { FAKE_ADDRESS_REASON, verifyAddressMatch } from './address-verification.helper';
+import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
@@ -41,6 +45,7 @@ export class HostApplicationService {
       propertyTitle: app.propertyTitle,
       propertyDescription: app.propertyDescription,
       highlights: Array.isArray(app.highlights) ? app.highlights : [],
+      seoKeywords: Array.isArray(app.seoKeywords) ? app.seoKeywords : [],
       formattedAddress: app.formattedAddress,
       latitude: app.latitude,
       longitude: app.longitude,
@@ -66,10 +71,20 @@ export class HostApplicationService {
     };
   }
 
-  async submitApplication(dto: SubmitHostApplicationDto, userId?: string) {
+  async submitApplication(dto: SubmitHostApplicationDto, userId?: string, clientIp?: string | null) {
     if (!dto.photos || dto.photos.length < 5) {
       throw new BadRequestException('A minimum of 5 photos is required to submit a listing.');
     }
+
+    const addressCheck = verifyAddressMatch(
+      {
+        formattedAddress: dto.formattedAddress,
+        city: dto.city,
+        state: dto.state,
+        postalCode: dto.postalCode,
+      },
+      dto.residentialAddress,
+    );
 
     const commonData = {
       userId: userId || null,
@@ -78,6 +93,9 @@ export class HostApplicationService {
       propertyTitle: dto.propertyTitle,
       propertyDescription: dto.propertyDescription || null,
       highlights: dto.highlights ? dto.highlights : [],
+      seoKeywords: Array.isArray(dto.seoKeywords)
+        ? dto.seoKeywords.map((k) => k.trim()).filter(Boolean).slice(0, 10)
+        : [],
       formattedAddress: dto.formattedAddress,
       latitude: dto.latitude !== undefined ? dto.latitude : null,
       longitude: dto.longitude !== undefined ? dto.longitude : null,
@@ -114,8 +132,114 @@ export class HostApplicationService {
           data: {
             applicationNumber: candidate,
             ...commonData,
+            systemStatus: addressCheck.isMatch ? 'APPROVED_BY_SYSTEM' : 'REJECTED_BY_SYSTEM',
+            systemCheckedAt: new Date(),
+            ...(addressCheck.isMatch
+              ? {}
+              : {
+                  rejectionReason: FAKE_ADDRESS_REASON,
+                }),
           },
         });
+
+        if (!addressCheck.isMatch) {
+          await this.prisma.listingModerationLog.create({
+            data: {
+              applicationId: created.id,
+              userId: userId || null,
+              clientIp: clientIp || null,
+              action: 'ADDRESS_MISMATCH',
+              reason: FAKE_ADDRESS_REASON,
+            },
+          });
+
+          let isSevereViolation = false;
+
+          if (userId) {
+            const userViolations = await this.prisma.listingModerationLog.count({
+              where: { userId, action: 'ADDRESS_MISMATCH' },
+            });
+            if (userViolations > 2) {
+              isSevereViolation = true;
+              await this.prisma.user.updateMany({
+                where: { id: userId, roles: { none: { role: { name: 'SUPER_ADMIN' } } } },
+                data: { status: 'SUSPENDED' },
+              });
+              await this.prisma.hostApplication.updateMany({
+                where: {
+                  userId,
+                  status: { in: ['APPROVED', 'PENDING_REVIEW'] },
+                },
+                data: {
+                  status: 'REJECTED',
+                  rejectionReason: 'Listing removed due to account/IP security block',
+                  reviewedAt: new Date(),
+                },
+              });
+            }
+          }
+
+          if (clientIp) {
+            const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+            const ipViolations = await this.prisma.listingModerationLog.count({
+              where: {
+                clientIp,
+                action: 'ADDRESS_MISMATCH',
+                createdAt: { gte: sevenDaysAgo },
+              },
+            });
+            if (ipViolations > 3) {
+              isSevereViolation = true;
+              await this.prisma.blockedIp.upsert({
+                where: { ipAddress: clientIp },
+                create: {
+                  ipAddress: clientIp,
+                  reason: FAKE_ADDRESS_REASON,
+                  isPermanent: true,
+                },
+                update: {
+                  reason: FAKE_ADDRESS_REASON,
+                  isPermanent: true,
+                },
+              });
+
+              const ipLogs = await this.prisma.listingModerationLog.findMany({
+                where: { clientIp, userId: { not: null } },
+                select: { userId: true },
+                distinct: ['userId'],
+              });
+              const userIdsToBlock = ipLogs
+                .map((l) => l.userId)
+                .filter((id): id is string => Boolean(id));
+              if (userIdsToBlock.length > 0) {
+                await this.prisma.user.updateMany({
+                  where: { id: { in: userIdsToBlock }, roles: { none: { role: { name: 'SUPER_ADMIN' } } } },
+                  data: { status: 'SUSPENDED' },
+                });
+                await this.prisma.hostApplication.updateMany({
+                  where: {
+                    userId: { in: userIdsToBlock },
+                    status: { in: ['APPROVED', 'PENDING_REVIEW'] },
+                  },
+                  data: {
+                    status: 'REJECTED',
+                    rejectionReason: 'Listing removed due to account/IP security block',
+                    reviewedAt: new Date(),
+                  },
+                });
+              }
+            }
+          }
+
+          if (isSevereViolation) {
+            await this.prisma.hostApplication.update({
+              where: { id: created.id },
+              data: { status: 'REJECTED', reviewedAt: new Date() },
+            });
+            throw new ForbiddenException(FAKE_ADDRESS_REASON);
+          }
+        }
+
         return this.serializeApplication(created);
       } catch (err: any) {
         const isUniqueCollision =
@@ -134,7 +258,58 @@ export class HostApplicationService {
     );
   }
 
+  private async applyTwoHourEscalations() {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+
+    // Tier 2 timeout: If Sub-Admin did not act within 2h, system auto-populates Tier 2 with Tier 1 result
+    const tier2TimedOut = await this.prisma.hostApplication.findMany({
+      where: {
+        status: 'PENDING_REVIEW',
+        systemStatus: { not: null },
+        subAdminStatus: null,
+        systemCheckedAt: { lte: twoHoursAgo },
+      },
+      select: { id: true, systemStatus: true },
+    });
+
+    for (const item of tier2TimedOut) {
+      await this.prisma.hostApplication.update({
+        where: { id: item.id },
+        data: {
+          subAdminStatus: item.systemStatus,
+          subAdminReviewedAt: new Date(),
+        },
+      });
+    }
+
+    // Tier 3 timeout (Auto-Reject ONLY): If Super Admin did not act within 2h AND system flagged REJECTED_BY_SYSTEM
+    await this.prisma.hostApplication.updateMany({
+      where: {
+        status: 'PENDING_REVIEW',
+        systemStatus: 'REJECTED_BY_SYSTEM',
+        subAdminStatus: { not: null },
+        subAdminReviewedAt: { lte: twoHoursAgo },
+      },
+      data: {
+        status: 'REJECTED',
+        reviewedAt: new Date(),
+      },
+    });
+  }
+
   async getAllForAdmin() {
+    await this.applyTwoHourEscalations();
+    await this.prisma.hostApplication.updateMany({
+      where: {
+        status: { in: ['APPROVED', 'PENDING_REVIEW'] },
+        user: { status: 'SUSPENDED' },
+      },
+      data: {
+        status: 'REJECTED',
+        rejectionReason: 'Listing removed due to account/IP security block',
+        reviewedAt: new Date(),
+      },
+    });
     const list = await this.prisma.hostApplication.findMany({
       orderBy: { createdAt: 'desc' },
     });
@@ -154,12 +329,121 @@ export class HostApplicationService {
     return this.serializeApplication(found);
   }
 
-  async approveForAdmin(id: string, adminUserId: string) {
+  private async verifyAdminPassword(adminUserId: string, password: string) {
+    if (!password?.trim()) {
+      throw new UnauthorizedException('Admin password is required.');
+    }
+    const admin = await this.prisma.user.findUnique({
+      where: { id: adminUserId },
+      select: { id: true, passwordHash: true },
+    });
+    if (!admin?.passwordHash) {
+      throw new UnauthorizedException('Admin password verification failed.');
+    }
+    const isValid = await argon2.verify(admin.passwordHash, password);
+    if (!isValid) {
+      throw new UnauthorizedException('Invalid admin password.');
+    }
+  }
+
+  async listSubAdmins() {
+    const users = await this.prisma.user.findMany({
+      where: { adminPermissions: { not: null as any } },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        status: true,
+        adminPermissions: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return users;
+  }
+
+  async createSubAdmin(dto: {
+    name: string;
+    email: string;
+    password: string;
+    permissions: string[];
+  }) {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      throw new BadRequestException('An account with this email already exists.');
+    }
+    const passwordHash = await argon2.hash(dto.password);
+    const [firstName, ...rest] = dto.name.trim().split(' ');
+    const lastName = rest.join(' ') || '';
+
+    const created = await this.prisma.user.create({
+      data: {
+        email,
+        firstName: firstName || 'Sub',
+        lastName,
+        passwordHash,
+        status: 'ACTIVE',
+        adminPermissions: dto.permissions || [],
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        status: true,
+        adminPermissions: true,
+        createdAt: true,
+      },
+    });
+    return created;
+  }
+
+  async deleteSubAdmin(id: string) {
+    await this.prisma.user.update({
+      where: { id },
+      data: { status: 'SUSPENDED', adminPermissions: [] },
+    });
+    return { id, status: 'SUSPENDED' };
+  }
+
+  async subAdminReviewForAdmin(
+    id: string,
+    subAdminUserId: string,
+    decision: 'APPROVE' | 'REJECT',
+    reason?: string,
+  ) {
+    const existing = await this.prisma.hostApplication.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException(`Host application with ID ${id} not found.`);
+    }
+    const updated = await this.prisma.hostApplication.update({
+      where: { id },
+      data: {
+        subAdminStatus: decision === 'APPROVE' ? 'APPROVED_BY_SUBADMIN' : 'REJECTED_BY_SUBADMIN',
+        subAdminReviewedAt: new Date(),
+        subAdminId: subAdminUserId,
+        subAdminReason: reason?.trim() || null,
+      },
+    });
+    return this.serializeApplication(updated);
+  }
+
+  async approveForAdmin(id: string, adminUserId: string, password?: string) {
+    if (password !== undefined) {
+      await this.verifyAdminPassword(adminUserId, password);
+    }
     const existing = await this.prisma.hostApplication.findUnique({
       where: { id },
     });
     if (!existing) {
       throw new NotFoundException(`Host application with ID ${id} not found.`);
+    }
+    if (!existing.systemStatus || !existing.subAdminStatus) {
+      throw new BadRequestException(
+        'Both System Security Check and Sub-Admin Review must be completed before Super Admin final approval.',
+      );
     }
 
     const updated = await this.prisma.hostApplication.update({
@@ -187,7 +471,10 @@ export class HostApplicationService {
     return this.serializeApplication(updated);
   }
 
-  async rejectForAdmin(id: string, adminUserId: string, reason: string) {
+  async rejectForAdmin(id: string, adminUserId: string, reason: string, password?: string) {
+    if (password !== undefined) {
+      await this.verifyAdminPassword(adminUserId, password);
+    }
     const existing = await this.prisma.hostApplication.findUnique({
       where: { id },
     });
@@ -222,20 +509,13 @@ export class HostApplicationService {
   }
 
   async getPublicExplore(category?: string, search?: string) {
-    const where: any = { status: 'APPROVED' };
+    const where: any = {
+      status: 'APPROVED',
+      OR: [{ userId: null }, { user: { status: { not: 'SUSPENDED' } } }],
+    };
 
     if (category && category.trim() && category.trim().toLowerCase() !== 'all') {
       where.category = { equals: category.trim(), mode: 'insensitive' };
-    }
-
-    if (search && search.trim()) {
-      const q = search.trim();
-      where.OR = [
-        { propertyTitle: { contains: q, mode: 'insensitive' } },
-        { city: { contains: q, mode: 'insensitive' } },
-        { state: { contains: q, mode: 'insensitive' } },
-        { category: { contains: q, mode: 'insensitive' } },
-      ];
     }
 
     const list = await this.prisma.hostApplication.findMany({
@@ -243,7 +523,23 @@ export class HostApplicationService {
       orderBy: [{ reviewedAt: 'desc' }, { createdAt: 'desc' }],
     });
 
-    return list.map((item) => this.serializePublicListing(item));
+    const filtered =
+      search && search.trim()
+        ? list.filter((item) => {
+            const q = search.trim().toLowerCase();
+            const titleMatch = (item.propertyTitle || '').toLowerCase().includes(q);
+            const descMatch = (item.propertyDescription || '').toLowerCase().includes(q);
+            const cityMatch = (item.city || '').toLowerCase().includes(q);
+            const stateMatch = (item.state || '').toLowerCase().includes(q);
+            const categoryMatch = (item.category || '').toLowerCase().includes(q);
+            const keywordMatch = Array.isArray(item.seoKeywords)
+              ? item.seoKeywords.some((kw: string) => kw.toLowerCase().includes(q))
+              : false;
+            return titleMatch || descMatch || keywordMatch || cityMatch || stateMatch || categoryMatch;
+          })
+        : list;
+
+    return filtered.map((item) => this.serializePublicListing(item));
   }
 
   async getPublicExploreById(id: string) {
@@ -254,5 +550,41 @@ export class HostApplicationService {
       throw new NotFoundException('Approved listing not found.');
     }
     return this.serializePublicListing(found);
+  }
+
+  async hardDeleteApplication(id: string, adminUserId: string, password: string) {
+    if (!password?.trim()) {
+      throw new UnauthorizedException('Admin password is required.');
+    }
+
+    const admin = await this.prisma.user.findUnique({
+      where: { id: adminUserId },
+      select: { id: true, passwordHash: true },
+    });
+
+    if (!admin?.passwordHash) {
+      throw new UnauthorizedException('Admin password verification failed.');
+    }
+
+    const isValid = await argon2.verify(admin.passwordHash, password);
+    if (!isValid) {
+      throw new UnauthorizedException('Invalid admin password.');
+    }
+
+    const existing = await this.prisma.hostApplication.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Host application not found.');
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.listingImageFingerprint.deleteMany({ where: { applicationId: id } }),
+      this.prisma.listingModerationLog.deleteMany({ where: { applicationId: id } }),
+      this.prisma.hostApplication.delete({ where: { id } }),
+    ]);
+
+    return { deleted: true, id };
   }
 }

@@ -125,7 +125,7 @@ export default function BecomeAHostDynamicStepPage({
       case 12:
         return draft.highlights.length >= 1;
       case 13:
-        return draft.description.trim().length >= 10;
+        return draft.description.trim().length >= 10 && (draft.seoKeywords || []).length >= 1;
       case 14:
         return true;
       case 15:
@@ -196,6 +196,7 @@ export default function BecomeAHostDynamicStepPage({
       propertyTitle: draft.title,
       propertyDescription: draft.description,
       highlights: draft.highlights,
+      seoKeywords: draft.seoKeywords,
       formattedAddress: draft.address.formattedAddress,
       city: draft.address.city,
       state: draft.address.state,

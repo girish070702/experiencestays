@@ -5,6 +5,11 @@ import { useRouter } from 'next/navigation';
 import { getAdminToken, clearAdminSession } from '@/lib/admin-auth';
 import Link from 'next/link';
 import { ApplicationDetailModal } from '../../../components/admin/ApplicationDetailModal';
+import {
+  AdminActionConfirmModal,
+  AdminListingActionMode,
+} from '../../../components/admin/AdminActionConfirmModal';
+import { Check, Trash2, X } from 'lucide-react';
 import { AdminSidebar } from '../../../components/admin/AdminSidebar';
 import { ExperienceStaysLoader } from '../../../components/common/ExperienceStaysLoader';
 import {
@@ -36,9 +41,25 @@ export default function RequestedHostQueriesPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'>('ALL');
   const [selectedApplication, setSelectedApplication] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [actionModal, setActionModal] = useState<{
+    mode: AdminListingActionMode;
+    app: any;
+  } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
+  const [isSubAdmin, setIsSubAdmin] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('adminUser') || localStorage.getItem('currentUser');
+      const u = raw ? JSON.parse(raw) : null;
+      const roles: string[] = u?.roles || [];
+      setIsSubAdmin(!roles.includes('SUPER_ADMIN') && Array.isArray(u?.adminPermissions) && u.adminPermissions.length > 0);
+    } catch {
+      setIsSubAdmin(false);
+    }
+  }, []);
 
   const fetchQueries = async () => {
     setIsLoading(true);
@@ -508,50 +529,164 @@ export default function RequestedHostQueriesPage() {
 
                           {/* Status */}
                           <td className="py-4 px-4 text-center whitespace-nowrap">
-                            {isPending ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-amber-50 text-amber-700 border border-amber-200">
-                                <Clock className="w-3 h-3 text-amber-500" />
-                                <span>Pending Review</span>
-                              </span>
-                            ) : isApproved ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <CheckCircle className="w-3 h-3 text-emerald-500" />
-                                <span>Approved</span>
-                              </span>
-                            ) : app.status === 'REJECTED' ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-rose-50 text-rose-700 border border-rose-200">
-                                <span>Rejected</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-neutral-100 text-neutral-700 border border-neutral-200">
-                                <span>{app.status}</span>
-                              </span>
-                            )}
+                            <div className="flex flex-col items-center gap-1">
+                              {(app as any).systemStatus && (
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold tracking-wide uppercase border ${
+                                    (app as any).systemStatus === 'APPROVED_BY_SYSTEM'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                                  }`}
+                                >
+                                  {(app as any).systemStatus.replace(/_/g, ' ')}
+                                </span>
+                              )}
+                              {isPending && (
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold tracking-wide uppercase border ${
+                                    !(app as any).subAdminStatus
+                                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                      : (app as any).subAdminStatus.startsWith('APPROVED')
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                                  }`}
+                                >
+                                  {(app as any).subAdminStatus
+                                    ? (app as any).subAdminStatus.replace(/_/g, ' ')
+                                    : 'Awaiting Sub-Admin'}
+                                </span>
+                              )}
+                              {isApproved ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  <CheckCircle className="w-3 h-3 text-emerald-500" />
+                                  <span>Approved</span>
+                                </span>
+                              ) : app.status === 'REJECTED' ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-rose-50 text-rose-700 border border-rose-200">
+                                  <span>
+                                    {app.rejectionReason === 'Listing removed due to account/IP security block'
+                                      ? 'Blocked'
+                                      : (app as any).autoBlockedAt ||
+                                        app.rejectionReason?.startsWith('Rejected By System') ||
+                                        app.rejectionReason?.includes('AI-generated')
+                                        ? 'Rejected By System'
+                                        : 'Rejected'}
+                                  </span>
+                                </span>
+                              ) : !((app as any).systemStatus) ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-amber-50 text-amber-700 border border-amber-200">
+                                  <Clock className="w-3 h-3 text-amber-500" />
+                                  <span>Pending Review</span>
+                                </span>
+                              ) : null}
+                            </div>
                           </td>
 
-                          {/* Action Button */}
+                          {/* Action Buttons */}
                           <td className="py-4 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center rounded-lg bg-neutral-900 text-white shadow-xs text-xs font-semibold overflow-hidden">
+                            <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
+                                title="View Details"
+                                aria-label="View Details"
                                 onClick={() => {
                                   setSelectedApplication(app);
                                   setIsModalOpen(true);
                                 }}
-                                className="px-3 py-1.5 flex items-center gap-1.5 hover:bg-black transition-colors"
+                                className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer"
                               >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>View Details</span>
+                                <Eye className="w-4 h-4" />
                               </button>
+                              {isSubAdmin &&
+                                app.status === 'PENDING_REVIEW' &&
+                                !(app as any).subAdminStatus && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      title="Sub-Admin Approve"
+                                      aria-label="Sub-Admin Approve"
+                                      onClick={async () => {
+                                        const token = localStorage.getItem('accessToken');
+                                        if (!token) return;
+                                        await fetch(
+                                          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}/host-applications/admin/queries/${app.id}/sub-admin-review`,
+                                          {
+                                            method: 'PATCH',
+                                            headers: {
+                                              'Content-Type': 'application/json',
+                                              Authorization: `Bearer ${token}`,
+                                            },
+                                            body: JSON.stringify({ decision: 'APPROVE' }),
+                                          },
+                                        );
+                                        window.location.reload();
+                                      }}
+                                      className="p-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
+                                    >
+                                      <Check className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      title="Sub-Admin Reject"
+                                      aria-label="Sub-Admin Reject"
+                                      onClick={async () => {
+                                        const reason = window.prompt('Enter rejection reason for Super Admin:');
+                                        if (!reason || !reason.trim()) return;
+                                        const token = localStorage.getItem('accessToken');
+                                        if (!token) return;
+                                        await fetch(
+                                          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}/host-applications/admin/queries/${app.id}/sub-admin-review`,
+                                          {
+                                            method: 'PATCH',
+                                            headers: {
+                                              'Content-Type': 'application/json',
+                                              Authorization: `Bearer ${token}`,
+                                            },
+                                            body: JSON.stringify({ decision: 'REJECT', reason: reason.trim() }),
+                                          },
+                                        );
+                                        window.location.reload();
+                                      }}
+                                      className="p-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors cursor-pointer"
+                                    >
+                                      <X className="w-4 h-4" />
+                                    </button>
+                                  </>
+                                )}
+                              {!isSubAdmin &&
+                                app.status !== 'APPROVED' &&
+                                (!(app as any).systemStatus || Boolean((app as any).subAdminStatus)) && (
+                                <button
+                                  type="button"
+                                  title="Approve"
+                                  aria-label="Approve"
+                                  onClick={() => setActionModal({ mode: 'approve', app })}
+                                  className="p-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
+                                >
+                                  <Check className="w-4 h-4" />
+                                </button>
+                              )}
+                              {!isSubAdmin &&
+                                app.status !== 'REJECTED' &&
+                                (!(app as any).systemStatus || Boolean((app as any).subAdminStatus)) && (
+                                <button
+                                  type="button"
+                                  title="Reject"
+                                  aria-label="Reject"
+                                  onClick={() => setActionModal({ mode: 'reject', app })}
+                                  className="p-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors cursor-pointer"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedApplication(app);
-                                  setIsModalOpen(true);
-                                }}
-                                className="px-2 py-1.5 border-l border-neutral-700 hover:bg-black transition-colors text-neutral-400 hover:text-white"
+                                title="Hard Delete"
+                                aria-label="Hard Delete"
+                                onClick={() => setActionModal({ mode: 'delete', app })}
+                                className="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer"
                               >
-                                <ChevronDown className="w-3 h-3" />
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
                           </td>
@@ -612,6 +747,25 @@ export default function RequestedHostQueriesPage() {
         onApplicationUpdated={(updated) => {
           setQueries((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
           setSelectedApplication(updated);
+        }}
+      />
+      <AdminActionConfirmModal
+        isOpen={Boolean(actionModal)}
+        mode={actionModal?.mode || 'approve'}
+        application={actionModal?.app || null}
+        onClose={() => setActionModal(null)}
+        onSuccess={(mode, id, updated) => {
+          if (mode === 'delete') {
+            setQueries((prev: any[]) => prev.filter((a) => a.id !== id));
+          } else {
+            setQueries((prev: any[]) =>
+              prev.map((a) =>
+                a.id === id
+                  ? { ...a, ...(updated || {}), status: mode === 'approve' ? 'APPROVED' : 'REJECTED' }
+                  : a,
+              ),
+            );
+          }
         }}
       />
     </div>

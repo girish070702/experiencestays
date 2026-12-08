@@ -20,8 +20,22 @@ export async function refreshAccessToken(): Promise<string | null> {
       });
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('currentUser');
+          const existing = localStorage.getItem('accessToken');
+          let isStillValid = false;
+          if (existing) {
+            try {
+              const payload = JSON.parse(atob(existing.split('.')[1] || ''));
+              if (payload?.exp && payload.exp * 1000 > Date.now()) {
+                isStillValid = true;
+              }
+            } catch {
+              // ignore decode error
+            }
+          }
+          if (!isStillValid) {
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('currentUser');
+          }
         }
         return null;
       }

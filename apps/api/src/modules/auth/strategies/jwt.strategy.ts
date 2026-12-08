@@ -57,6 +57,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       avatarUrl: user.avatarUrl,
       status: user.status as UserStatus,
       roles,
+      adminPermissions: Array.isArray((user as any).adminPermissions)
+        ? (user as any).adminPermissions
+        : [],
     };
   }
 }

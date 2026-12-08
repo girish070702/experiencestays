@@ -49,6 +49,7 @@ export interface HostListingDraft {
   title: string;
   description: string;
   highlights: string[];
+  seoKeywords: string[];
   bookingType: 'INSTANT' | 'REQUEST';
   basePrice: number;
   hasWeekendSurcharge: boolean;
@@ -98,6 +99,7 @@ export const initialDraftState: HostListingDraft = {
   title: '',
   description: '',
   highlights: [],
+  seoKeywords: [],
   bookingType: 'INSTANT',
   basePrice: 2034,
   hasWeekendSurcharge: true,

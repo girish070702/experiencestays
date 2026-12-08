@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { getAdminToken } from '@/lib/admin-auth';
+import { ApplicationDetailSections } from './ApplicationDetailSections';
 
 interface ApplicationDetailModalProps {
   isOpen: boolean;
@@ -145,12 +146,19 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
         </div>
 
         <div className="mt-6 space-y-6 text-neutral-800">
-          {application.status === 'REJECTED' && application.rejectionReason && (
+          {(application.status === 'REJECTED' ||
+            (application as any).systemStatus === 'REJECTED_BY_SYSTEM') &&
+            (application.rejectionReason || (application as any).autoBlockReason) && (
             <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-xs text-rose-800 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold block">Rejection Reason:</span>
-                <span>{application.rejectionReason}</span>
+                <span className="font-bold block">
+                  {(application as any).systemStatus === 'REJECTED_BY_SYSTEM' &&
+                  application.status !== 'REJECTED'
+                    ? 'System Flag / Rejection Reason:'
+                    : 'Rejection Reason:'}
+                </span>
+                <span>{application.rejectionReason || (application as any).autoBlockReason}</span>
               </div>
             </div>
           )}
@@ -199,6 +207,8 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
               </span>
             </div>
           </div>
+
+          <ApplicationDetailSections application={application} />
 
           {/* Description & Highlights */}
           <div>

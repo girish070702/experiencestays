@@ -24,8 +24,12 @@ export class RolesGuard implements CanActivate {
     }
 
     const hasRole = requiredRoles.some((role) => user.roles.includes(role));
+    const isSubAdmin =
+      requiredRoles.includes(RoleType.SUPER_ADMIN) &&
+      Array.isArray((user as any).adminPermissions) &&
+      (user as any).adminPermissions.length > 0;
 
-    if (!hasRole) {
+    if (!hasRole && !isSubAdmin) {
       throw new ForbiddenException(`Access denied: requires one of [${requiredRoles.join(', ')}] role`);
     }
 

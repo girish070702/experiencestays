@@ -7,6 +7,7 @@ import { HostApplicationModule } from './modules/host-application/host-applicati
 import { ProfileModule } from './modules/profile/profile.module';
 import { HelpModule } from './modules/help/help.module';
 import { MediaModule } from './modules/media/media.module';
+import { ModerationModule } from './modules/moderation/moderation.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { MediaModule } from './modules/media/media.module';
     ProfileModule,
     HelpModule,
     MediaModule,
+    ModerationModule,
   ],
 })
 export class AppModule {}

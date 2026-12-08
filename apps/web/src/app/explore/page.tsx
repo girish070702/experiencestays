@@ -178,12 +178,24 @@ function ExploreContent() {
                     }
                     return;
                   }
-                  // Both access token and refresh cookie expired -> automatic logout
-                  localStorage.removeItem('accessToken');
-                  localStorage.removeItem('currentUser');
-                  setCurrentUser(null);
-                  setHasHostListing(false);
-                  setIsMenuOpen(false);
+                  // Only clear session if accessToken is actually expired or missing
+                  const existing = localStorage.getItem('accessToken');
+                  let isStillValid = false;
+                  if (existing) {
+                    try {
+                      const payload = JSON.parse(atob(existing.split('.')[1] || ''));
+                      if (payload?.exp && payload.exp * 1000 > Date.now()) {
+                        isStillValid = true;
+                      }
+                    } catch {}
+                  }
+                  if (!isStillValid) {
+                    localStorage.removeItem('accessToken');
+                    localStorage.removeItem('currentUser');
+                    setCurrentUser(null);
+                    setHasHostListing(false);
+                    setIsMenuOpen(false);
+                  }
                 }
               } catch {
                 // Network error: keep current state without crashing UI

@@ -969,6 +969,61 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               {draft.description.length}/500
             </div>
           </div>
+
+          <div className="mt-6">
+            <label className="block text-sm font-semibold text-neutral-900">
+              SEO Keywords <span className="font-normal text-neutral-500">(Required, min 1, max 10)</span>
+            </label>
+            <p className="text-xs text-neutral-500 mt-1">
+              Add keywords so guests can discover your place when searching by interest, title, or description.
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <input
+                type="text"
+                placeholder="e.g. beachfront, pool, mountain view"
+                disabled={(draft.seoKeywords || []).length >= 10}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ',') {
+                    e.preventDefault();
+                    const val = e.currentTarget.value.replace(/,/g, '').trim();
+                    const current = draft.seoKeywords || [];
+                    if (val && current.length < 10 && !current.some((k) => k.toLowerCase() === val.toLowerCase())) {
+                      updateDraft({ seoKeywords: [...current, val] });
+                      e.currentTarget.value = '';
+                    }
+                  }
+                }}
+                className="flex-1 min-h-[44px] px-4 rounded-xl border border-neutral-300 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 text-sm text-neutral-900 disabled:bg-neutral-100 disabled:text-neutral-400"
+              />
+            </div>
+            {(draft.seoKeywords || []).length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(draft.seoKeywords || []).map((kw) => (
+                  <span
+                    key={kw}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-100 text-neutral-800 text-xs font-medium border border-neutral-200"
+                  >
+                    {kw}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${kw}`}
+                      onClick={() =>
+                        updateDraft({
+                          seoKeywords: (draft.seoKeywords || []).filter((item) => item !== kw),
+                        })
+                      }
+                      className="text-neutral-500 hover:text-neutral-900 font-bold leading-none"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="mt-2 text-xs font-semibold text-neutral-500">
+              {(draft.seoKeywords || []).length}/10 keywords
+            </div>
+          </div>
         </div>
       )}
 
@@ -1581,18 +1636,19 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               <input
                 type="tel"
                 inputMode="numeric"
-                maxLength={15}
+                maxLength={residentialCountry.dialCode === '+91' ? 10 : 15}
                 required
                 placeholder="Primary Phone Number *"
                 value={draft.applicant.phone}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const maxLen = residentialCountry.dialCode === '+91' ? 10 : 15;
                   updateDraft({
                     applicant: {
                       ...draft.applicant,
-                      phone: e.target.value.replace(/\D/g, '').slice(0, 15),
+                      phone: e.target.value.replace(/\D/g, '').slice(0, maxLen),
                     },
-                  })
-                }
+                  });
+                }}
                 className="w-full px-3.5 py-3.5 text-sm bg-transparent focus:outline-none"
               />
             </div>

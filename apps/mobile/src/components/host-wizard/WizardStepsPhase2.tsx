@@ -18,6 +18,8 @@ interface WizardStepsPhase2Props {
   onToggleHighlight: (id: string) => void;
   description: string;
   setDescription: (val: string) => void;
+  seoKeywords?: string[];
+  setSeoKeywords?: (val: string[]) => void;
   onVideoReady?: () => void;
 }
 
@@ -34,6 +36,8 @@ export const WizardStepsPhase2: React.FC<WizardStepsPhase2Props> = ({
   onToggleHighlight,
   description,
   setDescription,
+  seoKeywords = [],
+  setSeoKeywords,
   onVideoReady,
 }) => {
   return (
@@ -258,6 +262,62 @@ export const WizardStepsPhase2: React.FC<WizardStepsPhase2Props> = ({
           <Text style={{ fontSize: 12, color: '#717171', marginTop: 8 }}>
             {description.length}/500 (min 10 chars)
           </Text>
+
+          {setSeoKeywords && (
+            <View style={{ marginTop: 20 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.textPrimary }}>
+                SEO Keywords (Required, min 1, max 10)
+              </Text>
+              <Text style={{ fontSize: 12, color: '#717171', marginTop: 4, marginBottom: 10 }}>
+                Add keywords so guests can discover your place when searching.
+              </Text>
+              <TextInput
+                style={{
+                  borderWidth: 1,
+                  borderColor: '#D4D4D4',
+                  borderRadius: 12,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  color: COLORS.textPrimary,
+                }}
+                editable={seoKeywords.length < 10}
+                placeholder="e.g. beachfront, pool, mountain view (press Enter)"
+                placeholderTextColor={COLORS.textMuted}
+                onSubmitEditing={(e) => {
+                  const val = e.nativeEvent.text.trim();
+                  if (val && seoKeywords.length < 10 && !seoKeywords.some((k) => k.toLowerCase() === val.toLowerCase())) {
+                    setSeoKeywords([...seoKeywords, val]);
+                  }
+                }}
+              />
+              {seoKeywords.length > 0 && (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                  {seoKeywords.map((kw) => (
+                    <TouchableOpacity
+                      key={kw}
+                      onPress={() => setSeoKeywords(seoKeywords.filter((item) => item !== kw))}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        backgroundColor: '#F3F4F6',
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: '#E5E7EB',
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, color: COLORS.textPrimary }}>{kw} ×</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+              <Text style={{ fontSize: 12, color: '#717171', marginTop: 6 }}>
+                {seoKeywords.length}/10 keywords
+              </Text>
+            </View>
+          )}
         </View>
       )}
     </>

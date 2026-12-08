@@ -35,15 +35,21 @@ export default function AdminLoginPage() {
       }
 
       const userRoles: string[] = json.data?.user?.roles || [];
-      if (!userRoles.includes('SUPER_ADMIN')) {
-        throw new Error('Access denied. Only Super Administrators can log in to this portal.');
+      const adminPermissions: string[] = json.data?.user?.adminPermissions || [];
+      const isSubAdmin = Array.isArray(adminPermissions) && adminPermissions.length > 0;
+      if (!userRoles.includes('SUPER_ADMIN') && !isSubAdmin) {
+        throw new Error('Access denied. Only Super Administrators or Sub-Admins can log in to this portal.');
       }
 
       if (json.data?.accessToken) {
         setAdminSession(json.data.accessToken, json.data.user, rememberMe);
       }
 
-      router.push('/admin/host-queries');
+      if (!userRoles.includes('SUPER_ADMIN') && isSubAdmin) {
+        router.push(`/admin/${adminPermissions[0]}`);
+      } else {
+        router.push('/admin/host-queries');
+      }
     } catch (err: any) {
       setErrorMessage(err.message || 'Unable to connect to authentication server.');
     } finally {

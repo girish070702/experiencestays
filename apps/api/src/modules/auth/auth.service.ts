@@ -785,7 +785,8 @@ export class AuthService {
       isEmailVerified: Boolean(user.isEmailVerified),
       isPhoneVerified: Boolean(user.isPhoneVerified),
       isIdentityVerified: Boolean(user.isIdentityVerified),
-    };
+      adminPermissions: Array.isArray(user.adminPermissions) ? user.adminPermissions : [],
+    } as AuthenticatedUser;
   }
 
   /**

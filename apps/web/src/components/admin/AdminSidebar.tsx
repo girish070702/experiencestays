@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { clearAdminSession } from '@/lib/admin-auth';
@@ -8,6 +8,7 @@ import {
   FileText,
   Users,
   ShieldCheck,
+  ShieldAlert,
   LogOut,
   Home,
   ChevronRight,
@@ -22,15 +23,31 @@ export const AdminSidebar: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [allowedTabs, setAllowedTabs] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('adminUser') || localStorage.getItem('currentUser');
+      const user = raw ? JSON.parse(raw) : null;
+      const roles: string[] = user?.roles || [];
+      if (!roles.includes('SUPER_ADMIN') && Array.isArray(user?.adminPermissions)) {
+        setAllowedTabs(user.adminPermissions);
+      } else {
+        setAllowedTabs(null);
+      }
+    } catch {
+      setAllowedTabs(null);
+    }
+  }, []);
 
   const handleLogout = () => {
     clearAdminSession();
     router.push('/admin/login');
   };
 
-  const governanceItems = [
+  const allGovernanceItems = [
     {
-      label: 'Requested Host Query',
+      label: 'Listing Reviews',
       href: '/admin/host-queries',
       icon: FileText,
       description: 'Review property onboarding submissions',
@@ -42,14 +59,26 @@ export const AdminSidebar: React.FC = () => {
       description: 'Manage registered platform accounts',
     },
     {
+      label: 'Sub-Admins',
+      href: '/admin/sub-admins',
+      icon: Users,
+      description: 'Create and manage Sub-Admin accounts & permissions',
+    },
+    {
       label: 'Users Appeals',
       href: '/admin/user-appeals',
       icon: AlertCircle,
       description: 'Review and adjudicate suspended user account appeals',
     },
+    {
+      label: 'Blocked IPs',
+      href: '/admin/blocked-ips',
+      icon: ShieldAlert,
+      description: 'View and unblock blocked network IP addresses',
+    },
   ];
 
-  const supportItems = [
+  const allSupportItems = [
     {
       label: 'Help Center',
       href: '/admin/help-center',
@@ -63,6 +92,16 @@ export const AdminSidebar: React.FC = () => {
       description: 'Track inbound user help queries',
     },
   ];
+
+  const isTabAllowed = (href: string) => {
+    if (allowedTabs === null) return true;
+    const key = href.replace('/admin/', '').split('/')[0] || '';
+    if (key === 'help-center') return allowedTabs.includes('help-centre') || allowedTabs.includes('help-center');
+    return allowedTabs.includes(key);
+  };
+
+  const governanceItems = allGovernanceItems.filter((item) => isTabAllowed(item.href));
+  const supportItems = allSupportItems.filter((item) => isTabAllowed(item.href));
 
   return (
     <>
@@ -85,7 +124,7 @@ export const AdminSidebar: React.FC = () => {
       )}
 
       <aside
-        className={`fixed md:relative inset-y-0 left-0 w-64 h-screen bg-[#0a0f1d] text-white shrink-0 border-r border-neutral-800 flex flex-col justify-between overflow-hidden z-50 md:z-20 select-none transition-transform duration-200 ${
+        className={`fixed inset-y-0 left-0 w-64 h-screen bg-[#0a0f1d] text-white shrink-0 border-r border-neutral-800 flex flex-col justify-between overflow-hidden z-50 md:z-40 select-none transition-transform duration-200 ${
           isMobileOpen ? 'translate-x-0 visible' : '-translate-x-full invisible md:visible md:translate-x-0'
         }`}
       >

@@ -25,6 +25,7 @@ import { RegisterGuestDto } from './dto/register-guest.dto';
 import { AirlockConfirmDto } from './dto/airlock-confirm.dto';
 import { ConfirmDeleteAccountDto } from './dto/confirm-delete-account.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { IpBlockGuard } from '../moderation/ip-block.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -37,6 +38,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @UseGuards(IpBlockGuard)
   @HttpCode(HttpStatus.CREATED)
   async register(
     @Body() dto: RegisterDto,
@@ -234,6 +236,7 @@ export class AuthController {
   }
 
   @Post('register-guest')
+  @UseGuards(IpBlockGuard)
   @HttpCode(HttpStatus.CREATED)
   async registerGuest(
     @Body() dto: RegisterGuestDto,

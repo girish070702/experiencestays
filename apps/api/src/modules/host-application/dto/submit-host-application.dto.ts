@@ -4,6 +4,8 @@ import {
   IsOptional,
   IsEmail,
   IsArray,
+  ArrayMinSize,
+  ArrayMaxSize,
   IsDefined,
   IsInt,
   IsNotEmptyObject,
@@ -82,6 +84,12 @@ export class SubmitHostApplicationDto {
   @IsArray()
   @IsOptional()
   highlights?: string[];
+
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  seoKeywords!: string[];
 
   @IsString()
   @IsNotEmpty()

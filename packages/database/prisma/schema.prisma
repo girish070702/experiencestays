@@ -43,6 +43,7 @@ model User {
   lastName        String       @map("last_name") @db.VarChar(100)
   avatarUrl       String?      @map("avatar_url") @db.VarChar(500)
   status          UserStatus   @default(ACTIVE)
+  adminPermissions Json?       @map("admin_permissions")
   isEmailVerified Boolean      @default(false) @map("is_email_verified")
   isPhoneVerified    Boolean      @default(false) @map("is_phone_verified")
   isIdentityVerified Boolean      @default(false) @map("is_identity_verified")
@@ -112,6 +113,7 @@ model HostApplication {
   propertyTitle        String            @map("property_title") @db.VarChar(255)
   propertyDescription  String?           @map("property_description") @db.Text
   highlights           Json?             // Array of strings, e.g. ["Peaceful", "Spacious"]
+  seoKeywords          String[]          @default([]) @map("seo_keywords") // Max 10 SEO keywords for guest search
 
   // Location Details
   formattedAddress     String            @map("formatted_address") @db.VarChar(500)
@@ -154,6 +156,20 @@ model HostApplication {
 
   // Status & Governance
   status               ApplicationStatus @default(PENDING_REVIEW)
+  systemStatus         String?           @map("system_status") @db.VarChar(40)
+  systemCheckedAt      DateTime?         @map("system_checked_at") @db.Timestamptz
+  subAdminStatus       String?           @map("sub_admin_status") @db.VarChar(40)
+  subAdminReviewedAt   DateTime?         @map("sub_admin_reviewed_at") @db.Timestamptz
+  subAdminId           String?           @map("sub_admin_id") @db.Uuid
+  subAdminReason       String?           @map("sub_admin_reason") @db.Text
+  moderationTier       Int               @default(1) @map("moderation_tier") // 1=Auto AI Check, 2=Admin Review #1, 3=Admin Review #2, 4=Live
+  submittedIp          String?           @map("submitted_ip") @db.VarChar(64)
+  autoBlockedAt        DateTime?         @map("auto_blocked_at") @db.Timestamptz
+  autoBlockReason      String?           @map("auto_block_reason") @db.Text
+  tier2ApprovedBy      String?           @map("tier2_approved_by") @db.Uuid
+  tier2ApprovedAt      DateTime?         @map("tier2_approved_at") @db.Timestamptz
+  tier3ApprovedBy      String?           @map("tier3_approved_by") @db.Uuid
+  tier3ApprovedAt      DateTime?         @map("tier3_approved_at") @db.Timestamptz
   rejectionReason      String?           @map("rejection_reason") @db.Text
   reviewedBy           String?           @map("reviewed_by") @db.Uuid
   reviewedAt           DateTime?         @map("reviewed_at") @db.Timestamptz
@@ -296,3 +312,64 @@ model HelpQuery {
   @@map("help_queries")
 }
 
+
+// ============================================================================
+// PHASE 02: AI IMAGE FORENSICS, ANTI-FRAUD & 3-TIER MODERATION
+// ============================================================================
+
+model ListingImageFingerprint {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId  String   @map("application_id") @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  imageUrl       String   @map("image_url") @db.Text
+  sha256Hash     String   @map("sha256_hash") @db.VarChar(64)
+  perceptualHash String   @map("perceptual_hash") @db.VarChar(64)
+  isAiGenerated  Boolean  @default(false) @map("is_ai_generated")
+  isBroken       Boolean  @default(false) @map("is_broken")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([sha256Hash])
+  @@index([perceptualHash])
+  @@index([applicationId])
+  @@map("listing_image_fingerprints")
+}
+
+model HostFraudStrike {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @unique @map("user_id") @db.Uuid
+  strikeCount     Int       @default(0) @map("strike_count")
+  lastWarningType String?   @map("last_warning_type") @db.VarChar(50) // WARNING_1, WARNING_2_BAN
+  isBanned        Boolean   @default(false) @map("is_banned")
+  bannedAt        DateTime? @map("banned_at") @db.Timestamptz
+  banReason       String?   @map("ban_reason") @db.Text
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("host_fraud_strikes")
+}
+
+model ListingModerationLog {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  userId        String?  @map("user_id") @db.Uuid
+  clientIp      String?  @map("client_ip") @db.VarChar(64)
+  tier          Int      @default(1)
+  action        String   @db.VarChar(60) // AUTO_PASS, AUTO_BLOCKED, TIER2_APPROVED, TIER3_APPROVED, IP_BLOCKED
+  reason        String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([clientIp, createdAt])
+  @@index([applicationId])
+  @@map("listing_moderation_logs")
+}
+
+model BlockedIp {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ipAddress   String    @unique @map("ip_address") @db.VarChar(64)
+  reason      String    @db.Text
+  isPermanent Boolean   @default(false) @map("is_permanent")
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([ipAddress])
+  @@map("blocked_ips")
+}

@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -16,25 +17,62 @@ import { HostApplicationService } from './host-application.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
 import { RejectHostApplicationDto } from './dto/reject-host-application.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { IpBlockGuard } from '../moderation/ip-block.guard';
+import { ModerationService } from '../moderation/moderation.service';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 
 @Controller('host-applications')
 export class HostApplicationController {
-  constructor(private readonly service: HostApplicationService) {}
+  constructor(
+    private readonly service: HostApplicationService,
+    private readonly moderationService: ModerationService,
+  ) {}
 
   @Post('submit')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(IpBlockGuard, JwtAuthGuard)
   @HttpCode(HttpStatus.CREATED)
   async submit(@Body() dto: SubmitHostApplicationDto, @Req() req: any) {
     const userId = req.user.id;
-    const application = await this.service.submitApplication(dto, userId);
+    const forwarded = req.headers['x-forwarded-for'];
+    const clientIp =
+      (Array.isArray(forwarded)
+        ? forwarded[0]
+        : typeof forwarded === 'string'
+          ? forwarded.split(',')[0]
+          : req.ip)?.trim() || null;
+
+    const application = await this.service.submitApplication(dto, userId, clientIp);
+
+    const imageUrls = Array.isArray(dto.photos)
+      ? dto.photos.map((p: { url: string }) => p.url).filter(Boolean)
+      : [];
+    let finalApplication = application;
+    if (imageUrls.length > 0) {
+      try {
+        const outcome = await this.moderationService.evaluateListingImages(
+          application.id,
+          userId,
+          imageUrls,
+          clientIp,
+        );
+        if (!outcome.passed) {
+          finalApplication = {
+            ...application,
+            status: 'REJECTED' as typeof application.status,
+            rejectionReason: outcome.reasons.join('; '),
+          };
+        }
+      } catch {
+        // Non-fatal: background/admin review will still catch it
+      }
+    }
 
     return {
       success: true,
       statusCode: HttpStatus.CREATED,
       message: 'Host application submitted successfully. Our team will review your application and send approval details to your email.',
-      data: application,
+      data: finalApplication,
     };
   }
 
@@ -101,16 +139,95 @@ export class HostApplicationController {
     };
   }
 
+  @Get('admin/sub-admins')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  async listSubAdmins() {
+    const data = await this.service.listSubAdmins();
+    return { success: true, statusCode: HttpStatus.OK, data };
+  }
+
+  @Post('admin/sub-admins')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  async createSubAdmin(
+    @Body() body: { name: string; email: string; password: string; permissions: string[] },
+  ) {
+    const data = await this.service.createSubAdmin(body);
+    return {
+      success: true,
+      statusCode: HttpStatus.CREATED,
+      message: 'Sub-Admin created successfully.',
+      data,
+    };
+  }
+
+  @Delete('admin/sub-admins/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  async deleteSubAdmin(@Param('id') id: string) {
+    const data = await this.service.deleteSubAdmin(id);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Sub-Admin deactivated.',
+      data,
+    };
+  }
+
+  @Patch('admin/queries/:id/sub-admin-review')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  async subAdminReview(
+    @Param('id') id: string,
+    @Body() body: { decision: 'APPROVE' | 'REJECT'; reason?: string },
+    @Req() req: any,
+  ) {
+    const updated = await this.service.subAdminReviewForAdmin(
+      id,
+      req.user.id,
+      body.decision,
+      body.reason,
+    );
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Sub-Admin review recorded.',
+      data: updated,
+    };
+  }
+
   @Patch('admin/queries/:id/approve')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(RoleType.SUPER_ADMIN)
-  async approveQuery(@Param('id') id: string, @Req() req: any) {
-    const updated = await this.service.approveForAdmin(id, req.user.id);
+  async approveQuery(
+    @Param('id') id: string,
+    @Body() body: { password?: string },
+    @Req() req: any,
+  ) {
+    const updated = await this.service.approveForAdmin(id, req.user.id, body?.password);
     return {
       success: true,
       statusCode: HttpStatus.OK,
       message: 'Listing approved and published to Explore.',
       data: updated,
+    };
+  }
+
+  @Post('admin/:id/hard-delete')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  async hardDelete(
+    @Param('id') id: string,
+    @Body() body: { password: string },
+    @Req() req: any,
+  ) {
+    const result = await this.service.hardDeleteApplication(id, req.user.id, body?.password);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Listing permanently deleted.',
+      data: result,
     };
   }
 
@@ -122,7 +239,12 @@ export class HostApplicationController {
     @Body() dto: RejectHostApplicationDto,
     @Req() req: any,
   ) {
-    const updated = await this.service.rejectForAdmin(id, req.user.id, dto.reason);
+    const updated = await this.service.rejectForAdmin(
+      id,
+      req.user.id,
+      dto.reason,
+      (dto as any).password,
+    );
     return {
       success: true,
       statusCode: HttpStatus.OK,

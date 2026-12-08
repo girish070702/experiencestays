@@ -403,7 +403,9 @@ export default function HostListingsPage() {
                   </p>
                   {isRejected && item.rejectionReason && (
                     <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 mt-2">
-                      Reason: {item.rejectionReason}
+                      {item.rejectionReason.includes('AI-generated')
+                        ? 'Rejected By System Due to Ai Generation Detected'
+                        : `Reason: ${item.rejectionReason}`}
                     </p>
                   )}
                 </div>
