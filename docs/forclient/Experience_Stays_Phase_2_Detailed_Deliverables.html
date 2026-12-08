@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Experience Stays | Phase 2 Detailed Deliverables (07 Dec – 12 Dec 2026)</title>
+<style>
+:root{
+  --navy:#17365d;
+  --blue:#2868a8;
+  --pale:#eaf3fb;
+  --ink:#243247;
+  --muted:#64748b;
+  --line:#dce5ef;
+  --bg:#f5f8fc;
+  --green:#16845b;
+  --greenbg:#e9f7f0;
+  --amber:#a76512;
+  --amberbg:#fff5e5;
+  --purple:#6b21a8;
+  --purplebg:#f3e8ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,Segoe UI,-apple-system,BlinkMacSystemFont,Arial,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:28px 20px 60px}
+.hero{background:linear-gradient(125deg,#17365d 0%,#2868a8 100%);color:#fff;border-radius:22px;padding:36px;box-shadow:0 12px 30px #17365d22}
+.eyebrow{text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700;opacity:.88}
+h1{font-size:32px;line-height:1.2;margin:10px 0 8px}
+.hero p{color:#eaf2fb;margin:0;max-width:820px;font-size:15px}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.meta span{border:1px solid #ffffff55;border-radius:24px;padding:6px 13px;font-size:12px;background:#ffffff15;font-weight:500}
+section{margin-top:32px}
+.head{margin-bottom:14px}
+h2{color:var(--navy);font-size:22px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 5px 20px #203c5a08}
+.tag{display:inline-block;padding:4px 10px;border-radius:20px;background:var(--pale);color:var(--blue);font-size:11px;font-weight:700}
+.tag.green{background:var(--greenbg);color:var(--green)}
+.tag.orange{background:var(--amberbg);color:var(--amber)}
+.tag.purple{background:var(--purplebg);color:var(--purple)}
+
+/* Phase Overview Table */
+table.phase-table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+table.phase-table th{background:var(--navy);color:#fff;text-align:left;padding:12px 14px;font-weight:650;font-size:13px}
+table.phase-table td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+table.phase-table tr:nth-child(even) td{background:#f8fbfe}
+table.phase-table tr.highlight td{background:#f0f7ff;font-weight:600}
+
+/* Detailed Timeline */
+.timeline{display:grid}
+.item{display:grid;grid-template-columns:160px 30px 1fr;gap:14px;min-height:115px}
+.date{font-weight:750;color:var(--blue);font-size:13px;padding-top:14px;line-height:1.4}
+.rail{display:flex;align-items:center;flex-direction:column}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--blue);border:3px solid #d8e9f8;margin:14px auto 0;z-index:1}
+.dot.active{background:var(--green);border-color:#c8ebd8}
+.stem{width:2px;background:#cbd9e8;flex:1;margin:0 auto}
+.item:last-child .stem{display:none}
+.detail{padding:10px 0 24px}
+.detail h3{margin:0 0 6px;color:var(--navy);font-size:17px}
+.detail p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+.feature-list{margin:10px 0 0;padding-left:18px;font-size:13px;color:var(--ink)}
+.feature-list li{margin:5px 0}
+
+/* Grid Layouts */
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.phase-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column}
+.phase-card.active-phase{border:2px solid var(--blue);box-shadow:0 8px 24px #2868a815}
+.phase-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.phase-card h3{margin:0;color:var(--navy);font-size:17px}
+.phase-card .date-badge{font-size:12px;color:var(--blue);font-weight:700;background:var(--pale);padding:4px 10px;border-radius:20px}
+.phase-card p{color:var(--muted);font-size:13px;margin:6px 0 12px;line-height:1.5}
+.phase-card ul{margin:0;padding-left:18px;font-size:13px;color:var(--ink);flex-grow:1}
+.phase-card li{margin:6px 0}
+
+.callout{padding:16px 18px;border-radius:14px;font-size:13.5px;line-height:1.55;background:var(--greenbg);border:1px solid #ccebdc;color:#1d5a42}
+.warning{padding:16px 18px;border-radius:14px;font-size:13.5px;line-height:1.55;background:var(--amberbg);border:1px solid #f0dfbd;color:#70480f}
+.info-box{padding:16px 18px;border-radius:14px;font-size:13.5px;line-height:1.55;background:var(--pale);border:1px solid #c7dcf0;color:var(--navy)}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
+.kpi-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
+.kpi-val{font-size:24px;font-weight:800;color:var(--navy);margin-bottom:4px}
+.kpi-lbl{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+
+.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+
+@media(max-width:768px){
+  .wrap{padding:16px 12px 40px}
+  .hero{padding:26px 20px}
+  h1{font-size:25px}
+  .grid-2,.grid-3,.kpi-row{grid-template-columns:1fr}
+  .item{grid-template-columns:110px 24px 1fr;gap:10px}
+  .date{font-size:12px}
+  .detail h3{font-size:15px}
+}
+@media print{
+  body{background:#fff}
+  .wrap{max-width:none;padding:0}
+  .hero,.card,.phase-card{box-shadow:none;break-inside:avoid}
+  section{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER / HERO -->
+<header class="hero">
+  <div class="eyebrow">Client Delivery Document • Phase 2 Roadmap</div>
+  <h1>EXPERIENCE STAYS — PHASE 2</h1>
+  <p>Detailed breakdown of <strong>Phase 2 (07 Dec – 12 Dec 2026)</strong> deliverables: AI-powered listing image fraud detection &amp; 3-tier approval, initial 1-to-1 Guest–Host booking query chat, unique Guest App listing UI, Super Admin pricing &amp; commission controls, and Audit/Error observability dashboards.</p>
+  <div class="meta">
+    <span>Project: Experience Stays</span>
+    <span>Phase: Phase 2 (6-Day Sprint)</span>
+    <span>Start Date: 07 December 2026</span>
+    <span>Target Completion: 12 December 2026</span>
+  </div>
+</header>
+
+<!-- KPI SUMMARY -->
+<section>
+  <div class="kpi-row">
+    <div class="kpi-box">
+      <div class="kpi-val">6 Days</div>
+      <div class="kpi-lbl">Sprint Window (07–12 Dec)</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-val">3-Tier</div>
+      <div class="kpi-lbl">Property Evaluation Gate</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-val">&lt; 1 Hour</div>
+      <div class="kpi-lbl">Auto-Block Fake Listings</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-val">5 Core</div>
+      <div class="kpi-lbl">Phase 2 Modules Delivered</div>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE 2 CORE DELIVERABLES -->
+<section>
+  <div class="head">
+    <h2>Phase 2 Core Deliverables (07 Dec – 12 Dec 2026)</h2>
+    <div class="sub">High-trust listing moderation, guest discovery experience, and full Super Admin operational visibility.</div>
+  </div>
+
+  <div class="grid-2">
+    <div class="phase-card active-phase">
+      <div class="phase-card-top">
+        <h3>1. AI Image Analysis &amp; Anti-Fraud Security</h3>
+        <span class="date-badge">Security &amp; Trust</span>
+      </div>
+      <p>Automated image forensics on host listing uploads combined with a strict 3-tier evaluation pipeline before any property goes live.</p>
+      <ul>
+        <li><strong>AI / Image Forensics:</strong> Analyze uploaded property images to detect duplicates, fake/stock photos, broken/corrupted files, and AI-generated images.</li>
+        <li><strong>1-Hour Auto-Block:</strong> Automatically block flagged fake listings within 1 hour of detection.</li>
+        <li><strong>Warning &amp; Ban Escalation:</strong> Send 1st warning email on first violation; on 2nd violation send 2nd warning email and permanently ban the host account.</li>
+        <li><strong>7-Day IP Network Blocking:</strong> If another account on the same IP address (Wi-Fi/internet) repeats fake listing activity within 7 days, block that IP address system-wide.</li>
+        <li><strong>3-Tier Evaluation:</strong> 1 automated AI/image check + 2 manual Super Admin approvals required before a listing goes live on the app.</li>
+      </ul>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-card-top">
+        <h3>2. Guest App Listing UI (Unique &amp; Complete)</h3>
+        <span class="date-badge">Mobile &amp; Web UI</span>
+      </div>
+      <p>Complete, distinctive Guest App interface for discovering and inspecting verified properties.</p>
+      <ul>
+        <li><strong>Full Property Detail View:</strong> High-resolution photo gallery, amenities, house rules, location context, and transparent pricing breakdown.</li>
+        <li><strong>Unique Visual Identity:</strong> Custom-crafted Experience Stays listing cards and detail layout tailored for high guest engagement.</li>
+        <li><strong>Responsive &amp; Fast:</strong> Smooth mobile-first experience with clean loading, empty, and error states.</li>
+      </ul>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-card-top">
+        <h3>3. 1-to-1 Guest &amp; Host Booking Query Chat</h3>
+        <span class="date-badge">Initial Level</span>
+      </div>
+      <p>Foundational 1-to-1 messaging channel so guests can send pre-booking queries directly to hosts.</p>
+      <ul>
+        <li><strong>Booking Query Thread:</strong> Guests can initiate a 1-to-1 query from a property listing to ask about availability, rules, or stay details.</li>
+        <li><strong>Host Response Flow:</strong> Hosts can view and reply to incoming guest booking queries in a clean conversation view.</li>
+        <li><strong>Booking Process Ready:</strong> Built as the foundation for full real-time booking chat in upcoming phases.</li>
+      </ul>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-card-top">
+        <h3>4. Super Admin Listings, Pricing &amp; Commission</h3>
+        <span class="date-badge">Governance</span>
+      </div>
+      <p>Centralized Super Admin tracking and dynamic marketplace pricing controls.</p>
+      <ul>
+        <li><strong>Listings Tracking System:</strong> Complete overview of all submitted, pending (Tier 1/2/3), approved, and blocked properties.</li>
+        <li><strong>Dynamic Pricing Controls:</strong> Increase or decrease property pricing rules based on marketplace demand.</li>
+        <li><strong>Platform Commission Rules:</strong> Configure and enforce platform commission rules across listings.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="phase-card-top">
+      <h3 style="margin:0;color:var(--navy);font-size:17px">5. Audit Logs, Failed API Calls &amp; Bugs Dashboard</h3>
+      <span class="tag purple">Observability &amp; Operations</span>
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin:6px 0 10px">Full-stack visibility for Super Admins and engineering operations to track system health and security events.</p>
+    <ul class="feature-list">
+      <li><strong>Immutable Audit Logs:</strong> Track admin approvals, listing blocks, account bans, IP blocks, and pricing/commission changes.</li>
+      <li><strong>Failed API Calls Monitor:</strong> Capture and display backend failed API requests with status codes, endpoints, and timestamps.</li>
+      <li><strong>Bugs &amp; Error Dashboard:</strong> Centralized view to inspect runtime errors and operational anomalies for rapid resolution.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 6-DAY EXECUTION TIMELINE -->
+<section>
+  <div class="head">
+    <h2>6-Day Sprint Execution Plan (07 Dec – 12 Dec 2026)</h2>
+    <div class="sub">Day-by-day delivery schedule across Backend, AI/Security, Guest App UI, and Super Admin Dashboard.</div>
+  </div>
+
+  <div class="card">
+    <div class="timeline">
+      <div class="item">
+        <div class="date">Day 1 • 07 Dec 2026</div>
+        <div class="rail"><div class="dot active"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>AI Image Analysis &amp; 3-Tier Approval Schema</h3>
+          <p>Set up image forensics pipeline (duplicate, fake, broken, AI-generated detection), 1-hour auto-block job, and 3-tier evaluation state machine.</p>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="date">Day 2 • 08 Dec 2026</div>
+        <div class="rail"><div class="dot"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>Warning Emails, Account Ban &amp; 7-Day IP Blocking</h3>
+          <p>Implement 1st/2nd warning email triggers, automatic account ban on 2nd offense, and 7-day same-IP repeat-offender network blocking.</p>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="date">Day 3 • 09 Dec 2026</div>
+        <div class="rail"><div class="dot"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>Guest App Property Listing UI</h3>
+          <p>Build the unique, complete Guest App property listing view with photo gallery, amenities, pricing breakdown, and responsive layout.</p>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="date">Day 4 • 10 Dec 2026</div>
+        <div class="rail"><div class="dot"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>1-to-1 Guest &amp; Host Booking Query Chat (Initial)</h3>
+          <p>Implement initial 1-to-1 query threads so guests can send booking queries to hosts and hosts can respond directly.</p>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="date">Day 5 • 11 Dec 2026</div>
+        <div class="rail"><div class="dot"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>Super Admin Listings, Pricing &amp; Commission System</h3>
+          <p>Build Super Admin tracking for all listings, 2-step manual approval queue, dynamic pricing adjustments, and platform commission rules.</p>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="date">Day 6 • 12 Dec 2026</div>
+        <div class="rail"><div class="dot"></div><div class="stem"></div></div>
+        <div class="detail">
+          <h3>Audit Logs, Failed API &amp; Bugs Dashboard + QA</h3>
+          <p>Deliver Audit Logs &amp; Failed API/Bugs Dashboard, run end-to-end verification, and finalize Phase 2 sprint handover.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- IMPORTANT NOTE -->
+<section>
+  <div class="warning">
+    <strong>⚠️ Important Note: Project Timeline Dependency &amp; Developer Resource Allocation</strong><br><br>
+    Ye stated delivery timeline (<strong>Phase 2: 07 December 2026 – 12 December 2026</strong> &amp; <strong>Final Handover: 26 January 2027</strong>) tabhi successfully achieve ho payega jab pura development time sirf aur sirf <strong>Experience Stays</strong> project ko hi milega.<br><br>
+    <strong>1. Single Dedicated Developer:</strong> Currently, iss project ke development ke liye sirf 1 single developer (<strong>Girish Goswami</strong>) dedicated hai. Ek hi developer simultaneously 2 ya 3 alag-alag projects run nahi kar sakta.<br><br>
+    <strong>2. No Context Switching / Outside Interruptions:</strong> Agar development cycle ke dauraan Experience Stays ke alawa other projects ke updates, bug fixes ya new feature requests aate rahe aur developer ka time divide hua, toh Experience Stays ka timeline aage extend (postpone) ho sakta hai.<br><br>
+    <strong>3. Timeline Guarantee Condition:</strong> Phase 2 ka <strong>12 December 2026</strong> milestone 100% committed hai provided developer ka focus exclusively Experience Stays par uninterrupted rahe.
+  </div>
+</section>
+
+<!-- FOOTER -->
+<div class="footer">
+  <strong>EXPERIENCE STAYS</strong> • Phase 2 Detailed Deliverables • Prepared on 07 December 2026 • Sprint Window: 07 Dec – 12 Dec 2026
+</div>
+
+</div>
+</body>
+</html>
