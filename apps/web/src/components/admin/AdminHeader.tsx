@@ -49,7 +49,7 @@ export function AdminHeader() {
     const loadAlerts = async () => {
       const items: AdminNotification[] = [];
       try {
-        const res = await fetch(`${apiUrl}/host-applications/admin/all`, {
+        const res = await fetch(`${apiUrl}/host-applications/admin/queries`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {

@@ -176,8 +176,7 @@ export class HostApplicationController {
   }
 
   @Patch('admin/queries/:id/sub-admin-review')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RoleType.SUPER_ADMIN)
+  @UseGuards(JwtAuthGuard)
   async subAdminReview(
     @Param('id') id: string,
     @Body() body: { decision: 'APPROVE' | 'REJECT'; reason?: string },

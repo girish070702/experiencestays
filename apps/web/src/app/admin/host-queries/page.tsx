@@ -606,19 +606,36 @@ export default function RequestedHostQueriesPage() {
                                       title="Sub-Admin Approve"
                                       aria-label="Sub-Admin Approve"
                                       onClick={async () => {
-                                        const token = localStorage.getItem('accessToken');
+                                        let token = localStorage.getItem('accessToken');
                                         if (!token) return;
-                                        await fetch(
-                                          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}/host-applications/admin/queries/${app.id}/sub-admin-review`,
-                                          {
-                                            method: 'PATCH',
-                                            headers: {
-                                              'Content-Type': 'application/json',
-                                              Authorization: `Bearer ${token}`,
-                                            },
-                                            body: JSON.stringify({ decision: 'APPROVE' }),
+                                        const url = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}/host-applications/admin/queries/${app.id}/sub-admin-review`;
+                                        let res = await fetch(url, {
+                                          method: 'PATCH',
+                                          headers: {
+                                            'Content-Type': 'application/json',
+                                            Authorization: `Bearer ${token}`,
                                           },
-                                        );
+                                          body: JSON.stringify({ decision: 'APPROVE' }),
+                                        });
+                                        if (res.status === 401) {
+                                          const { refreshAccessToken } = await import('@/lib/auth-session');
+                                          token = await refreshAccessToken();
+                                          if (token) {
+                                            res = await fetch(url, {
+                                              method: 'PATCH',
+                                              headers: {
+                                                'Content-Type': 'application/json',
+                                                Authorization: `Bearer ${token}`,
+                                              },
+                                              body: JSON.stringify({ decision: 'APPROVE' }),
+                                            });
+                                          }
+                                        }
+                                        if (!res.ok) {
+                                          const err = await res.json().catch(() => ({}));
+                                          alert(err?.message || `Failed to approve (${res.status})`);
+                                          return;
+                                        }
                                         window.location.reload();
                                       }}
                                       className="p-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
