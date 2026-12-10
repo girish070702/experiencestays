@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
 import { HelpCategory, QueryStatus } from '@experiencestays/database';
 import { CreateHelpQueryDto } from './dto/create-help-query.dto';
 import { CreateHelpArticleDto } from './dto/create-help-article.dto';
@@ -8,7 +9,10 @@ import * as crypto from 'crypto';
 
 @Injectable()
 export class HelpService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly adminNotifications: AdminNotificationsService,
+  ) {}
 
   /**
    * Helper: Generates unique human-readable query reference code
@@ -121,6 +125,13 @@ export class HelpService {
         throw err;
       }
     }
+
+    await this.adminNotifications.createNotification({
+      type: 'NEW_QUERY',
+      title: `New Query: ${query.subject}`,
+      subtitle: `${query.name} (${query.referenceNumber})`,
+      href: '/admin/help-center/queries',
+    });
 
     return {
       referenceNumber: query.referenceNumber,

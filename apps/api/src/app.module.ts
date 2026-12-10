@@ -8,6 +8,8 @@ import { ProfileModule } from './modules/profile/profile.module';
 import { HelpModule } from './modules/help/help.module';
 import { MediaModule } from './modules/media/media.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
+import { AdminNotificationsModule } from './modules/admin-notifications/admin-notifications.module';
+import { AdminObservabilityModule } from './modules/admin-observability/admin-observability.module';
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { ModerationModule } from './modules/moderation/moderation.module';
     HelpModule,
     MediaModule,
     ModerationModule,
+    AdminNotificationsModule,
+    AdminObservabilityModule,
   ],
 })
 export class AppModule {}

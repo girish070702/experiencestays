@@ -19,9 +19,22 @@ export function SessionBootstrap() {
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncSession();
+      }
+    };
+
     syncSession();
-    const intervalId = window.setInterval(syncSession, 10 * 60 * 1000);
-    return () => window.clearInterval(intervalId);
+    const intervalId = window.setInterval(syncSession, 4 * 60 * 1000);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', syncSession);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', syncSession);
+    };
   }, []);
 
   return null;

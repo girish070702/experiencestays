@@ -373,3 +373,16 @@ model BlockedIp {
   @@index([ipAddress])
   @@map("blocked_ips")
 }
+
+model AdminNotification {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type      String   @db.VarChar(50) // NEW_LISTING, LISTING_UPDATED, NEW_USER, NEW_APPEAL, NEW_BLOCKED_IP, NEW_QUERY
+  title     String   @db.VarChar(255)
+  subtitle  String   @db.VarChar(500)
+  href      String   @db.VarChar(255)
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([isRead, createdAt(sort: Desc)])
+  @@map("admin_notifications")
+}

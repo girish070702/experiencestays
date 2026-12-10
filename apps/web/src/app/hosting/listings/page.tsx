@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -40,6 +40,34 @@ export default function HostListingsPage() {
   const [isPhoneConfirmed, setIsPhoneConfirmed] = useState<boolean>(false);
   const [isIdentityVerified, setIsIdentityVerified] = useState<boolean>(false);
   const [isSwitchingToTravelling, setIsSwitchingToTravelling] = useState<boolean>(false);
+  const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleLogout = async () => {
+    setIsMenuOpen(false);
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      await fetch(`${apiUrl}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // ignore network error on logout
+    }
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('currentUser');
+    router.push('/explore');
+  };
 
   const handleSwitchToTravelling = () => {
     setIsSwitchingToTravelling(true);
@@ -160,7 +188,14 @@ export default function HostListingsPage() {
             category: r.category,
             city: r.city,
             state: r.state,
-            photoUrl: r.photos?.find((p: any) => p.isCover)?.url || r.photos?.[0]?.url,
+            photoUrl: (() => {
+              const raw =
+                r.photos?.find((p: any) => p?.isCover)?.url ||
+                (typeof r.photos?.[0] === 'string' ? r.photos[0] : r.photos?.[0]?.url);
+              if (!raw) return undefined;
+              const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
+              return raw.startsWith('/') ? `${apiOrigin}${raw}` : raw;
+            })(),
             basePrice: Math.round(r.basePriceRupees || (Number(r.basePricePaise) || 0) / 100),
             status: r.status,
             rejectionReason: r.rejectionReason,
@@ -261,13 +296,69 @@ export default function HostListingsPage() {
           </Link>
 
           {/* 3. Standalone Hamburger Menu Circle */}
-          <button
-            type="button"
-            className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-800 transition-all hover:scale-105 active:scale-95 focus:outline-none cursor-pointer"
-            aria-label="Toggle menu"
-          >
-            <Menu className="w-4 h-4" />
-          </button>
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-800 transition-all hover:scale-105 active:scale-95 focus:outline-none cursor-pointer"
+              aria-label="Toggle menu"
+              aria-expanded={isMenuOpen}
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+
+            {isMenuOpen && (
+              <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-neutral-200 shadow-lg py-2 z-50">
+                <Link
+                  href="/hosting/listings"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="block px-4 py-2.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50 transition-colors"
+                >
+                  Listings
+                </Link>
+                <Link
+                  href="/become-a-host"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="block px-4 py-2.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50 transition-colors"
+                >
+                  Create a new listing
+                </Link>
+                <Link
+                  href="/users/profile"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="block px-4 py-2.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50 transition-colors"
+                >
+                  Account
+                </Link>
+                <div className="my-1.5 border-t border-neutral-100" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    handleSwitchToTravelling();
+                  }}
+                  className="w-full text-left px-4 py-2.5 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
+                >
+                  Switch to travelling
+                </button>
+                <Link
+                  href="/help"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="block px-4 py-2.5 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors"
+                >
+                  Help Centre
+                </Link>
+                <div className="my-1.5 border-t border-neutral-100" />
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full text-left px-4 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                >
+                  Log out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -363,7 +454,7 @@ export default function HostListingsPage() {
             return (
               <Link
                 key={item.id}
-                href="/hosting/listings/editor"
+                href={`/hosting/listings/${item.id}/editor`}
                 className="block w-full rounded-3xl overflow-hidden group cursor-pointer text-left"
               >
                 <div className="relative aspect-[4/3] w-full min-h-[220px] rounded-3xl overflow-hidden bg-white border border-neutral-200 flex items-center justify-center">

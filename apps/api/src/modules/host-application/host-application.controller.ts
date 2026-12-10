@@ -251,4 +251,27 @@ export class HostApplicationController {
       data: updated,
     };
   }
+
+  @Patch(':id/editor')
+  @UseGuards(JwtAuthGuard)
+  async updateHostEditor(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      title?: string;
+      photos?: string[];
+      photoTour?: Record<string, string[]>;
+      category?: string;
+      placeType?: string;
+    },
+    @Req() req: any,
+  ) {
+    const updated = await this.service.updateEditorForHost(id, req.user.id, body);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Listing editor changes saved.',
+      data: updated,
+    };
+  }
 }

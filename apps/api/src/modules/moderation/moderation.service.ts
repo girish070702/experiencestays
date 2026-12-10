@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service';
+import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
 import { analyzeImageBuffer, hammingDistanceHex } from './image-forensics.util';
 
 export interface EvaluationOutcome {
@@ -26,7 +27,10 @@ const DUPLICATE_HAMMING_THRESHOLD = 6; // >= 90% structural similarity
 export class ModerationService {
   private readonly logger = new Logger(ModerationService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly adminNotifications: AdminNotificationsService,
+  ) {}
 
   async isIpBlocked(ipAddress: string): Promise<boolean> {
     if (!ipAddress) return false;
@@ -409,6 +413,13 @@ export class ModerationService {
             reason: 'Repeated fake listing uploads across multiple accounts within 7 days.',
             isPermanent: true,
           },
+        });
+
+        await this.adminNotifications.createNotification({
+          type: 'NEW_BLOCKED_IP',
+          title: `IP Blocked: ${clientIp}`,
+          subtitle: 'Repeated fake listing uploads across multiple accounts within 7 days.',
+          href: '/admin/security/blocked-ips',
         });
 
         // Ban all existing accounts associated with this blocked IP

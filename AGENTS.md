@@ -33,8 +33,8 @@ At the beginning of **EVERY SINGLE TASK**, before doing anything else, you MUST 
 * **Prompt length is irrelevant:** Even for single-line prompts (e.g. *"Fix this button"*, *"Add a field"*, *"Update database"*), the complete documentation review workflow is **100% compulsory**.
 * **Zero assumptions:** Never assume an endpoint, table, component, or utility exists just because it is common practice. Inspect the codebase first.
 * **Mandatory First-Line Attestation on EVERY Reply:** On every user prompt, ONLY AFTER genuinely reading and verifying the required `.md` rule files, start your reply with the exact line:
-  `yes boss !! I read all rules files completely then after I do work`
-  *(Strict Honesty Gate: Never output this line if you skipped reading the rule files.)*
+  `yes boss !! I read all required files only`
+  *(Strict Honesty Gate: Never output this line if you skipped reading the required rule files.)*
 
 ---
 

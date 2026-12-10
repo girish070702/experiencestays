@@ -12,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
 import { PasswordService } from './password.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -39,6 +40,7 @@ export class AuthService {
     private readonly passwordService: PasswordService,
     private readonly jwtService: JwtService,
     private readonly configService?: ConfigService,
+    private readonly adminNotifications?: AdminNotificationsService,
   ) {
     const secret =
       this.configService?.get<string>('JWT_ACCESS_SECRET') ||
@@ -118,6 +120,13 @@ export class AuthService {
           include: { role: true },
         },
       },
+    });
+
+    await this.adminNotifications?.createNotification({
+      type: 'NEW_USER',
+      title: `New User: ${newUser.firstName} ${newUser.lastName}`,
+      subtitle: newUser.email || newUser.phone || 'Registered on platform',
+      href: '/admin/users',
     });
 
     const userProfile = this.mapToAuthenticatedUser(newUser);
@@ -487,6 +496,13 @@ export class AuthService {
           include: { role: true },
         },
       },
+    });
+
+    await this.adminNotifications?.createNotification({
+      type: 'NEW_USER',
+      title: `New User: ${newUser.firstName} ${newUser.lastName}`,
+      subtitle: newUser.email || newUser.phone || 'Registered on platform',
+      href: '/admin/users',
     });
 
     // Record rate limit attempt
@@ -904,6 +920,13 @@ export class AuthService {
         appealNumber: nextAppealNumber,
         status: 'PENDING',
       },
+    });
+
+    await this.adminNotifications?.createNotification({
+      type: 'NEW_APPEAL',
+      title: `New User Appeal #${nextAppealNumber}`,
+      subtitle: `${user.firstName} ${user.lastName} (${user.email})`,
+      href: '/admin/security/appeals',
     });
 
     return {

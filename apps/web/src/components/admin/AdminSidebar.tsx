@@ -17,6 +17,8 @@ import {
   Inbox,
   Menu,
   X,
+  Terminal,
+  Activity,
 } from 'lucide-react';
 
 export const AdminSidebar: React.FC = () => {
@@ -24,6 +26,22 @@ export const AdminSidebar: React.FC = () => {
   const router = useRouter();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [allowedTabs, setAllowedTabs] = useState<string[] | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [unreadByType, setUnreadByType] = useState<Record<string, number>>({});
+
+  const TAB_NOTIFICATION_TYPES: Record<string, string[]> = {
+    '/admin/host-queries': ['NEW_LISTING', 'LISTING_UPDATED'],
+    '/admin/users': ['NEW_USER'],
+    '/admin/user-appeals': ['NEW_APPEAL'],
+    '/admin/blocked-ips': ['NEW_BLOCKED_IP'],
+    '/admin/help-center/queries': ['NEW_QUERY'],
+  };
+
+  const hasUnreadForTab = (href: string) => {
+    const types = TAB_NOTIFICATION_TYPES[href];
+    if (!types) return false;
+    return types.some((t) => (unreadByType[t] || 0) > 0);
+  };
 
   useEffect(() => {
     try {
@@ -31,14 +49,79 @@ export const AdminSidebar: React.FC = () => {
       const user = raw ? JSON.parse(raw) : null;
       const roles: string[] = user?.roles || [];
       if (!roles.includes('SUPER_ADMIN') && Array.isArray(user?.adminPermissions)) {
-        setAllowedTabs(user.adminPermissions);
+        const perms: string[] = user.adminPermissions;
+        setAllowedTabs(perms);
+
+        // Enforce route-level access: redirect Sub-Admin if current path is not permitted
+        if (pathname && pathname !== '/admin/login') {
+          const pathKey = pathname.replace('/admin/', '').split('/')[0] || '';
+          const isHelpCenter = pathKey === 'help-center' && (perms.includes('help-centre') || perms.includes('help-center'));
+          const hasAccess = isHelpCenter || perms.includes(pathKey);
+          if (!hasAccess) {
+            const firstAllowed = perms[0];
+            if (firstAllowed === 'help-centre' || firstAllowed === 'help-center') {
+              router.replace('/admin/help-center');
+            } else if (firstAllowed) {
+              router.replace(`/admin/${firstAllowed}`);
+            } else {
+              router.replace('/admin/login');
+            }
+          }
+        }
       } else {
         setAllowedTabs(null);
       }
     } catch {
       setAllowedTabs(null);
+    } finally {
+      setIsLoaded(true);
     }
-  }, []);
+  }, [pathname, router]);
+
+  useEffect(() => {
+    if (pathname === '/admin/login' || typeof window === 'undefined') return;
+    const token =
+      localStorage.getItem('adminAccessToken') ||
+      localStorage.getItem('accessToken');
+    if (!token) return;
+
+    const apiUrl =
+      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+
+    const syncTabNotifications = async () => {
+      const activeTypes = TAB_NOTIFICATION_TYPES[pathname];
+      if (activeTypes && activeTypes.length > 0) {
+        try {
+          await fetch(`${apiUrl}/admin/notifications/read-by-types`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ types: activeTypes }),
+          });
+        } catch {
+          // Ignore transient network errors
+        }
+      }
+
+      try {
+        const res = await fetch(`${apiUrl}/admin/notifications?limit=1`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json?.data?.unreadByType) {
+            setUnreadByType(json.data.unreadByType);
+          }
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    syncTabNotifications();
+  }, [pathname]);
 
   const handleLogout = () => {
     clearAdminSession();
@@ -76,6 +159,18 @@ export const AdminSidebar: React.FC = () => {
       icon: ShieldAlert,
       description: 'View and unblock blocked network IP addresses',
     },
+    {
+      label: 'Backend Logs',
+      href: '/admin/backend-logs',
+      icon: Terminal,
+      description: 'Live API requests, errors, and stack traces',
+    },
+    {
+      label: 'System Health',
+      href: '/admin/system-health',
+      icon: Activity,
+      description: 'Database latency, memory, and runtime diagnostics',
+    },
   ];
 
   const allSupportItems = [
@@ -94,6 +189,7 @@ export const AdminSidebar: React.FC = () => {
   ];
 
   const isTabAllowed = (href: string) => {
+    if (!isLoaded) return false;
     if (allowedTabs === null) return true;
     const key = href.replace('/admin/', '').split('/')[0] || '';
     if (key === 'help-center') return allowedTabs.includes('help-centre') || allowedTabs.includes('help-center');
@@ -188,7 +284,15 @@ export const AdminSidebar: React.FC = () => {
                       <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
                       <span>{item.label}</span>
                     </div>
-                    {isActive && <ChevronRight className="w-4 h-4 text-white" />}
+                    <div className="flex items-center gap-2">
+                      {!isActive && hasUnreadForTab(item.href) && (
+                        <span
+                          aria-label="Unread notifications"
+                          className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-neutral-900"
+                        />
+                      )}
+                      {isActive && <ChevronRight className="w-4 h-4 text-white" />}
+                    </div>
                   </Link>
                 );
               })}
@@ -218,7 +322,15 @@ export const AdminSidebar: React.FC = () => {
                       <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
                       <span>{item.label}</span>
                     </div>
-                    {isActive && <ChevronRight className="w-4 h-4 text-white" />}
+                    <div className="flex items-center gap-2">
+                      {!isActive && hasUnreadForTab(item.href) && (
+                        <span
+                          aria-label="Unread notifications"
+                          className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-neutral-900"
+                        />
+                      )}
+                      {isActive && <ChevronRight className="w-4 h-4 text-white" />}
+                    </div>
                   </Link>
                 );
               })}

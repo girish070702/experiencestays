@@ -60,14 +60,14 @@ export async function refreshAccessToken(): Promise<string | null> {
 }
 
 /**
- * Checks whether a JWT accessToken is missing or expires within the next 60 seconds.
+ * Checks whether a JWT accessToken is missing or expires within the next 3 minutes.
  */
 export function isAccessTokenExpiring(token: string | null): boolean {
   if (!token) return true;
   try {
     const payload = JSON.parse(atob(token.split('.')[1] || ''));
     if (!payload?.exp) return false;
-    return Date.now() >= payload.exp * 1000 - 60_000;
+    return Date.now() >= payload.exp * 1000 - 3 * 60_000;
   } catch {
     return true;
   }

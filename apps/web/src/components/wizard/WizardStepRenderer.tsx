@@ -636,10 +636,10 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
                   {
                     key: 'bathrooms' as const,
                     label: 'Bathrooms',
-                    min: 0.5,
+                    min: 1,
                     max: 15,
                     val: draft.capacity.bathrooms,
-                    step: 0.5,
+                    step: 1,
                   },
                 ]
                 : [
@@ -667,10 +667,10 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
                   {
                     key: 'bathrooms' as const,
                     label: 'Bathrooms',
-                    min: 0.5,
+                    min: 1,
                     max: 15,
                     val: draft.capacity.bathrooms,
-                    step: 0.5,
+                    step: 1,
                   },
                 ]
             ).map((item) => (
@@ -886,14 +886,14 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
             <textarea
               rows={3}
               value={draft.title}
-              maxLength={50}
+              maxLength={100}
               placeholder="e.g. Lakeside Heritage Villa with Private Pool"
               onChange={(e) => updateDraft({ title: e.target.value })}
               className="w-full min-h-[120px] p-4 sm:p-5 rounded-2xl border border-neutral-300 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 text-base sm:text-lg text-neutral-900 resize-none font-normal leading-relaxed placeholder:text-neutral-400"
             />
             <div className="mt-2 flex items-center justify-between text-xs text-neutral-500 font-medium">
               <span>Catchy and clear</span>
-              <span>{draft.title.length}/50</span>
+              <span>{draft.title.length}/100</span>
             </div>
           </div>
         </div>

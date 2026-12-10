@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { refreshAccessToken } from '@/lib/auth-session';
 import {
   User as UserIcon,
   Menu,
@@ -162,36 +163,17 @@ function ExploreContent() {
                   return;
                 }
                 if (meRes.status === 401) {
-                  const refreshRes = await fetch(`${apiUrl}/auth/refresh`, {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({}),
-                  });
-                  const refreshJson = await refreshRes.json().catch(() => ({}));
-                  const freshToken = refreshJson?.data?.accessToken;
-                  if (refreshRes.ok && freshToken) {
-                    localStorage.setItem('accessToken', freshToken);
-                    if (refreshJson?.data?.user) {
-                      setCurrentUser(refreshJson.data.user);
-                      localStorage.setItem('currentUser', JSON.stringify(refreshJson.data.user));
+                  const freshToken = await refreshAccessToken();
+                  if (freshToken) {
+                    const updatedUserRaw = localStorage.getItem('currentUser');
+                    if (updatedUserRaw) {
+                      try {
+                        setCurrentUser(JSON.parse(updatedUserRaw));
+                      } catch {}
                     }
                     return;
                   }
-                  // Only clear session if accessToken is actually expired or missing
-                  const existing = localStorage.getItem('accessToken');
-                  let isStillValid = false;
-                  if (existing) {
-                    try {
-                      const payload = JSON.parse(atob(existing.split('.')[1] || ''));
-                      if (payload?.exp && payload.exp * 1000 > Date.now()) {
-                        isStillValid = true;
-                      }
-                    } catch {}
-                  }
-                  if (!isStillValid) {
-                    localStorage.removeItem('accessToken');
-                    localStorage.removeItem('currentUser');
+                  if (!localStorage.getItem('accessToken')) {
                     setCurrentUser(null);
                     setHasHostListing(false);
                     setIsMenuOpen(false);

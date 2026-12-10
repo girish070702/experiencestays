@@ -606,7 +606,7 @@ export default function RequestedHostQueriesPage() {
                                       title="Sub-Admin Approve"
                                       aria-label="Sub-Admin Approve"
                                       onClick={async () => {
-                                        let token = localStorage.getItem('accessToken');
+                                        let token = getAdminToken();
                                         if (!token) return;
                                         const url = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}/host-applications/admin/queries/${app.id}/sub-admin-review`;
                                         let res = await fetch(url, {
@@ -649,19 +649,36 @@ export default function RequestedHostQueriesPage() {
                                       onClick={async () => {
                                         const reason = window.prompt('Enter rejection reason for Super Admin:');
                                         if (!reason || !reason.trim()) return;
-                                        const token = localStorage.getItem('accessToken');
+                                        let token = getAdminToken();
                                         if (!token) return;
-                                        await fetch(
-                                          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}/host-applications/admin/queries/${app.id}/sub-admin-review`,
-                                          {
-                                            method: 'PATCH',
-                                            headers: {
-                                              'Content-Type': 'application/json',
-                                              Authorization: `Bearer ${token}`,
-                                            },
-                                            body: JSON.stringify({ decision: 'REJECT', reason: reason.trim() }),
+                                        const url = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}/host-applications/admin/queries/${app.id}/sub-admin-review`;
+                                        let res = await fetch(url, {
+                                          method: 'PATCH',
+                                          headers: {
+                                            'Content-Type': 'application/json',
+                                            Authorization: `Bearer ${token}`,
                                           },
-                                        );
+                                          body: JSON.stringify({ decision: 'REJECT', reason: reason.trim() }),
+                                        });
+                                        if (res.status === 401) {
+                                          const { refreshAccessToken } = await import('@/lib/auth-session');
+                                          token = await refreshAccessToken();
+                                          if (token) {
+                                            res = await fetch(url, {
+                                              method: 'PATCH',
+                                              headers: {
+                                                'Content-Type': 'application/json',
+                                                Authorization: `Bearer ${token}`,
+                                              },
+                                              body: JSON.stringify({ decision: 'REJECT', reason: reason.trim() }),
+                                            });
+                                          }
+                                        }
+                                        if (!res.ok) {
+                                          const err = await res.json().catch(() => ({}));
+                                          alert(err?.message || `Failed to reject (${res.status})`);
+                                          return;
+                                        }
                                         window.location.reload();
                                       }}
                                       className="p-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors cursor-pointer"

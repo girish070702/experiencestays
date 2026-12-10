@@ -10,13 +10,17 @@ import { FAKE_ADDRESS_REASON, verifyAddressMatch } from './address-verification.
 import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
 
 const MAX_APPLICATION_NUMBER_RETRIES = 10;
 
 @Injectable()
 export class HostApplicationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly adminNotifications: AdminNotificationsService,
+  ) {}
 
   private generateApplicationNumber(): string {
     const today = new Date();
@@ -203,6 +207,13 @@ export class HostApplicationService {
                 },
               });
 
+              await this.adminNotifications.createNotification({
+                type: 'NEW_BLOCKED_IP',
+                title: `IP Blocked: ${clientIp}`,
+                subtitle: FAKE_ADDRESS_REASON,
+                href: '/admin/security/blocked-ips',
+              });
+
               const ipLogs = await this.prisma.listingModerationLog.findMany({
                 where: { clientIp, userId: { not: null } },
                 select: { userId: true },
@@ -239,6 +250,13 @@ export class HostApplicationService {
             throw new ForbiddenException(FAKE_ADDRESS_REASON);
           }
         }
+
+        await this.adminNotifications.createNotification({
+          type: 'NEW_LISTING',
+          title: `New Listing: ${created.propertyTitle || created.applicationNumber}`,
+          subtitle: `${created.city}, ${created.state} • ${created.applicationNumber}`,
+          href: '/admin/host-queries',
+        });
 
         return this.serializeApplication(created);
       } catch (err: any) {
@@ -427,6 +445,13 @@ export class HostApplicationService {
         subAdminReason: reason?.trim() || null,
       },
     });
+    await this.adminNotifications.createNotification({
+      type: 'LISTING_UPDATED',
+      title: `Listing Updated: ${updated.propertyTitle || updated.applicationNumber}`,
+      subtitle: `Host edited listing (${updated.applicationNumber})`,
+      href: '/admin/host-queries',
+    });
+
     return this.serializeApplication(updated);
   }
 
@@ -468,6 +493,13 @@ export class HostApplicationService {
       }
     }
 
+    await this.adminNotifications.createNotification({
+      type: 'LISTING_UPDATED',
+      title: `Listing Updated: ${updated.propertyTitle || updated.applicationNumber}`,
+      subtitle: `Host edited listing (${updated.applicationNumber})`,
+      href: '/admin/host-queries',
+    });
+
     return this.serializeApplication(updated);
   }
 
@@ -495,6 +527,13 @@ export class HostApplicationService {
         reviewedBy: adminUserId,
         reviewedAt: new Date(),
       },
+    });
+
+    await this.adminNotifications.createNotification({
+      type: 'LISTING_UPDATED',
+      title: `Listing Updated: ${updated.propertyTitle || updated.applicationNumber}`,
+      subtitle: `Host edited listing (${updated.applicationNumber})`,
+      href: '/admin/host-queries',
     });
 
     return this.serializeApplication(updated);
@@ -586,5 +625,56 @@ export class HostApplicationService {
     ]);
 
     return { deleted: true, id };
+  }
+
+  /**
+   * Updates a host's listing photos, categorized photoTour segments, and title from the Listing Editor.
+   * Immediately reflects in Super Admin / Sub-Admin review views.
+   */
+  async updateEditorForHost(
+    id: string,
+    userId: string,
+    body: {
+      title?: string;
+      photos?: string[];
+      photoTour?: Record<string, string[]>;
+      category?: string;
+      placeType?: string;
+    },
+  ) {
+    const existing = await this.prisma.hostApplication.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException('Host application not found.');
+    }
+    if (existing.userId !== userId) {
+      throw new ForbiddenException('You do not have permission to edit this listing.');
+    }
+
+    const updated = await this.prisma.hostApplication.update({
+      where: { id },
+      data: {
+        ...(body.title !== undefined && body.title.trim()
+          ? { propertyTitle: body.title.trim().slice(0, 100) }
+          : {}),
+        ...(Array.isArray(body.photos) ? { photos: body.photos } : {}),
+        ...(body.category !== undefined && body.category.trim()
+          ? { category: body.category.trim() }
+          : {}),
+        ...(body.placeType !== undefined && body.placeType.trim()
+          ? { placeType: body.placeType.trim() }
+          : {}),
+      },
+    });
+
+    await this.adminNotifications.createNotification({
+      type: 'LISTING_UPDATED',
+      title: `Listing Updated: ${updated.propertyTitle || updated.applicationNumber}`,
+      subtitle: `Host edited listing (${updated.applicationNumber})`,
+      href: '/admin/host-queries',
+    });
+
+    return this.serializeApplication(updated);
   }
 }
