@@ -478,9 +478,7 @@ export class HostApplicationService {
   }
 
   async approveForAdmin(id: string, adminUserId: string, password?: string) {
-    if (password !== undefined) {
-      await this.verifyAdminPassword(adminUserId, password);
-    }
+    await this.verifyAdminPassword(adminUserId, password ?? '');
     const existing = await this.prisma.hostApplication.findUnique({
       where: { id },
     });
@@ -526,9 +524,7 @@ export class HostApplicationService {
   }
 
   async rejectForAdmin(id: string, adminUserId: string, reason: string, password?: string) {
-    if (password !== undefined) {
-      await this.verifyAdminPassword(adminUserId, password);
-    }
+    await this.verifyAdminPassword(adminUserId, password ?? '');
     const existing = await this.prisma.hostApplication.findUnique({
       where: { id },
     });

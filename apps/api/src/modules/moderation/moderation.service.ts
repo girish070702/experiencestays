@@ -6,6 +6,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import * as dns from 'dns/promises';
+import * as net from 'net';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
 import { analyzeImageBuffer, hammingDistanceHex } from './image-forensics.util';
@@ -387,14 +389,15 @@ export class ModerationService {
     }
 
     let ipBlocked = false;
-    if (clientIp) {
+    if (clientIp && userId) {
       const sevenDaysAgo = new Date(Date.now() - SEVEN_DAYS_MS);
       const otherAccountAbuse = await this.prisma.listingModerationLog.findFirst({
         where: {
           clientIp,
           action: 'AUTO_BLOCKED',
           createdAt: { gte: sevenDaysAgo },
-          ...(userId ? { userId: { not: userId } } : {}),
+          applicationId: { not: applicationId },
+          AND: [{ userId: { not: null } }, { userId: { not: userId } }],
         },
       });
 
@@ -515,9 +518,67 @@ export class ModerationService {
     }
   }
 
+  private isPrivateOrReservedIp(ip: string): boolean {
+    const normalized = ip.toLowerCase().replace(/^::ffff:/, '');
+    if (net.isIPv4(normalized)) {
+      const [a = -1, b = -1] = normalized.split('.').map(Number);
+      if (a < 0 || b < 0) return true;
+      if (a === 0 || a === 10 || a === 127) return true;
+      if (a === 169 && b === 254) return true;
+      if (a === 172 && b >= 16 && b <= 31) return true;
+      if (a === 192 && b === 168) return true;
+      if (a === 100 && b >= 64 && b <= 127) return true;
+      if (a >= 224) return true;
+      return false;
+    }
+    if (net.isIPv6(ip)) {
+      const lower = ip.toLowerCase();
+      if (lower === '::' || lower === '::1') return true;
+      if (lower.startsWith('fc') || lower.startsWith('fd')) return true;
+      if (lower.startsWith('fe8') || lower.startsWith('fe9') || lower.startsWith('fea') || lower.startsWith('feb')) {
+        return true;
+      }
+      return false;
+    }
+    return true;
+  }
+
+  private async validatePublicImageUrl(rawUrl: string): Promise<URL | null> {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return null;
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    const hostname = parsed.hostname.toLowerCase();
+    if (!hostname || hostname === 'localhost' || hostname.endsWith('.local') || hostname === 'metadata.google.internal') {
+      return null;
+    }
+    if (net.isIP(hostname)) {
+      return this.isPrivateOrReservedIp(hostname) ? null : parsed;
+    }
+    try {
+      const records = await dns.lookup(hostname, { all: true });
+      if (!records.length || records.some((r) => this.isPrivateOrReservedIp(r.address))) {
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
   private async fetchImageBuffer(url: string): Promise<Buffer | null> {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      const safeUrl = await this.validatePublicImageUrl(url);
+      if (!safeUrl) return null;
+      const res = await fetch(safeUrl.toString(), {
+        signal: AbortSignal.timeout(5000),
+        redirect: 'error',
+      });
       if (!res.ok) return null;
       const arr = await res.arrayBuffer();
       return Buffer.from(arr);

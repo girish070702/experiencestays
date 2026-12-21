@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { ModerationService } from './moderation.service';
+import { extractTrustedClientIp } from '../../common/utils/client-ip.util';
 
 @Injectable()
 export class IpBlockGuard implements CanActivate {
@@ -13,13 +14,7 @@ export class IpBlockGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<Request>();
-    const forwarded = req.headers['x-forwarded-for'];
-    const rawIp = Array.isArray(forwarded)
-      ? forwarded[0]
-      : typeof forwarded === 'string'
-        ? forwarded.split(',')[0]
-        : req.ip;
-    const clientIp = rawIp?.trim() || '';
+    const clientIp = extractTrustedClientIp(req) || '';
 
     if (await this.moderationService.isIpBlocked(clientIp)) {
       throw new ForbiddenException(

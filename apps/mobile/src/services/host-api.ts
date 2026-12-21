@@ -182,6 +182,32 @@ export async function fetchPublicExploreListings(
   return Array.isArray(json?.data) ? (json.data as RemoteHostListing[]) : [];
 }
 
+export async function requestHostPhoneOtp(phone: string): Promise<void> {
+  const cleanPhone = phone.replace(/[\s()-]/g, '').trim();
+  const res = await fetch(`${API_BASE_URL}/auth/otp-request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier: cleanPhone }),
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    throw new Error(json?.message || 'Failed to send verification code.');
+  }
+}
+
+export async function verifyHostPhoneOtp(phone: string, otp: string): Promise<void> {
+  const cleanPhone = phone.replace(/[\s()-]/g, '').trim();
+  const res = await fetch(`${API_BASE_URL}/auth/verify-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier: cleanPhone, otp: otp.trim() }),
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    throw new Error(json?.message || 'Invalid or expired verification code.');
+  }
+}
+
 export async function verifyHostPhoneOnBackend(phone: string): Promise<void> {
   const token = await getAccessToken();
   if (!token) return;
@@ -195,14 +221,33 @@ export async function verifyHostPhoneOnBackend(phone: string): Promise<void> {
   });
 }
 
-export async function verifyHostIdentityOnBackend(): Promise<void> {
+export interface SubmitIdentityVerificationDto {
+  docType: string;
+  legalFirstName?: string;
+  legalLastName?: string;
+  preferredName?: string;
+  dateOfBirth?: string;
+  frontImage?: string;
+  backImage?: string;
+}
+
+export async function submitHostIdentityVerification(
+  payload: SubmitIdentityVerificationDto,
+): Promise<void> {
   const token = await getAccessToken();
-  if (!token) return;
-  await fetch(`${API_BASE_URL}/users/profile/verify-identity`, {
-    method: 'PUT',
+  if (!token) {
+    throw new Error('Please sign in to submit identity verification.');
+  }
+  const res = await fetch(`${API_BASE_URL}/user-verifications`, {
+    method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
+    body: JSON.stringify(payload),
   });
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    throw new Error(json?.message || 'Failed to submit identity verification.');
+  }
 }

@@ -19,6 +19,7 @@ import { RejectHostApplicationDto } from './dto/reject-host-application.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { IpBlockGuard } from '../moderation/ip-block.guard';
 import { ModerationService } from '../moderation/moderation.service';
+import { extractTrustedClientIp } from '../../common/utils/client-ip.util';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 
@@ -34,13 +35,7 @@ export class HostApplicationController {
   @HttpCode(HttpStatus.CREATED)
   async submit(@Body() dto: SubmitHostApplicationDto, @Req() req: any) {
     const userId = req.user.id;
-    const forwarded = req.headers['x-forwarded-for'];
-    const clientIp =
-      (Array.isArray(forwarded)
-        ? forwarded[0]
-        : typeof forwarded === 'string'
-          ? forwarded.split(',')[0]
-          : req.ip)?.trim() || null;
+    const clientIp = extractTrustedClientIp(req);
 
     const application = await this.service.submitApplication(dto, userId, clientIp);
 
@@ -59,7 +54,8 @@ export class HostApplicationController {
         if (!outcome.passed) {
           finalApplication = {
             ...application,
-            status: 'REJECTED' as typeof application.status,
+            status: 'PENDING_REVIEW' as typeof application.status,
+            systemStatus: 'REJECTED_BY_SYSTEM',
             rejectionReason: outcome.reasons.join('; '),
           };
         }
@@ -266,13 +262,7 @@ export class HostApplicationController {
     },
     @Req() req: any,
   ) {
-    const forwarded = req.headers['x-forwarded-for'];
-    const clientIp =
-      (Array.isArray(forwarded)
-        ? forwarded[0]
-        : typeof forwarded === 'string'
-          ? forwarded.split(',')[0]
-          : req.ip)?.trim() || null;
+    const clientIp = extractTrustedClientIp(req);
 
     const updated = await this.service.updateEditorForHost(id, req.user.id, body, clientIp);
     return {

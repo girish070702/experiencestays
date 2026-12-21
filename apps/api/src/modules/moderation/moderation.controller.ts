@@ -16,6 +16,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ModerationService } from './moderation.service';
+import { extractTrustedClientIp } from '../../common/utils/client-ip.util';
 
 @Controller('moderation')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -29,13 +30,7 @@ export class ModerationController {
     @Body() body: { userId?: string; imageUrls: string[] },
     @Req() req: Request,
   ) {
-    const forwarded = req.headers['x-forwarded-for'];
-    const clientIp =
-      (Array.isArray(forwarded)
-        ? forwarded[0]
-        : typeof forwarded === 'string'
-          ? forwarded.split(',')[0]
-          : req.ip)?.trim() || null;
+    const clientIp = extractTrustedClientIp(req);
 
     const outcome = await this.moderationService.evaluateListingImages(
       applicationId,

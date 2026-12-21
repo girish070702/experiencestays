@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, sharedStyles } from '../../theme/tokens';
+import { requestHostPhoneOtp, verifyHostPhoneOtp } from '../../services/host-api';
 
 const COUNTRIES = [
   { name: 'India', dialCode: '+91' },
@@ -47,8 +48,8 @@ export function StepsToPublishModal({
   const [countryIdx, setCountryIdx] = useState(0);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
-  const [devOtp, setDevOtp] = useState('');
   const [otpError, setOtpError] = useState('');
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
 
   const selectedCountry = COUNTRIES[countryIdx] || COUNTRIES[0];
@@ -60,28 +61,38 @@ export function StepsToPublishModal({
     onClose();
   };
 
-  const handleContinuePhone = () => {
-    if (phoneNumber.trim().length >= 6) {
-      setOtpError('');
-      setDevOtp(String(Math.floor(100000 + Math.random() * 900000)));
+  const handleContinuePhone = async () => {
+    const cleanNum = phoneNumber.trim();
+    if (cleanNum.length < 10) return;
+    setIsSendingOtp(true);
+    setOtpError('');
+    try {
+      await requestHostPhoneOtp(`${selectedCountry.dialCode}${cleanNum}`);
       setStep('phone_otp');
+    } catch (err: any) {
+      setOtpError(err?.message || 'Could not send verification code. Please try again.');
+    } finally {
+      setIsSendingOtp(false);
     }
   };
 
   const handleVerifyOtp = async () => {
-    if (otp.trim().length < 4) {
+    const trimmedOtp = otp.trim();
+    if (!/^\d{6}$/.test(trimmedOtp)) {
       setOtpError('Please enter the 6-digit verification code.');
       return;
     }
+    const fullPhone = `${selectedCountry.dialCode}${phoneNumber.trim()}`;
     setIsVerifying(true);
     setOtpError('');
     try {
+      await verifyHostPhoneOtp(fullPhone, trimmedOtp);
       await onConfirmPhoneSuccess(`${selectedCountry.dialCode} ${phoneNumber.trim()}`);
       setStep('steps');
       setOtp('');
       onClose();
-    } catch {
-      setOtpError('Could not confirm phone number. Please try again.');
+    } catch (err: any) {
+      setOtpError(err?.message || 'Invalid or expired verification code.');
     } finally {
       setIsVerifying(false);
     }
@@ -321,19 +332,23 @@ export function StepsToPublishModal({
               </Text>
 
               <TouchableOpacity
-                disabled={phoneNumber.trim().length < 10}
+                disabled={isSendingOtp || phoneNumber.trim().length < 10}
                 onPress={handleContinuePhone}
                 style={[
                   sharedStyles.primaryBtn,
                   {
                     backgroundColor: '#171717',
                     borderRadius: 12,
-                    opacity: phoneNumber.trim().length < 10 ? 0.35 : 1,
+                    opacity: isSendingOtp || phoneNumber.trim().length < 10 ? 0.35 : 1,
                     marginBottom: 14,
                   },
                 ]}
               >
-                <Text style={sharedStyles.primaryBtnText}>Continue</Text>
+                {isSendingOtp ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={sharedStyles.primaryBtnText}>Continue</Text>
+                )}
               </TouchableOpacity>
 
               <TouchableOpacity onPress={() => setStep('steps')} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
@@ -361,23 +376,6 @@ export function StepsToPublishModal({
                 </Text>
                 .
               </Text>
-
-              {devOtp ? (
-                <View
-                  style={{
-                    backgroundColor: '#EFF6FF',
-                    borderColor: '#BFDBFE',
-                    borderWidth: 1,
-                    borderRadius: 12,
-                    padding: 12,
-                    marginBottom: 16,
-                  }}
-                >
-                  <Text style={{ fontSize: 13, color: '#1D4ED8', fontWeight: '600', textAlign: 'center' }}>
-                    [Dev Mode] OTP Code: {devOtp}
-                  </Text>
-                </View>
-              ) : null}
 
               <TextInput
                 style={[sharedStyles.input, { borderRadius: 12, letterSpacing: 6, textAlign: 'center', fontSize: 18 }]}

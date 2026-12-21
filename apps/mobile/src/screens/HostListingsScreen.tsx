@@ -18,7 +18,7 @@ import {
   RemoteHostListing,
   saveHostVerification,
   verifyHostPhoneOnBackend,
-  verifyHostIdentityOnBackend,
+  submitHostIdentityVerification,
 } from '../services/host-api';
 import { ExperienceStaysLoader } from '../components/ExperienceStaysLoader';
 import { StepsToPublishModal } from '../components/hosting/StepsToPublishModal';
@@ -81,14 +81,16 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
     setShowPhoneModal(false);
   };
 
-  const handleVerifyIdentity = async (_payload: IdentityVerificationPayload) => {
-    const next: MobileHostVerification = {
-      ...verification,
-      identityVerified: true,
-    };
-    setVerification(next);
-    await saveHostVerification(userKey, next);
-    await verifyHostIdentityOnBackend();
+  const handleVerifyIdentity = async (payload: IdentityVerificationPayload) => {
+    await submitHostIdentityVerification({
+      docType: payload.method === 'aadhaar' ? 'Aadhaar Card' : payload.docType || 'Government ID',
+      legalFirstName: payload.firstName,
+      legalLastName: payload.lastName,
+      preferredName: payload.preferredName,
+      dateOfBirth: payload.dob,
+      frontImage: payload.frontImageUri,
+      backImage: payload.backImageUri,
+    });
     setShowIdentityModal(false);
   };
 
