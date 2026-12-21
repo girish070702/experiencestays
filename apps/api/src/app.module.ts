@@ -10,6 +10,7 @@ import { MediaModule } from './modules/media/media.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
 import { AdminNotificationsModule } from './modules/admin-notifications/admin-notifications.module';
 import { AdminObservabilityModule } from './modules/admin-observability/admin-observability.module';
+import { UserVerificationModule } from './modules/user-verification/user-verification.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { AdminObservabilityModule } from './modules/admin-observability/admin-ob
     ModerationModule,
     AdminNotificationsModule,
     AdminObservabilityModule,
+    UserVerificationModule,
   ],
 })
 export class AppModule {}

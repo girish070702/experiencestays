@@ -87,7 +87,15 @@ const CustomSelect: React.FC<{
 interface PropertyTypeEditorProps {
   initialCategory?: string;
   initialPlaceType?: string;
-  onSave: (data: { category: string; placeType: string }) => Promise<void> | void;
+  onSave: (data: {
+    category: string;
+    placeType: string;
+    totalFloors?: number;
+    listingFloor?: number;
+    yearBuilt?: string;
+    propertySize?: string;
+    sizeUnit?: 'sq ft' | 'sq m';
+  }) => Promise<void> | void;
 }
 
 export const PropertyTypeEditor: React.FC<PropertyTypeEditorProps> = ({
@@ -133,7 +141,15 @@ export const PropertyTypeEditor: React.FC<PropertyTypeEditorProps> = ({
   const handleSaveClick = async () => {
     setIsSaving(true);
     try {
-      await onSave({ category: propertyType, placeType: listingType });
+      await onSave({
+        category: propertyType,
+        placeType: listingType,
+        totalFloors,
+        listingFloor,
+        yearBuilt,
+        propertySize,
+        sizeUnit,
+      });
     } finally {
       setIsSaving(false);
     }

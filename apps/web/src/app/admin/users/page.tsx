@@ -32,6 +32,8 @@ interface PlatformUser {
   roles: string[];
   isEmailVerified: boolean;
   isPhoneVerified: boolean;
+  isIdentityVerified?: boolean;
+  hasDateOfBirth?: boolean;
   createdAt: string;
 }
 
@@ -376,9 +378,26 @@ export default function AdminUsersPage() {
                                 {initial}
                               </div>
                               <div>
-                                <p className="font-bold text-xs text-neutral-900">
-                                  {user.firstName} {user.lastName}
-                                </p>
+                                <div className="flex items-center gap-1.5">
+                                  <p className="font-bold text-xs text-neutral-900">
+                                    {user.firstName} {user.lastName}
+                                  </p>
+                                  {(user.roles.includes('HOST')
+                                    ? Boolean(user.isIdentityVerified && user.isPhoneVerified)
+                                    : Boolean(user.hasDateOfBirth)) && (
+                                    <span
+                                      title={
+                                        user.roles.includes('HOST')
+                                          ? 'Verified Host (Identity & Phone)'
+                                          : 'Verified Guest (Date of Birth confirmed)'
+                                      }
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    >
+                                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                      Verified
+                                    </span>
+                                  )}
+                                </div>
                                 <span className="text-[10px] text-neutral-400 font-mono">
                                   ID: {user.id.slice(0, 8)}...
                                 </span>

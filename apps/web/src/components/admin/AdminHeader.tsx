@@ -95,12 +95,14 @@ export function AdminHeader() {
     e.preventDefault();
     const q = searchTerm.trim();
     if (!q) return;
-    router.push(`/admin/host-applications?search=${encodeURIComponent(q)}`);
+    router.push(`/admin/host-queries?search=${encodeURIComponent(q)}`);
   };
 
   const handleLogout = () => {
     localStorage.removeItem('adminAccessToken');
     localStorage.removeItem('adminUser');
+    sessionStorage.removeItem('adminAccessToken');
+    sessionStorage.removeItem('adminUser');
     router.push('/admin/login');
   };
 

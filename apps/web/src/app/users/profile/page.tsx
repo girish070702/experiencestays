@@ -509,10 +509,10 @@ function ProfileContent() {
 
           <div className="flex items-center gap-4">
             <Link
-              href="/become-a-host"
+              href={currentUser?.roles?.includes('HOST') ? '/hosting/listings' : '/become-a-host'}
               className="hidden sm:inline-flex px-4 py-2 text-sm font-semibold text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 rounded-full transition-all"
             >
-              Become a host
+              {currentUser?.roles?.includes('HOST') ? 'Switch to host' : 'Become a host'}
             </Link>
             
             <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-800 font-bold text-sm flex items-center justify-center uppercase shadow-xs">

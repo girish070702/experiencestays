@@ -54,6 +54,7 @@ export class AuthController {
 
     // Set secure HttpOnly cookie for refresh token
     this.setRefreshTokenCookie(res, result.refreshToken);
+    const isMobileClient = req.headers['x-client-type'] === 'mobile';
 
     return {
       success: true,
@@ -62,7 +63,7 @@ export class AuthController {
       data: {
         user: result.user,
         accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
+        ...(isMobileClient ? { refreshToken: result.refreshToken } : {}),
       },
       meta: {
         timestamp: new Date().toISOString(),

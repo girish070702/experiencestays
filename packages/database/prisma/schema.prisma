@@ -57,6 +57,7 @@ model User {
   profile          UserProfile?
   appeals          UserAppeal[]
   helpQueries      HelpQuery[]
+  verifications    UserVerification[]
 
   @@map("users")
 }
@@ -385,4 +386,28 @@ model AdminNotification {
 
   @@index([isRead, createdAt(sort: Desc)])
   @@map("admin_notifications")
+}
+
+model UserVerification {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  docType         String    @map("doc_type") @db.VarChar(60)
+  aadhaarNumber   String?   @map("aadhaar_number") @db.VarChar(20)
+  legalFirstName  String?   @map("legal_first_name") @db.VarChar(100)
+  legalLastName   String?   @map("legal_last_name") @db.VarChar(100)
+  preferredName   String?   @map("preferred_name") @db.VarChar(100)
+  dateOfBirth     String?   @map("date_of_birth") @db.VarChar(30)
+  frontImage      String?   @map("front_image") @db.Text
+  backImage       String?   @map("back_image") @db.Text
+  status          String    @default("PENDING") @db.VarChar(30)
+  rejectionReason String?   @map("rejection_reason") @db.Text
+  reviewedAt      DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("user_verifications")
 }

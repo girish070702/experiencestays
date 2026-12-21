@@ -528,6 +528,9 @@ export class AuthService {
         roles: {
           include: { role: true },
         },
+        profile: {
+          select: { birthDecade: true },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -543,6 +546,7 @@ export class AuthService {
       isEmailVerified: u.isEmailVerified,
       isPhoneVerified: u.isPhoneVerified,
       isIdentityVerified: u.isIdentityVerified,
+      hasDateOfBirth: Boolean(u.profile?.birthDecade),
       deletedAt: u.deletedAt,
       createdAt: u.createdAt,
     }));

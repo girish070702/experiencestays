@@ -55,6 +55,7 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
   const [lastName, setLastName] = useState<string>('Goswami');
   const [preferredName, setPreferredName] = useState<string>('');
   const [dob, setDob] = useState<string>('2000-01-01');
+  const [aadhaarNumber, setAadhaarNumber] = useState<string>('');
 
   // Document upload state (Image 11)
   const [frontImage, setFrontImage] = useState<string | null>(null);
@@ -93,15 +94,88 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
     }
   };
 
-  const handleDigiLockerVerify = () => {
-    setIsLoading(false);
-    alert('DigiLocker identity verification service is not connected yet. Please configure the KYC provider integration.');
+  const readFileAsDataUrl = (file: File, onDone: (dataUrl: string) => void) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onDone(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleCompleteUploadVerification = () => {
-    setIsLoading(false);
+  const submitVerificationToApi = async (payload: {
+    docType: string;
+    aadhaarNumber?: string;
+    legalFirstName?: string;
+    legalLastName?: string;
+    preferredName?: string;
+    dateOfBirth?: string;
+    frontImage?: string | null;
+    backImage?: string | null;
+  }) => {
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('accessToken')
+        : null;
+    if (!token) {
+      alert('Please sign in to submit identity verification.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      const res = await fetch(`${apiUrl}/user-verifications`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        alert(err?.message || 'Failed to submit verification.');
+        return;
+      }
+      onSuccess();
+      onClose();
+    } catch {
+      alert('Network error while submitting verification.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDigiLockerVerify = async () => {
+    const cleaned = aadhaarNumber.replace(/\s+/g, '');
+    if (!/^\d{12}$/.test(cleaned)) {
+      alert('Please enter a valid 12-digit Aadhaar card number.');
+      return;
+    }
+    await submitVerificationToApi({
+      docType: 'Aadhaar',
+      aadhaarNumber: cleaned,
+      legalFirstName: firstName,
+      legalLastName: lastName,
+      preferredName,
+      dateOfBirth: dob,
+    });
+  };
+
+  const handleCompleteUploadVerification = async () => {
     handleStopWebcam();
-    alert('Document verification service is not connected yet. Please configure the KYC provider integration.');
+    await submitVerificationToApi({
+      docType,
+      legalFirstName: firstName,
+      legalLastName: lastName,
+      preferredName,
+      dateOfBirth: dob,
+      frontImage,
+      backImage,
+    });
   };
 
   return (
@@ -298,7 +372,6 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
                     className="w-full bg-transparent text-sm font-medium text-neutral-900 focus:outline-none"
                   />
                 </div>
-                <Calendar className="w-5 h-5 text-neutral-500 shrink-0 pointer-events-none" />
               </div>
               <p className="text-xs text-neutral-500 mt-2">
                 Enter your date of birth as it appears on your Aadhaar card.
@@ -352,21 +425,27 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
                 </div>
               </div>
 
-              <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight mb-4">
-                Experience Stays uses DigiLocker to verify your identity
+              <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight mb-2">
+                Enter your Aadhaar card number
               </h3>
 
-              <div className="space-y-3 text-xs sm:text-sm text-neutral-600 leading-relaxed mb-8">
-                <p>
-                  Your e-Aadhaar is stored in DigiLocker. You&apos;ll be connected to DigiLocker through our trusted partner, AuthBridge.
-                </p>
-                <p>
-                  AuthBridge will check your name and date of birth against the details in your e-Aadhaar. You can find more information about this process in our{' '}
-                  <span className="text-neutral-900 underline font-semibold cursor-pointer">
-                    Help Centre
-                  </span>
-                  .
-                </p>
+              <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed mb-6">
+                Enter your 12-digit Aadhaar number. It will be sent to Super Admin along with your legal name and date of birth for verification.
+              </p>
+
+              <div className="mb-6 text-left">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
+                  Aadhaar Card Number
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={14}
+                  value={aadhaarNumber}
+                  onChange={(e) => setAadhaarNumber(e.target.value.replace(/[^\d\s]/g, ''))}
+                  placeholder="1234 5678 9012"
+                  className="w-full px-4 py-3 rounded-xl border border-neutral-300 text-sm font-mono tracking-widest text-neutral-900 focus:outline-none focus:border-neutral-900"
+                />
               </div>
 
               <button
@@ -378,10 +457,10 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
                 {isLoading ? (
                   <>
                     <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                    <span>Connecting to DigiLocker...</span>
+                    <span>Submitting...</span>
                   </>
                 ) : (
-                  <span>Verify with DigiLocker</span>
+                  <span>Submit</span>
                 )}
               </button>
             </div>
@@ -642,7 +721,7 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      setFrontImage(URL.createObjectURL(file));
+                      readFileAsDataUrl(file, setFrontImage);
                     }
                   }}
                 />
@@ -662,7 +741,7 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      setBackImage(URL.createObjectURL(file));
+                      readFileAsDataUrl(file, setBackImage);
                     }
                   }}
                 />

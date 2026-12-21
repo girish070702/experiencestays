@@ -7,7 +7,8 @@ export type AdminNotificationType =
   | 'NEW_USER'
   | 'NEW_APPEAL'
   | 'NEW_BLOCKED_IP'
-  | 'NEW_QUERY';
+  | 'NEW_QUERY'
+  | 'NEW_VERIFICATION';
 
 export interface CreateAdminNotificationInput {
   type: AdminNotificationType;

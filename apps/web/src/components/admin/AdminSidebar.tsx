@@ -19,6 +19,7 @@ import {
   X,
   Terminal,
   Activity,
+  FileCheck2,
 } from 'lucide-react';
 
 export const AdminSidebar: React.FC = () => {
@@ -35,6 +36,7 @@ export const AdminSidebar: React.FC = () => {
     '/admin/user-appeals': ['NEW_APPEAL'],
     '/admin/blocked-ips': ['NEW_BLOCKED_IP'],
     '/admin/help-center/queries': ['NEW_QUERY'],
+    '/admin/user-verification': ['NEW_VERIFICATION'],
   };
 
   const hasUnreadForTab = (href: string) => {
@@ -140,6 +142,12 @@ export const AdminSidebar: React.FC = () => {
       href: '/admin/users',
       icon: Users,
       description: 'Manage registered platform accounts',
+    },
+    {
+      label: 'User Verification',
+      href: '/admin/user-verification',
+      icon: FileCheck2,
+      description: 'Review and approve user identity documents & details',
     },
     {
       label: 'Sub-Admins',

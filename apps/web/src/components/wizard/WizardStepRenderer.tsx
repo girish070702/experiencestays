@@ -1193,7 +1193,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
             isOpen={isBasePriceModalOpen}
             onClose={() => setIsBasePriceModalOpen(false)}
             basePrice={draft.basePrice || 2034}
-            onSavePrice={(newPrice) => updateDraft({ basePrice: newPrice })}
+            onSavePrice={(newPrice, minPrice, maxPrice) =>
+              updateDraft({
+                basePrice: newPrice,
+                ...(minPrice !== undefined ? { minPrice } : {}),
+                ...(maxPrice !== undefined ? { maxPrice } : {}),
+              })
+            }
             onOpenSimilarModal={onOpenSimilarModal}
           />
 
@@ -1659,7 +1665,7 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               <input
                 type="tel"
                 inputMode="numeric"
-                maxLength={10}
+                maxLength={15}
                 required
                 placeholder="Alternate Phone Number *"
                 value={(draft.applicant as any).alternatePhone || ''}

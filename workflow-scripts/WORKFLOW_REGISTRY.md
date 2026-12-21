@@ -30,7 +30,7 @@ Every workflow recorded in this registry progresses through a defined lifecycle 
 
 | Workflow ID | Feature Name | User Role | Script Location | Execution Command | Dependencies | Current Status | Last Verified Date | Last Result | Related Workflows |
 |---|---|---|---|---|---|---|---|---|---|
-| *Pending First Feature* | *Awaiting Feature Capture* | *—* | *—* | *—* | *—* | *No Active Baselines* | *23-11-2026* | *Infrastructure Ready* | *—* |
+| `WF-HST-001` | Host Listing Creation Wizard | Host | `workflow-scripts/host/wf-hst-001-host-listing-wizard.spec.ts` | `npx playwright test workflow-scripts/host/wf-hst-001-host-listing-wizard.spec.ts` | Auth, HostApplication API, Listing Editor | **Awaiting Verification** | 10-12-2026 | Authored | `WF-ADM-001` |
 
 > [!NOTE]
 > **Honest Baseline Disclosure:**  

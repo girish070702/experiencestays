@@ -24,7 +24,10 @@ export async function refreshAccessToken(): Promise<string | null> {
           let isStillValid = false;
           if (existing) {
             try {
-              const payload = JSON.parse(atob(existing.split('.')[1] || ''));
+              const base64Url = existing.split('.')[1] || '';
+              const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+              const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+              const payload = JSON.parse(atob(padded));
               if (payload?.exp && payload.exp * 1000 > Date.now()) {
                 isStillValid = true;
               }
