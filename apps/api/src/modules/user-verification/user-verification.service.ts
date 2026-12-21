@@ -100,15 +100,20 @@ export class UserVerificationService {
     decision: 'APPROVED' | 'REJECTED',
     rejectionReason?: string,
   ) {
-    const existing = await this.prisma.userVerification.findUnique({
-      where: { id },
-    });
-    if (!existing) {
-      throw new NotFoundException('Verification request not found.');
-    }
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.userVerification.findUnique({
+        where: { id },
+      });
+      if (!existing) {
+        throw new NotFoundException('Verification request not found.');
+      }
+      if (existing.status !== 'PENDING') {
+        throw new BadRequestException(
+          `Verification request has already been ${existing.status.toLowerCase()}.`,
+        );
+      }
 
-    const [updated] = await this.prisma.$transaction([
-      this.prisma.userVerification.update({
+      const updated = await tx.userVerification.update({
         where: { id },
         data: {
           status: decision,
@@ -118,15 +123,27 @@ export class UserVerificationService {
               : null,
           reviewedAt: new Date(),
         },
-      }),
-      this.prisma.user.update({
+      });
+
+      const hasOtherApproved =
+        decision === 'APPROVED'
+          ? true
+          : (await tx.userVerification.count({
+              where: {
+                userId: existing.userId,
+                id: { not: id },
+                status: 'APPROVED',
+              },
+            })) > 0;
+
+      await tx.user.update({
         where: { id: existing.userId },
         data: {
-          isIdentityVerified: decision === 'APPROVED',
+          isIdentityVerified: hasOtherApproved,
         },
-      }),
-    ]);
+      });
 
-    return updated;
+      return updated;
+    });
   }
 }

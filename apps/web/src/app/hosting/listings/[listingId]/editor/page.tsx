@@ -80,7 +80,7 @@ export default function HostListingEditorPage() {
         if (!res.ok) return;
         const json = await res.json();
         const list: HostListingData[] = Array.isArray(json?.data) ? json.data : [];
-        const found = list.find((item) => item.id === listingId) || list[0];
+        const found = list.find((item) => item.id === listingId);
         if (!found) {
           router.replace('/hosting/listings');
           return;

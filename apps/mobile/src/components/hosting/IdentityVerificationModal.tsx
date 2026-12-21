@@ -7,7 +7,10 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
+  Image,
+  Alert,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, sharedStyles } from '../../theme/tokens';
 
@@ -19,10 +22,46 @@ type IdStep =
   | 'doc_type_select'
   | 'upload_photos';
 
+export interface IdentityVerificationPayload {
+  method: 'aadhaar' | 'id';
+  firstName?: string;
+  lastName?: string;
+  preferredName?: string;
+  dob?: string;
+  docType?: 'Driving licence' | 'Passport' | 'PAN card';
+  frontImageUri?: string;
+  backImageUri?: string;
+}
+
+function isValidAdultDob(value: string): boolean {
+  const trimmed = value.trim();
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(trimmed);
+  if (!match) return false;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (year < 1900 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return false;
+  }
+  const today = new Date();
+  let age = today.getFullYear() - year;
+  const mDiff = today.getMonth() - (month - 1);
+  if (mDiff < 0 || (mDiff === 0 && today.getDate() < day)) {
+    age -= 1;
+  }
+  return age >= 18;
+}
+
 interface IdentityVerificationModalProps {
   visible: boolean;
   onClose: () => void;
-  onSuccess: () => Promise<void> | void;
+  onSuccess: (payload: IdentityVerificationPayload) => Promise<void> | void;
 }
 
 /**
@@ -40,9 +79,9 @@ export function IdentityVerificationModal({
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [preferredName, setPreferredName] = useState('');
-  const [dob, setDob] = useState('01-01-2000');
-  const [frontSelected, setFrontSelected] = useState(false);
-  const [backSelected, setBackSelected] = useState(false);
+  const [dob, setDob] = useState('');
+  const [frontImageUri, setFrontImageUri] = useState<string | null>(null);
+  const [backImageUri, setBackImageUri] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleClose = () => {
@@ -50,10 +89,64 @@ export function IdentityVerificationModal({
     onClose();
   };
 
+  const pickDocumentImage = async (side: 'front' | 'back') => {
+    try {
+      if (uploadOption === 'camera') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert('Camera permission required', 'Please allow camera access to capture your ID.');
+          return;
+        }
+        const res = await ImagePicker.launchCameraAsync({
+          mediaTypes: ['images'],
+          quality: 0.85,
+          allowsEditing: true,
+        });
+        if (!res.canceled && res.assets?.[0]?.uri) {
+          if (side === 'front') setFrontImageUri(res.assets[0].uri);
+          else setBackImageUri(res.assets[0].uri);
+        }
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert('Photo access required', 'Please allow photo library access to upload your ID.');
+          return;
+        }
+        const res = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.85,
+          allowsEditing: true,
+        });
+        if (!res.canceled && res.assets?.[0]?.uri) {
+          if (side === 'front') setFrontImageUri(res.assets[0].uri);
+          else setBackImageUri(res.assets[0].uri);
+        }
+      }
+    } catch {
+      Alert.alert('Selection failed', 'Could not select an image. Please try again.');
+    }
+  };
+
   const handleComplete = async () => {
+    const payload: IdentityVerificationPayload =
+      method === 'aadhaar'
+        ? {
+            method: 'aadhaar',
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            preferredName: preferredName.trim() || undefined,
+            dob: dob.trim(),
+          }
+        : {
+            method: 'id',
+            docType,
+            frontImageUri: frontImageUri ?? undefined,
+            backImageUri: backImageUri ?? undefined,
+          };
+
     setIsSubmitting(true);
     try {
-      await onSuccess();
+      await onSuccess(payload);
       setStep('choose_method');
       onClose();
     } finally {
@@ -228,7 +321,14 @@ export function IdentityVerificationModal({
                 onChangeText={setDob}
                 placeholder="DD-MM-YYYY"
                 placeholderTextColor={COLORS.textMuted}
+                keyboardType="numbers-and-punctuation"
+                maxLength={10}
               />
+              {dob.trim().length > 0 && !isValidAdultDob(dob) && (
+                <Text style={{ fontSize: 12, color: '#DC2626', marginTop: -4, marginBottom: 8 }}>
+                  Enter a valid date (DD-MM-YYYY) — you must be at least 18 years old.
+                </Text>
+              )}
 
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                 <TouchableOpacity onPress={() => setStep('choose_method')}>
@@ -237,14 +337,24 @@ export function IdentityVerificationModal({
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  disabled={isSubmitting || firstName.trim().length < 2 || lastName.trim().length < 2}
+                  disabled={
+                    isSubmitting ||
+                    firstName.trim().length < 2 ||
+                    lastName.trim().length < 2 ||
+                    !isValidAdultDob(dob)
+                  }
                   onPress={handleComplete}
                   style={{
                     backgroundColor: '#171717',
                     paddingHorizontal: 22,
                     paddingVertical: 12,
                     borderRadius: 10,
-                    opacity: firstName.trim().length < 2 || lastName.trim().length < 2 ? 0.4 : 1,
+                    opacity:
+                      firstName.trim().length < 2 ||
+                      lastName.trim().length < 2 ||
+                      !isValidAdultDob(dob)
+                        ? 0.4
+                        : 1,
                   }}
                 >
                   {isSubmitting ? (
@@ -390,58 +500,74 @@ export function IdentityVerificationModal({
 
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 22 }}>
                 <TouchableOpacity
-                  onPress={() => setFrontSelected(true)}
+                  onPress={() => pickDocumentImage('front')}
                   style={{
                     flex: 1,
                     borderRadius: 16,
                     borderWidth: 1.5,
                     borderStyle: 'dashed',
-                    borderColor: frontSelected ? '#16A34A' : '#D1D5DB',
-                    backgroundColor: frontSelected ? '#F0FDF4' : '#FAFAFA',
-                    paddingVertical: 28,
+                    borderColor: frontImageUri ? '#16A34A' : '#D1D5DB',
+                    backgroundColor: frontImageUri ? '#F0FDF4' : '#FAFAFA',
+                    paddingVertical: frontImageUri ? 12 : 28,
                     paddingHorizontal: 12,
                     alignItems: 'center',
                   }}
                 >
-                  <Ionicons
-                    name={frontSelected ? 'checkmark-circle' : 'card-outline'}
-                    size={26}
-                    color={frontSelected ? '#16A34A' : COLORS.textPrimary}
-                    style={{ marginBottom: 8 }}
-                  />
+                  {frontImageUri ? (
+                    <Image
+                      source={{ uri: frontImageUri }}
+                      style={{ width: '100%', height: 80, borderRadius: 10, marginBottom: 8 }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Ionicons
+                      name="card-outline"
+                      size={26}
+                      color={COLORS.textPrimary}
+                      style={{ marginBottom: 8 }}
+                    />
+                  )}
                   <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.textPrimary }}>
-                    {frontSelected ? 'Front selected' : 'Upload front'}
+                    {frontImageUri ? 'Front selected' : 'Upload front'}
                   </Text>
                   <Text style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 2 }}>
-                    JPEG or PNG only
+                    {frontImageUri ? 'Tap to replace' : 'JPEG or PNG only'}
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  onPress={() => setBackSelected(true)}
+                  onPress={() => pickDocumentImage('back')}
                   style={{
                     flex: 1,
                     borderRadius: 16,
                     borderWidth: 1.5,
                     borderStyle: 'dashed',
-                    borderColor: backSelected ? '#16A34A' : '#D1D5DB',
-                    backgroundColor: backSelected ? '#F0FDF4' : '#FAFAFA',
-                    paddingVertical: 28,
+                    borderColor: backImageUri ? '#16A34A' : '#D1D5DB',
+                    backgroundColor: backImageUri ? '#F0FDF4' : '#FAFAFA',
+                    paddingVertical: backImageUri ? 12 : 28,
                     paddingHorizontal: 12,
                     alignItems: 'center',
                   }}
                 >
-                  <Ionicons
-                    name={backSelected ? 'checkmark-circle' : 'card-outline'}
-                    size={26}
-                    color={backSelected ? '#16A34A' : COLORS.textPrimary}
-                    style={{ marginBottom: 8 }}
-                  />
+                  {backImageUri ? (
+                    <Image
+                      source={{ uri: backImageUri }}
+                      style={{ width: '100%', height: 80, borderRadius: 10, marginBottom: 8 }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Ionicons
+                      name="card-outline"
+                      size={26}
+                      color={COLORS.textPrimary}
+                      style={{ marginBottom: 8 }}
+                    />
+                  )}
                   <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.textPrimary }}>
-                    {backSelected ? 'Back selected' : 'Upload back'}
+                    {backImageUri ? 'Back selected' : 'Upload back'}
                   </Text>
                   <Text style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 2 }}>
-                    JPEG or PNG only
+                    {backImageUri ? 'Tap to replace' : 'JPEG or PNG only'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -451,7 +577,7 @@ export function IdentityVerificationModal({
                   <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.textPrimary }}>← Back</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  disabled={isSubmitting || !frontSelected || !backSelected}
+                  disabled={isSubmitting || !frontImageUri || !backImageUri}
                   onPress={handleComplete}
                   style={{
                     backgroundColor: '#171717',
@@ -461,7 +587,7 @@ export function IdentityVerificationModal({
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 6,
-                    opacity: !frontSelected || !backSelected ? 0.4 : 1,
+                    opacity: !frontImageUri || !backImageUri ? 0.4 : 1,
                   }}
                 >
                   {isSubmitting ? (

@@ -22,7 +22,10 @@ import {
 } from '../services/host-api';
 import { ExperienceStaysLoader } from '../components/ExperienceStaysLoader';
 import { StepsToPublishModal } from '../components/hosting/StepsToPublishModal';
-import { IdentityVerificationModal } from '../components/hosting/IdentityVerificationModal';
+import {
+  IdentityVerificationModal,
+  IdentityVerificationPayload,
+} from '../components/hosting/IdentityVerificationModal';
 import { COLORS, sharedStyles } from '../theme/tokens';
 
 interface HostListingsScreenProps {
@@ -78,7 +81,7 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
     setShowPhoneModal(false);
   };
 
-  const handleVerifyIdentity = async () => {
+  const handleVerifyIdentity = async (_payload: IdentityVerificationPayload) => {
     const next: MobileHostVerification = {
       ...verification,
       identityVerified: true,

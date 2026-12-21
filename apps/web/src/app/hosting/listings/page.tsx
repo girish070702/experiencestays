@@ -101,16 +101,12 @@ export default function HostListingsPage() {
       const phoneKey = userKey
         ? `experience_stays_host_phone_confirmed_${userKey}`
         : 'experience_stays_host_phone_confirmed';
-      const idKey = userKey
-        ? `experience_stays_host_identity_verified_${userKey}`
-        : 'experience_stays_host_identity_verified';
 
       const phoneSaved = localStorage.getItem(phoneKey);
       if (Boolean(user?.isPhoneVerified) || phoneSaved === 'true') {
         setIsPhoneConfirmed(true);
       }
-      const idSaved = localStorage.getItem(idKey);
-      if (Boolean((user as { isIdentityVerified?: boolean } | null)?.isIdentityVerified) || idSaved === 'true') {
+      if (Boolean((user as { isIdentityVerified?: boolean } | null)?.isIdentityVerified)) {
         setIsIdentityVerified(true);
       }
     } catch {
@@ -553,26 +549,8 @@ export default function HostListingsPage() {
       <IdentityVerificationModal
         isOpen={isIdentityModalOpen}
         onClose={() => setIsIdentityModalOpen(false)}
-        onSuccess={async () => {
-          setIsIdentityVerified(true);
-          try {
-            await fetch('/api/v1/users/profile/verify-identity', {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              credentials: 'include',
-            });
-          } catch {
-            // Ignore network error; local state updated
-          }
-          try {
-            const userKey = currentUser?.id || currentUser?.email || currentUser?.phone;
-            const idKey = userKey
-              ? `experience_stays_host_identity_verified_${userKey}`
-              : 'experience_stays_host_identity_verified';
-            localStorage.setItem(idKey, 'true');
-          } catch {
-            // Ignore
-          }
+        onSuccess={() => {
+          setIsIdentityModalOpen(false);
         }}
       />
     </div>

@@ -11,6 +11,7 @@ interface PropertyAddressInput {
 interface ResidentialAddressInput {
   flatHouse?: string;
   locality?: string;
+  districtLocality?: string;
   city: string;
   state: string;
   pinCode: string;
@@ -53,7 +54,7 @@ export function verifyAddressMatch(
   checks.push(normalize(property.city) === normalize(residential.city));
 
   // 4. District / Locality
-  const resLocality = normalize(residential.locality);
+  const resLocality = normalize(residential.districtLocality ?? residential.locality);
   if (resLocality) {
     checks.push(normalize(property.formattedAddress).includes(resLocality));
   }

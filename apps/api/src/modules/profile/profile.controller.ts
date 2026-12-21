@@ -51,9 +51,9 @@ export class ProfileController {
   @HttpCode(HttpStatus.OK)
   async verifyMyPhone(
     @CurrentUser() user: AuthenticatedUser,
-    @Body('phone') phone: string,
+    @Body('phone') phone?: string,
   ) {
-    const data = await this.profileService.verifyMyPhone(user.id, phone || '');
+    const data = await this.profileService.verifyMyPhone(user.id, typeof phone === 'string' ? phone : '');
     return {
       success: true,
       statusCode: HttpStatus.OK,

@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
@@ -85,7 +90,22 @@ export class ProfileService {
   }
 
   async verifyMyPhone(userId: string, phone: string) {
-    const cleanPhone = phone.trim();
+    const cleanPhone = (phone || '').replace(/[\s()-]/g, '').trim();
+    if (!cleanPhone || !/^\+?[1-9]\d{7,14}$/.test(cleanPhone)) {
+      throw new BadRequestException('A valid phone number is required.');
+    }
+
+    const existingOwner = await this.prisma.user.findFirst({
+      where: {
+        phone: cleanPhone,
+        id: { not: userId },
+      },
+      select: { id: true },
+    });
+    if (existingOwner) {
+      throw new BadRequestException('This phone number is already associated with another account.');
+    }
+
     return this.prisma.user.update({
       where: { id: userId },
       data: {
@@ -101,6 +121,19 @@ export class ProfileService {
   }
 
   async verifyMyIdentity(userId: string) {
+    const approvedVerification = await this.prisma.userVerification.findFirst({
+      where: {
+        userId,
+        status: 'APPROVED',
+      },
+      select: { id: true },
+    });
+    if (!approvedVerification) {
+      throw new ForbiddenException(
+        'Identity verification requires an approved verification request from Super Admin.',
+      );
+    }
+
     return this.prisma.user.update({
       where: { id: userId },
       data: {

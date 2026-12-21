@@ -11,6 +11,7 @@ import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
+import { ModerationService } from '../moderation/moderation.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
 
 const MAX_APPLICATION_NUMBER_RETRIES = 10;
@@ -20,6 +21,7 @@ export class HostApplicationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly adminNotifications: AdminNotificationsService,
+    private readonly moderationService: ModerationService,
   ) {}
 
   private generateApplicationNumber(): string {
@@ -432,6 +434,26 @@ export class HostApplicationService {
     decision: 'APPROVE' | 'REJECT',
     reason?: string,
   ) {
+    const reviewer = await this.prisma.user.findUnique({
+      where: { id: subAdminUserId },
+      select: {
+        status: true,
+        adminPermissions: true,
+        roles: { include: { role: { select: { name: true } } } },
+      },
+    });
+    const isSuperAdmin = Boolean(
+      reviewer?.roles?.some((r) => r.role.name === 'SUPER_ADMIN'),
+    );
+    const hasSubAdminPermissions =
+      Array.isArray(reviewer?.adminPermissions) &&
+      reviewer.adminPermissions.length > 0;
+    if (!reviewer || reviewer.status !== 'ACTIVE' || (!isSuperAdmin && !hasSubAdminPermissions)) {
+      throw new ForbiddenException(
+        'Access denied: requires Super Admin or active Sub-Admin privileges.',
+      );
+    }
+
     const existing = await this.prisma.hostApplication.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Host application with ID ${id} not found.`);
@@ -627,20 +649,30 @@ export class HostApplicationService {
     return { deleted: true, id };
   }
 
+  private extractPhotoUrls(photos: unknown): string[] {
+    if (!Array.isArray(photos)) return [];
+    return photos
+      .map((item: any) => (typeof item === 'string' ? item : item?.url))
+      .filter((url): url is string => typeof url === 'string' && Boolean(url.trim()))
+      .map((url) => url.trim());
+  }
+
   /**
    * Updates a host's listing photos, categorized photoTour segments, and title from the Listing Editor.
-   * Immediately reflects in Super Admin / Sub-Admin review views.
+   * Runs automated image moderation whenever new/changed photos are submitted and requires re-approval
+   * if an already-approved listing's photos are replaced.
    */
   async updateEditorForHost(
     id: string,
     userId: string,
     body: {
       title?: string;
-      photos?: string[];
+      photos?: Array<string | { url: string; isCover?: boolean; orderIndex?: number }>;
       photoTour?: Record<string, string[]>;
       category?: string;
       placeType?: string;
     },
+    clientIp?: string | null,
   ) {
     const existing = await this.prisma.hostApplication.findUnique({
       where: { id },
@@ -650,6 +682,33 @@ export class HostApplicationService {
     }
     if (existing.userId !== userId) {
       throw new ForbiddenException('You do not have permission to edit this listing.');
+    }
+    if (existing.status === 'REJECTED') {
+      throw new ForbiddenException('Rejected listings cannot be edited.');
+    }
+
+    let requiresReapproval = false;
+    if (Array.isArray(body.photos)) {
+      const existingUrlSet = new Set(this.extractPhotoUrls(existing.photos));
+      const nextUrls = this.extractPhotoUrls(body.photos);
+      const addedOrChangedUrls = nextUrls.filter((url) => !existingUrlSet.has(url));
+
+      if (addedOrChangedUrls.length > 0) {
+        const outcome = await this.moderationService.evaluateListingImages(
+          id,
+          userId,
+          addedOrChangedUrls,
+          clientIp ?? null,
+        );
+        if (!outcome.passed) {
+          throw new BadRequestException(
+            outcome.reasons.join('; ') || 'Listing images failed moderation checks.',
+          );
+        }
+        if (existing.status === 'APPROVED') {
+          requiresReapproval = true;
+        }
+      }
     }
 
     const updated = await this.prisma.hostApplication.update({
@@ -664,6 +723,9 @@ export class HostApplicationService {
           : {}),
         ...(body.placeType !== undefined && body.placeType.trim()
           ? { placeType: body.placeType.trim() }
+          : {}),
+        ...(requiresReapproval
+          ? { status: 'PENDING_REVIEW', moderationTier: 2 }
           : {}),
       },
     });

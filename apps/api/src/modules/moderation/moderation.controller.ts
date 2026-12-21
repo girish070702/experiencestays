@@ -78,8 +78,12 @@ export class ModerationController {
   }
 
   @Delete('blocked-ips/:id')
-  async unblockIp(@Param('id') id: string) {
-    const result = await this.moderationService.unblockIp(id);
+  async unblockIp(
+    @Param('id') id: string,
+    @Body() body: { password?: string },
+    @CurrentUser() admin: { id: string },
+  ) {
+    const result = await this.moderationService.unblockIp(id, admin.id, body?.password ?? '');
     return {
       success: true,
       data: result,
@@ -89,10 +93,10 @@ export class ModerationController {
   @Post('blocked-ips/:id/unblock')
   async unblockIpWithPassword(
     @Param('id') id: string,
-    @Body() body: { password: string },
+    @Body() body: { password?: string },
     @CurrentUser() admin: { id: string },
   ) {
-    const result = await this.moderationService.unblockIp(id, admin.id, body?.password);
+    const result = await this.moderationService.unblockIp(id, admin.id, body?.password ?? '');
     return {
       success: true,
       data: result,

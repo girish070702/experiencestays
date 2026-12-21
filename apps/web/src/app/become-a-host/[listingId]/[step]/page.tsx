@@ -136,14 +136,23 @@ export default function BecomeAHostDynamicStepPage({
         return true;
       case 18:
         return true;
-      case 19:
+      case 19: {
+        const resParts = draft.residentialAddress.split('; ').map((p) => p.trim());
+        const hasStreet = Boolean(resParts[1]);
+        const hasCity = Boolean(resParts[4]);
+        const hasState = Boolean(resParts[5]);
+        const hasPin = /^\d{6}$/.test(resParts[6] || '');
         return (
-          Boolean(draft.residentialAddress.trim()) &&
+          hasStreet &&
+          hasCity &&
+          hasState &&
+          hasPin &&
           Boolean(draft.applicant.name.trim()) &&
           Boolean(draft.applicant.email.trim()) &&
           draft.applicant.phone.length === 10 &&
           ((draft.applicant as any).alternatePhone || '').length === 10
         );
+      }
       default:
         return true;
     }
@@ -190,6 +199,32 @@ export default function BecomeAHostDynamicStepPage({
     setIsSubmitting(true);
     setSubmitError(null);
 
+    let parsedResidentialAddress: any = draft.residentialAddress;
+    if (typeof draft.residentialAddress === 'string') {
+      const parts = draft.residentialAddress.split('; ').map((p) => p.trim());
+      const streetAddress = parts[1] || '';
+      const city = parts[4] || '';
+      const state = parts[5] || '';
+      const pinCode = parts[6] || '';
+      if (!streetAddress || !city || !state || !/^\d{6}$/.test(pinCode)) {
+        setSubmitError(
+          'Please complete your residential street address, city, state, and 6-digit PIN code.',
+        );
+        setIsSubmitting(false);
+        return;
+      }
+      parsedResidentialAddress = {
+        country: 'India',
+        ...(parts[0] ? { flatHouse: parts[0] } : {}),
+        streetAddress,
+        ...(parts[2] ? { landmark: parts[2] } : {}),
+        ...(parts[3] ? { districtLocality: parts[3] } : {}),
+        city,
+        state,
+        pinCode,
+      };
+    }
+
     const payload = {
       category: draft.category,
       placeType: draft.placeType,
@@ -216,16 +251,7 @@ export default function BecomeAHostDynamicStepPage({
       weekendSurchargeRate: 6,
       discounts: draft.discounts,
       safetyDisclosures: draft.safety,
-      residentialAddress:
-        typeof draft.residentialAddress === 'string'
-          ? {
-              streetAddress: draft.residentialAddress.trim() || draft.address.formattedAddress || 'N/A',
-              city: draft.address.city || 'Jaipur',
-              state: draft.address.state || 'Rajasthan',
-              pinCode: draft.address.postalCode || '302001',
-              country: 'India',
-            }
-          : draft.residentialAddress,
+      residentialAddress: parsedResidentialAddress,
       isBusinessEntity: draft.isBusinessEntity,
       applicantName: draft.applicant.name,
       applicantEmail: draft.applicant.email,

@@ -133,18 +133,16 @@ export class ModerationService {
     return enriched;
   }
 
-  async unblockIp(id: string, adminUserId?: string, password?: string) {
-    if (password !== undefined) {
-      if (!password.trim() || !adminUserId) {
-        throw new UnauthorizedException('Admin password is required.');
-      }
-      const admin = await this.prisma.user.findUnique({
-        where: { id: adminUserId },
-        select: { passwordHash: true },
-      });
-      if (!admin?.passwordHash || !(await argon2.verify(admin.passwordHash, password))) {
-        throw new UnauthorizedException('Invalid admin password.');
-      }
+  async unblockIp(id: string, adminUserId: string, password: string) {
+    if (!password?.trim() || !adminUserId) {
+      throw new UnauthorizedException('Admin password is required.');
+    }
+    const admin = await this.prisma.user.findUnique({
+      where: { id: adminUserId },
+      select: { passwordHash: true },
+    });
+    if (!admin?.passwordHash || !(await argon2.verify(admin.passwordHash, password))) {
+      throw new UnauthorizedException('Invalid admin password.');
     }
     const existing = await this.prisma.blockedIp.findUnique({ where: { id } });
     if (!existing) {

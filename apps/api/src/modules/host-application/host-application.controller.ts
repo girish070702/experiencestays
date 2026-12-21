@@ -259,14 +259,22 @@ export class HostApplicationController {
     @Body()
     body: {
       title?: string;
-      photos?: string[];
+      photos?: Array<string | { url: string; isCover?: boolean; orderIndex?: number }>;
       photoTour?: Record<string, string[]>;
       category?: string;
       placeType?: string;
     },
     @Req() req: any,
   ) {
-    const updated = await this.service.updateEditorForHost(id, req.user.id, body);
+    const forwarded = req.headers['x-forwarded-for'];
+    const clientIp =
+      (Array.isArray(forwarded)
+        ? forwarded[0]
+        : typeof forwarded === 'string'
+          ? forwarded.split(',')[0]
+          : req.ip)?.trim() || null;
+
+    const updated = await this.service.updateEditorForHost(id, req.user.id, body, clientIp);
     return {
       success: true,
       statusCode: HttpStatus.OK,
