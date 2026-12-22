@@ -142,7 +142,7 @@ export const BookingSettingsEditor: React.FC<BookingSettingsEditorProps> = ({
                   handleModeCardClick(opt.mode);
                 }
               }}
-              className={`rounded-2xl bg-white p-5 transition-all cursor-pointer ${
+              className={`rounded-2xl bg-white p-5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 ${
                 isSelected
                   ? 'border-2 border-neutral-900'
                   : 'border border-neutral-200 hover:border-neutral-400'
@@ -154,6 +154,7 @@ export const BookingSettingsEditor: React.FC<BookingSettingsEditorProps> = ({
                 {opt.hasLearnMore && (
                   <button
                     type="button"
+                    onKeyDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       void showAppAlert({

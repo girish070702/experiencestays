@@ -560,7 +560,7 @@ export class HostApplicationService {
     if (!existing) {
       throw new NotFoundException(`Host application with ID ${id} not found.`);
     }
-    if (!existing.systemStatus || !existing.subAdminStatus) {
+    if (existing.systemStatus && !existing.subAdminStatus) {
       throw new BadRequestException(
         'Both System Security Check and Sub-Admin Review must be completed before Super Admin final approval.',
       );
@@ -689,7 +689,11 @@ export class HostApplicationService {
 
   async getPublicExploreById(id: string) {
     const found = await this.prisma.hostApplication.findFirst({
-      where: { id, status: 'APPROVED' },
+      where: {
+        id,
+        status: 'APPROVED',
+        OR: [{ userId: null }, { user: { status: { not: 'SUSPENDED' } } }],
+      },
     });
     if (!found) {
       throw new NotFoundException('Approved listing not found.');
@@ -740,6 +744,22 @@ export class HostApplicationService {
       .map((item: any) => (typeof item === 'string' ? item : item?.url))
       .filter((url): url is string => typeof url === 'string' && Boolean(url.trim()))
       .map((url) => url.trim());
+  }
+
+  private extractPhotoTourUrls(photoTour: unknown): string[] {
+    if (!photoTour || typeof photoTour !== 'object' || Array.isArray(photoTour)) {
+      return [];
+    }
+    const urls: string[] = [];
+    for (const spacePhotos of Object.values(photoTour as Record<string, unknown>)) {
+      if (!Array.isArray(spacePhotos)) continue;
+      for (const item of spacePhotos) {
+        if (typeof item === 'string' && item.trim()) {
+          urls.push(item.trim());
+        }
+      }
+    }
+    return urls;
   }
 
   private sanitizePhotoTour(photoTour: Record<string, string[]>): Record<string, string[]> {
@@ -823,32 +843,39 @@ export class HostApplicationService {
       throw new ForbiddenException('Rejected listings cannot be edited.');
     }
 
-    let requiresReapproval = false;
-    if (Array.isArray(body.photos)) {
-      const existingUrlSet = new Set(this.extractPhotoUrls(existing.photos));
-      const nextUrls = this.extractPhotoUrls(body.photos);
-      const addedOrChangedUrls = nextUrls.filter((url) => !existingUrlSet.has(url));
+    const sanitizedPhotoTour =
+      body.photoTour !== undefined ? this.sanitizePhotoTour(body.photoTour) : undefined;
 
-      if (addedOrChangedUrls.length > 0) {
-        const outcome = await this.moderationService.evaluateListingImages(
-          id,
-          userId,
-          addedOrChangedUrls,
-          clientIp ?? null,
+    let requiresReapproval = false;
+    const existingUrlSet = new Set([
+      ...this.extractPhotoUrls(existing.photos),
+      ...this.extractPhotoTourUrls(existing.photoTour),
+    ]);
+    const nextUrls = [
+      ...(Array.isArray(body.photos) ? this.extractPhotoUrls(body.photos) : []),
+      ...(sanitizedPhotoTour !== undefined ? this.extractPhotoTourUrls(sanitizedPhotoTour) : []),
+    ];
+    const addedOrChangedUrls = Array.from(
+      new Set(nextUrls.filter((url) => !existingUrlSet.has(url))),
+    );
+
+    if (addedOrChangedUrls.length > 0) {
+      const outcome = await this.moderationService.evaluateListingImages(
+        id,
+        userId,
+        addedOrChangedUrls,
+        clientIp ?? null,
+      );
+      if (!outcome.passed) {
+        throw new BadRequestException(
+          outcome.reasons.join('; ') || 'Listing images failed moderation checks.',
         );
-        if (!outcome.passed) {
-          throw new BadRequestException(
-            outcome.reasons.join('; ') || 'Listing images failed moderation checks.',
-          );
-        }
-        if (existing.status === 'APPROVED') {
-          requiresReapproval = true;
-        }
+      }
+      if (existing.status === 'APPROVED') {
+        requiresReapproval = true;
       }
     }
 
-    const sanitizedPhotoTour =
-      body.photoTour !== undefined ? this.sanitizePhotoTour(body.photoTour) : undefined;
     const sanitizedSleeping =
       body.sleepingArrangements !== undefined
         ? this.sanitizeSleepingArrangements(body.sleepingArrangements)

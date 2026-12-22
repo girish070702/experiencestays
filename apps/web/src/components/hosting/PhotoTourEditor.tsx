@@ -312,6 +312,9 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
           return (
             <div
               key={spaceId}
+              role="button"
+              tabIndex={0}
+              aria-label={`Open ${getSpaceLabel(spaceId)}`}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragOverSpace(spaceId);
@@ -326,7 +329,13 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                 }
               }}
               onClick={() => setSelectedSpace(spaceId)}
-              className={`group cursor-pointer rounded-2xl transition-all ${
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedSpace(spaceId);
+                }
+              }}
+              className={`group cursor-pointer rounded-2xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 ${
                 isOver ? 'ring-2 ring-neutral-900 scale-[1.02]' : ''
               }`}
             >
@@ -334,13 +343,14 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                 {spaceId !== 'additional' && (
                   <button
                     type="button"
+                    onKeyDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleSpace(spaceId);
                     }}
                     title={`Delete ${getSpaceLabel(spaceId)}`}
                     aria-label={`Delete ${getSpaceLabel(spaceId)}`}
-                    className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-white/90 hover:bg-rose-50 text-neutral-700 hover:text-rose-600 shadow-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                    className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-white/90 hover:bg-rose-50 text-neutral-700 hover:text-rose-600 shadow-xs opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

@@ -86,11 +86,13 @@ export class SubmitHostApplicationDto {
   @IsOptional()
   highlights?: string[];
 
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  @Matches(/\S/, { each: true, message: 'Each SEO keyword must be non-empty' })
   @ArrayMinSize(1)
   @ArrayMaxSize(10)
-  seoKeywords!: string[];
+  seoKeywords?: string[];
 
   @IsString()
   @IsNotEmpty()

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useId, useRef } from 'react';
 import { AlertCircle, CheckCircle2, Info, Lock, X } from 'lucide-react';
 
 export type AppDialogVariant = 'info' | 'success' | 'error' | 'session_expired';
@@ -79,6 +79,10 @@ export function showAppPrompt(options: AppPromptOptions): Promise<string | null>
 export function AppDialogProvider({ children }: { children: React.ReactNode }) {
   const [queue, setQueue] = useState<ActiveDialog[]>([]);
   const [promptValue, setPromptValue] = useState('');
+  const dialogTitleId = useId();
+  const dialogDescId = useId();
+  const dialogPanelRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const active = queue[0] ?? null;
 
@@ -115,11 +119,54 @@ export function AppDialogProvider({ children }: { children: React.ReactNode }) {
   }, [active]);
 
   useEffect(() => {
+    if (active) {
+      if (!previousFocusRef.current && document.activeElement instanceof HTMLElement) {
+        previousFocusRef.current = document.activeElement;
+      }
+      return;
+    }
+    if (previousFocusRef.current) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
+    }
+  }, [active]);
+
+  useEffect(() => {
     if (!active) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         dismissCurrent();
+        return;
+      }
+      if (e.key === 'Tab' && dialogPanelRef.current) {
+        const focusables = Array.from(
+          dialogPanelRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          dialogPanelRef.current.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!first || !last) {
+          e.preventDefault();
+          dialogPanelRef.current.focus();
+          return;
+        }
+        const activeEl = document.activeElement;
+        if (e.shiftKey) {
+          if (activeEl === first || !dialogPanelRef.current.contains(activeEl)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (activeEl === last || !dialogPanelRef.current.contains(activeEl)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -188,12 +235,18 @@ export function AppDialogProvider({ children }: { children: React.ReactNode }) {
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby={dialogTitleId}
+          aria-describedby={active.options.message ? dialogDescId : undefined}
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-2xs animate-fade-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) dismissCurrent();
           }}
         >
-          <div className="w-full max-w-md rounded-2xl bg-white border border-neutral-200 shadow-2xl p-6 text-left relative animate-scale-up">
+          <div
+            ref={dialogPanelRef}
+            tabIndex={-1}
+            className="w-full max-w-md rounded-2xl bg-white border border-neutral-200 shadow-2xl p-6 text-left relative animate-scale-up focus:outline-none"
+          >
             <button
               type="button"
               onClick={dismissCurrent}
@@ -208,7 +261,7 @@ export function AppDialogProvider({ children }: { children: React.ReactNode }) {
                 <div className="flex items-start gap-3.5 pr-8">
                   {renderIcon(active.options.variant)}
                   <div className="min-w-0 pt-0.5">
-                    <h3 className="text-base font-semibold text-neutral-900 leading-snug">
+                    <h3 id={dialogTitleId} className="text-base font-semibold text-neutral-900 leading-snug">
                       {active.options.title ||
                         (active.options.variant === 'session_expired'
                           ? 'Session expired'
@@ -218,7 +271,7 @@ export function AppDialogProvider({ children }: { children: React.ReactNode }) {
                               ? 'Done'
                               : 'Information')}
                     </h3>
-                    <p className="mt-1.5 text-sm text-neutral-600 leading-relaxed break-words">
+                    <p id={dialogDescId} className="mt-1.5 text-sm text-neutral-600 leading-relaxed break-words">
                       {active.options.message}
                     </p>
                   </div>
@@ -252,10 +305,10 @@ export function AppDialogProvider({ children }: { children: React.ReactNode }) {
                 <div className="flex items-start gap-3.5 pr-8">
                   {renderIcon(active.options.destructive ? 'error' : 'info')}
                   <div className="min-w-0 pt-0.5">
-                    <h3 className="text-base font-semibold text-neutral-900 leading-snug">
+                    <h3 id={dialogTitleId} className="text-base font-semibold text-neutral-900 leading-snug">
                       {active.options.title || 'Confirm action'}
                     </h3>
-                    <p className="mt-1.5 text-sm text-neutral-600 leading-relaxed break-words">
+                    <p id={dialogDescId} className="mt-1.5 text-sm text-neutral-600 leading-relaxed break-words">
                       {active.options.message}
                     </p>
                   </div>
@@ -288,11 +341,11 @@ export function AppDialogProvider({ children }: { children: React.ReactNode }) {
             {active.kind === 'prompt' && (
               <form onSubmit={handlePromptSubmit}>
                 <div className="pr-8">
-                  <h3 className="text-base font-semibold text-neutral-900 leading-snug">
+                  <h3 id={dialogTitleId} className="text-base font-semibold text-neutral-900 leading-snug">
                     {active.options.title}
                   </h3>
                   {active.options.message && (
-                    <p className="mt-1 text-sm text-neutral-600 leading-relaxed">
+                    <p id={dialogDescId} className="mt-1 text-sm text-neutral-600 leading-relaxed">
                       {active.options.message}
                     </p>
                   )}
