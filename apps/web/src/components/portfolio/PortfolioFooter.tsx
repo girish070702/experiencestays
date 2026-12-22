@@ -27,7 +27,7 @@ const FOOTER_GROUPS = [
     links: [
       { href: '/about', label: 'About Us' },
       { href: '/contact', label: 'Partnerships' },
-      { href: '/explore', label: 'Live Marketplace' },
+      { href: '/explore', label: 'Explore' },
       { href: '/become-a-host', label: 'Become a Host' },
     ],
   },
@@ -37,7 +37,6 @@ const FOOTER_GROUPS = [
     titleColor: 'text-[#1A1A1A]',
     colSpan: 'md:col-span-3',
     links: [
-      { href: '/hosting/listings', label: 'Host Workspace' },
       { href: '/admin/login', label: 'Admin Portal' },
       { href: '/privacy-policy', label: 'Privacy Policy' },
       { href: '/terms-and-conditions', label: 'Terms & Conditions' },

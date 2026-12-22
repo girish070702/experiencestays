@@ -54,7 +54,7 @@ export default function ChannelManagerPage() {
           imageSrc="/images/portfolio-hills-cabin.jpg"
           imageAlt="Modern hillside retreat managed with Experience Stays"
           primaryCta={{ label: 'Start Host Onboarding', href: '/become-a-host' }}
-          secondaryCta={{ label: 'Open Host Workspace', href: '/hosting/listings' }}
+          secondaryCta={{ label: 'Explore Stays', href: '/explore' }}
         />
 
         {/* Capabilities Grid */}
@@ -116,10 +116,10 @@ export default function ChannelManagerPage() {
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
-                  href="/hosting/listings"
+                  href="/explore"
                   className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white border border-[#DDD4C4] text-[#1A1A1A] text-sm font-semibold hover:border-[#1A1A1A] transition-colors touch-target"
                 >
-                  <span>Go to Host Listings</span>
+                  <span>Explore Stays</span>
                 </Link>
               </div>
             </Reveal>

@@ -145,8 +145,8 @@ export const TECH_SHOWCASES: TechShowcaseTab[] = [
       'Safety disclosures & instant-book readiness checks',
     ],
     videoSrc: '/animations/step-2-animation.mp4',
-    ctaLabel: 'Open Host Workspace',
-    ctaHref: '/hosting/listings',
+    ctaLabel: 'Explore Stays',
+    ctaHref: '/explore',
   },
   {
     id: 'governance',
