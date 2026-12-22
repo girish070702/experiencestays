@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 import { HouseIcon } from './category-icons';
 
 interface SimilarListingsModalProps {
@@ -125,7 +126,12 @@ export const SimilarListingsModal: React.FC<SimilarListingsModalProps> = ({
             <button
               type="button"
               onClick={() => {
-                alert('Experience Stays benchmark pricing is computed from verified local booked stays when available.');
+                void showAppAlert({
+                  variant: 'info',
+                  title: 'Booked listings comparison',
+                  message:
+                    'Experience Stays benchmark pricing is computed from verified local booked stays when available.',
+                });
               }}
               className="underline font-semibold text-neutral-900 text-xs sm:text-sm mt-3.5 inline-block cursor-pointer hover:text-black text-left"
             >

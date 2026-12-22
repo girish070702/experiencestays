@@ -8,7 +8,8 @@ import { ExperienceStaysLoader } from '@/components/common/ExperienceStaysLoader
 import { PhotoTourEditor } from '@/components/hosting/PhotoTourEditor';
 import { PropertyTypeEditor } from '@/components/hosting/PropertyTypeEditor';
 import { getDefaultSpacesForPropertyType } from '@/components/hosting/photo-tour-presets';
-import { refreshAccessToken } from '@/lib/auth-session';
+import { getValidAccessToken, refreshAccessToken } from '@/lib/auth-session';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 
 interface HostListingData {
   id: string;
@@ -57,12 +58,9 @@ export default function HostListingEditorPage() {
   useEffect(() => {
     const fetchListing = async () => {
       try {
-        let token = localStorage.getItem('accessToken');
+        let token = await getValidAccessToken({ allowRefreshWithoutHint: true });
         if (!token) {
-          token = await refreshAccessToken();
-        }
-        if (!token) {
-          router.replace('/login?redirect_url=/hosting/listings');
+          router.replace(`/login?redirect_url=${encodeURIComponent(`/hosting/listings/${listingId}/editor`)}`);
           return;
         }
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -70,11 +68,14 @@ export default function HostListingEditorPage() {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.status === 401) {
-          token = await refreshAccessToken();
+          token = await refreshAccessToken({ force: true });
           if (token) {
             res = await fetch(`${apiUrl}/host-applications/my-listings`, {
               headers: { Authorization: `Bearer ${token}` },
             });
+          } else {
+            router.replace(`/login?redirect_url=${encodeURIComponent(`/hosting/listings/${listingId}/editor`)}`);
+            return;
           }
         }
         if (!res.ok) return;
@@ -116,23 +117,45 @@ export default function HostListingEditorPage() {
     if (!listing) return;
     setSaveState('saving');
     try {
-      let token = localStorage.getItem('accessToken');
-      if (!token) token = await refreshAccessToken();
-      if (!token) return;
+      let token = await getValidAccessToken({ allowRefreshWithoutHint: true });
+      if (!token) {
+        setSaveState('idle');
+        await showAppAlert({
+          variant: 'session_expired',
+          message: 'Your session expired after 7 days of inactivity. Please log in again to save changes.',
+        });
+        return;
+      }
 
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      await fetch(`${apiUrl}/host-applications/${listing.id}/editor`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          title: nextTitle,
-          photos: nextPhotos,
-          photoTour: nextTour,
-        }),
-      });
+      const sendPatch = (bearer: string) =>
+        fetch(`${apiUrl}/host-applications/${listing.id}/editor`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${bearer}`,
+          },
+          body: JSON.stringify({
+            title: nextTitle,
+            photos: nextPhotos,
+            photoTour: nextTour,
+          }),
+        });
+
+      let res = await sendPatch(token);
+      if (res.status === 401) {
+        const freshToken = await refreshAccessToken({ force: true });
+        if (freshToken) {
+          res = await sendPatch(freshToken);
+        } else {
+          setSaveState('idle');
+          await showAppAlert({
+            variant: 'session_expired',
+            message: 'Your session expired after 7 days of inactivity. Please log in again to save changes.',
+          });
+          return;
+        }
+      }
       setSaveState('saved');
       setTimeout(() => setSaveState('idle'), 2000);
     } catch {
@@ -337,18 +360,39 @@ export default function HostListingEditorPage() {
               onSave={async ({ category, placeType }) => {
                 setSaveState('saving');
                 try {
-                  let token = localStorage.getItem('accessToken');
-                  if (!token) token = await refreshAccessToken();
-                  if (!token) return;
+                  let token = await getValidAccessToken({ allowRefreshWithoutHint: true });
+                  if (!token) {
+                    setSaveState('idle');
+                    await showAppAlert({
+                      variant: 'session_expired',
+                      message: 'Your session expired after 7 days of inactivity. Please log in again to save changes.',
+                    });
+                    return;
+                  }
                   const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-                  await fetch(`${apiUrl}/host-applications/${listing.id}/editor`, {
-                    method: 'PATCH',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify({ category, placeType }),
-                  });
+                  const sendPatch = (bearer: string) =>
+                    fetch(`${apiUrl}/host-applications/${listing.id}/editor`, {
+                      method: 'PATCH',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${bearer}`,
+                      },
+                      body: JSON.stringify({ category, placeType }),
+                    });
+                  let res = await sendPatch(token);
+                  if (res.status === 401) {
+                    const freshToken = await refreshAccessToken({ force: true });
+                    if (freshToken) {
+                      res = await sendPatch(freshToken);
+                    } else {
+                      setSaveState('idle');
+                      await showAppAlert({
+                        variant: 'session_expired',
+                        message: 'Your session expired after 7 days of inactivity. Please log in again to save changes.',
+                      });
+                      return;
+                    }
+                  }
                   setListing((prev) => (prev ? { ...prev, category, placeType } : prev));
                   setSaveState('saved');
                   setTimeout(() => setSaveState('idle'), 2000);

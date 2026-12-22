@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { persistClientSession } from '@/lib/auth-session';
 import {
   X,
   ShieldCheck,
@@ -158,6 +159,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await fetch(`${apiUrl}/auth/verify-otp`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           identifier: identifier.trim(),
@@ -184,8 +186,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       if (data.data.exists && data.data.accessToken) {
         // User already exists and is logged in (NOT a new account)
-        localStorage.setItem('accessToken', data.data.accessToken);
-        localStorage.setItem('currentUser', JSON.stringify(data.data.user));
+        persistClientSession(data.data.accessToken, data.data.user);
         onSuccess(data.data.user, false);
         onClose();
       } else {
@@ -250,6 +251,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await fetch(`${apiUrl}/auth/login`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           identifier: identifier.trim(),
@@ -273,8 +275,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         throw new Error(data.message || 'Authentication failed. Please check your password.');
       }
       if (data.data?.accessToken) {
-        localStorage.setItem('accessToken', data.data.accessToken);
-        localStorage.setItem('currentUser', JSON.stringify(data.data.user));
+        persistClientSession(data.data.accessToken, data.data.user);
         onSuccess(data.data.user, false);
         onClose();
       } else {
@@ -323,6 +324,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await fetch(`${apiUrl}/auth/register-guest`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email.toLowerCase(),
@@ -348,8 +350,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
 
       // Successful registration (NEW ACCOUNT CREATION)!
-      localStorage.setItem('accessToken', data.data.accessToken);
-      localStorage.setItem('currentUser', JSON.stringify(data.data.user));
+      persistClientSession(data.data.accessToken, data.data.user);
       onSuccess(data.data.user, true);
       onClose();
     } catch (err: any) {

@@ -3,6 +3,8 @@
 import React, { useState, useRef } from 'react';
 import { Plus, Images, Upload, X, Check, ArrowLeft, Loader2, GripVertical, Trash2 } from 'lucide-react';
 import { uploadMediaImages } from '@/lib/media-upload';
+import { SessionExpiredError } from '@/lib/auth-session';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 import { ALL_SPACE_OPTIONS, getSpaceLabel } from './photo-tour-presets';
 
 const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
@@ -76,7 +78,19 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
         onUpdate(nextPhotos, nextTour, activeSpaces);
       }
     } catch (err: any) {
-      alert(err?.message || 'Failed to upload photo.');
+      if (err instanceof SessionExpiredError) {
+        await showAppAlert({
+          variant: 'session_expired',
+          title: 'Session expired',
+          message: err.message,
+        });
+      } else {
+        await showAppAlert({
+          variant: 'error',
+          title: 'Photo upload failed',
+          message: err?.message || 'Failed to upload photo.',
+        });
+      }
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

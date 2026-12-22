@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSafeRedirectUrl } from '@/lib/safe-redirect';
+import { getValidAccessToken, refreshAccessToken } from '@/lib/auth-session';
 import { Mail, ChevronRight, ArrowLeft, Loader2 } from 'lucide-react';
 
 function maskEmail(email?: string) {
@@ -142,9 +143,9 @@ function AirlockContent() {
     setFormError(null);
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      const token = localStorage.getItem('accessToken');
+      const token = await getValidAccessToken({ allowRefreshWithoutHint: true });
       if (!token) {
-        setFormError('Please sign in again to complete verification.');
+        router.replace('/login?redirect_url=/airlock');
         return;
       }
 
@@ -164,20 +165,10 @@ function AirlockContent() {
 
       let res = await sendConfirm(token);
       if (res.status === 401) {
-        const refreshRes = await fetch(`${apiUrl}/auth/refresh`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
-        });
-        const refreshJson = await refreshRes.json().catch(() => ({}));
-        const freshToken = refreshJson?.data?.accessToken;
-        if (refreshRes.ok && freshToken) {
-          localStorage.setItem('accessToken', freshToken);
+        const freshToken = await refreshAccessToken({ force: true });
+        if (freshToken) {
           res = await sendConfirm(freshToken);
         } else {
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('currentUser');
           router.replace('/login?redirect_url=/airlock');
           return;
         }

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -375,7 +376,13 @@ export const MobileProfileHub: React.FC<MobileProfileHubProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => alert('Photo upload requires Cloudflare R2 bucket credentials.')}
+                  onClick={() =>
+                    void showAppAlert({
+                      variant: 'info',
+                      title: 'Profile photo upload',
+                      message: 'Photo upload requires Cloudflare R2 bucket credentials.',
+                    })
+                  }
                   className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-white border border-neutral-200 shadow-md text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Camera className="w-3.5 h-3.5" />

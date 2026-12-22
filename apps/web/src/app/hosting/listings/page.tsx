@@ -8,7 +8,11 @@ import { Phone, Plus, LayoutGrid, Menu, ArrowRight, Check } from 'lucide-react';
 import { StepsToPublishDrawer } from '@/components/hosting/StepsToPublishDrawer';
 import { PhoneConfirmationModal } from '@/components/hosting/PhoneConfirmationModal';
 import { IdentityVerificationModal } from '@/components/hosting/IdentityVerificationModal';
-import { refreshAccessToken } from '@/lib/auth-session';
+import {
+  getValidAccessToken,
+  logoutSession,
+  refreshAccessToken,
+} from '@/lib/auth-session';
 import { ExperienceStaysLoader } from '@/components/common/ExperienceStaysLoader';
 
 interface SavedListing {
@@ -55,17 +59,7 @@ export default function HostListingsPage() {
 
   const handleLogout = async () => {
     setIsMenuOpen(false);
-    try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      await fetch(`${apiUrl}/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-    } catch {
-      // ignore network error on logout
-    }
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('currentUser');
+    await logoutSession();
     router.push('/explore');
   };
 
@@ -77,101 +71,108 @@ export default function HostListingsPage() {
   };
 
   useEffect(() => {
-    // 1. Strict Authentication Gate: User MUST be logged in
-    let user: any = null;
-    try {
-      const storedUser = localStorage.getItem('currentUser');
-      const token = localStorage.getItem('accessToken');
-      if (storedUser && token) {
-        user = JSON.parse(storedUser);
-        setCurrentUser(user);
-      } else {
+    let isCancelled = false;
+
+    const bootstrapHostListings = async () => {
+      // 1. Restore 7-day rolling session silently before redirecting to login
+      let token = await getValidAccessToken({ allowRefreshWithoutHint: true });
+      if (isCancelled) return;
+
+      let user: any = null;
+      try {
+        const storedUser = localStorage.getItem('currentUser');
+        if (storedUser && token) {
+          user = JSON.parse(storedUser);
+          setCurrentUser(user);
+        } else {
+          router.push('/login?redirect_url=/hosting/listings');
+          return;
+        }
+      } catch {
         router.push('/login?redirect_url=/hosting/listings');
         return;
       }
-    } catch {
-      router.push('/login?redirect_url=/hosting/listings');
-      return;
-    }
 
-    const userKey = user?.id || user?.email || user?.phone;
+      const userKey = user?.id || user?.email || user?.phone;
 
-    // Check user-scoped verification status from storage (never leak across accounts)
-    try {
-      const phoneKey = userKey
-        ? `experience_stays_host_phone_confirmed_${userKey}`
-        : 'experience_stays_host_phone_confirmed';
+      // Check user-scoped verification status from storage (never leak across accounts)
+      try {
+        const phoneKey = userKey
+          ? `experience_stays_host_phone_confirmed_${userKey}`
+          : 'experience_stays_host_phone_confirmed';
 
-      const phoneSaved = localStorage.getItem(phoneKey);
-      if (Boolean(user?.isPhoneVerified) || phoneSaved === 'true') {
-        setIsPhoneConfirmed(true);
-      }
-      if (Boolean((user as { isIdentityVerified?: boolean } | null)?.isIdentityVerified)) {
-        setIsIdentityVerified(true);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-
-    // Sync live verification status from backend DB (/api/v1/auth/me)
-    fetch('/api/v1/auth/me', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        const liveUser = json?.data;
-        if (liveUser?.isPhoneVerified) setIsPhoneConfirmed(true);
-        if (liveUser?.isIdentityVerified) setIsIdentityVerified(true);
-      })
-      .catch(() => {
-        // Ignore network errors
-      });
-
-    // 2. Strict User-Scoped Listing Isolation: Load all cached listings for this user
-    try {
-      const userListingsKey = userKey ? `experience_stays_created_listings_${userKey}` : null;
-      const userListingKey = userKey ? `experience_stays_created_listing_${userKey}` : null;
-      const cachedListJson = userListingsKey ? localStorage.getItem(userListingsKey) : null;
-      const userListingJson = userListingKey ? localStorage.getItem(userListingKey) : null;
-
-      if (cachedListJson) {
-        const parsedList = JSON.parse(cachedListJson);
-        if (Array.isArray(parsedList) && parsedList.length > 0) {
-          setListings(parsedList);
-          setListing(parsedList[0]);
+        const phoneSaved = localStorage.getItem(phoneKey);
+        if (Boolean(user?.isPhoneVerified) || phoneSaved === 'true') {
+          setIsPhoneConfirmed(true);
         }
-      } else {
-        let foundListing: SavedListing | null = null;
-        if (userListingJson) {
-          foundListing = JSON.parse(userListingJson);
+        if (Boolean((user as { isIdentityVerified?: boolean } | null)?.isIdentityVerified)) {
+          setIsIdentityVerified(true);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+
+      // Sync live verification status from backend DB (/api/v1/auth/me)
+      fetch(`${apiUrl}/auth/me`, {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          const liveUser = json?.data;
+          if (liveUser?.isPhoneVerified) setIsPhoneConfirmed(true);
+          if (liveUser?.isIdentityVerified) setIsIdentityVerified(true);
+        })
+        .catch(() => {
+          // Ignore network errors
+        });
+
+      // 2. Strict User-Scoped Listing Isolation: Load all cached listings for this user
+      try {
+        const userListingsKey = userKey ? `experience_stays_created_listings_${userKey}` : null;
+        const userListingKey = userKey ? `experience_stays_created_listing_${userKey}` : null;
+        const cachedListJson = userListingsKey ? localStorage.getItem(userListingsKey) : null;
+        const userListingJson = userListingKey ? localStorage.getItem(userListingKey) : null;
+
+        if (cachedListJson) {
+          const parsedList = JSON.parse(cachedListJson);
+          if (Array.isArray(parsedList) && parsedList.length > 0) {
+            setListings(parsedList);
+            setListing(parsedList[0]);
+          }
         } else {
-          // Fallback: check global storage ONLY if it belongs to this exact user
-          const globalStored = localStorage.getItem('experience_stays_created_listing');
-          if (globalStored) {
-            try {
-              const parsed = JSON.parse(globalStored);
-              if (
-                (parsed.userId && user?.id && parsed.userId === user.id) ||
-                (parsed.userEmail && user?.email && parsed.userEmail === user.email)
-              ) {
-                foundListing = parsed;
-              }
-            } catch {}
+          let foundListing: SavedListing | null = null;
+          if (userListingJson) {
+            foundListing = JSON.parse(userListingJson);
+          } else {
+            // Fallback: check global storage ONLY if it belongs to this exact user
+            const globalStored = localStorage.getItem('experience_stays_created_listing');
+            if (globalStored) {
+              try {
+                const parsed = JSON.parse(globalStored);
+                if (
+                  (parsed.userId && user?.id && parsed.userId === user.id) ||
+                  (parsed.userEmail && user?.email && parsed.userEmail === user.email)
+                ) {
+                  foundListing = parsed;
+                }
+              } catch {}
+            }
+          }
+
+          if (foundListing) {
+            setListing(foundListing);
+            setListings([foundListing]);
           }
         }
-
-        if (foundListing) {
-          setListing(foundListing);
-          setListings([foundListing]);
-        }
+      } catch {
+        // Ignore local fallback errors
       }
-    } catch {
-      // Ignore local fallback errors
-    }
 
-    // 3. Hydrate live listings & approval statuses from Backend API
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-    const fetchMyListings = async () => {
+      // 3. Hydrate live listings & approval statuses from Backend API
       try {
-        let token = localStorage.getItem('accessToken');
         const doFetch = (bearer: string | null) =>
           fetch(`${apiUrl}/host-applications/my-listings`, {
             credentials: 'include',
@@ -180,7 +181,7 @@ export default function HostListingsPage() {
 
         let res = await doFetch(token);
         if (res.status === 401) {
-          token = await refreshAccessToken();
+          token = await refreshAccessToken({ force: true });
           if (token) {
             res = await doFetch(token);
           }
@@ -223,7 +224,11 @@ export default function HostListingsPage() {
         // Ignore network errors and keep local fallback
       }
     };
-    fetchMyListings();
+
+    bootstrapHostListings();
+    return () => {
+      isCancelled = true;
+    };
   }, [router]);
 
   return (
@@ -531,12 +536,19 @@ export default function HostListingsPage() {
         onSuccess={async (phone) => {
           setIsPhoneConfirmed(true);
           try {
-            await fetch('/api/v1/users/profile/verify-phone', {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              credentials: 'include',
-              body: JSON.stringify({ phone }),
-            });
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+            const token = await getValidAccessToken({ allowRefreshWithoutHint: true });
+            if (token) {
+              await fetch(`${apiUrl}/users/profile/verify-phone`, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+                credentials: 'include',
+                body: JSON.stringify({ phone }),
+              });
+            }
           } catch {
             // Ignore network error; local state updated
           }

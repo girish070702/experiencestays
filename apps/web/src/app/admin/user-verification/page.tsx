@@ -9,6 +9,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
+import { showAppPrompt } from '@/components/common/AppDialogProvider';
 
 interface VerificationItem {
   id: string;
@@ -82,10 +83,12 @@ export default function AdminUserVerificationPage() {
     if (!token) return;
     let rejectionReason: string | undefined;
     if (decision === 'REJECTED') {
-      const input = window.prompt(
-        'Enter rejection reason (optional):',
-        'Document details did not match.',
-      );
+      const input = await showAppPrompt({
+        title: 'Reject verification',
+        message: 'Enter rejection reason (optional):',
+        defaultValue: 'Document details did not match.',
+        confirmLabel: 'Reject',
+      });
       if (input === null) return;
       rejectionReason = input;
     }

@@ -4,7 +4,12 @@ import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { refreshAccessToken } from '@/lib/auth-session';
+import {
+  AUTH_SESSION_UPDATED_EVENT,
+  getValidAccessToken,
+  logoutSession,
+  refreshAccessToken,
+} from '@/lib/auth-session';
 import {
   User as UserIcon,
   Menu,
@@ -112,82 +117,83 @@ function ExploreContent() {
       } else {
         // Standard Public Browsing Mode: independent from Admin portal!
         setIsAdminView(false);
-        const storedUser = localStorage.getItem('currentUser');
-        const token = localStorage.getItem('accessToken');
-        if (storedUser && token) {
+        const hydratePublicSession = async () => {
+          const token = await getValidAccessToken();
+          const storedUser = localStorage.getItem('currentUser');
+          if (!storedUser || !token) {
+            setCurrentUser(null);
+            setHasHostListing(false);
+            return;
+          }
+
           const parsed = JSON.parse(storedUser);
           // If storedUser is a Super Admin (from prior test session), do not auto-force it on normal public browsing
           if (parsed.roles?.includes('SUPER_ADMIN')) {
             setCurrentUser(null);
             setHasHostListing(false);
-          } else {
-            setCurrentUser(parsed);
-            if (parsed.email) {
-              setNewEmail(parsed.email);
-            }
-            // User-scoped listing check: ONLY listings owned by this user count
-            const userKey = parsed.id || parsed.email || parsed.phone;
-            const userListing = userKey
-              ? localStorage.getItem(`experience_stays_created_listing_${userKey}`)
-              : null;
-            let hasListing = Boolean(userListing);
-            if (!hasListing) {
-              const globalStored = localStorage.getItem('experience_stays_created_listing');
-              if (globalStored) {
-                try {
-                  const pl = JSON.parse(globalStored);
-                  if (
-                    (pl.userId && pl.userId === parsed.id) ||
-                    (pl.userEmail && pl.userEmail === parsed.email)
-                  ) {
-                    hasListing = true;
-                  }
-                } catch { }
-              }
-            }
-            setHasHostListing(hasListing);
-
-            // Verify session against backend; auto-logout if token & refresh cookie are expired
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-            (async () => {
-              try {
-                const meRes = await fetch(`${apiUrl}/auth/me`, {
-                  headers: { Authorization: `Bearer ${token}` },
-                });
-                if (meRes.ok) {
-                  const meJson = await meRes.json().catch(() => ({}));
-                  if (meJson?.data) {
-                    setCurrentUser(meJson.data);
-                    localStorage.setItem('currentUser', JSON.stringify(meJson.data));
-                  }
-                  return;
-                }
-                if (meRes.status === 401) {
-                  const freshToken = await refreshAccessToken();
-                  if (freshToken) {
-                    const updatedUserRaw = localStorage.getItem('currentUser');
-                    if (updatedUserRaw) {
-                      try {
-                        setCurrentUser(JSON.parse(updatedUserRaw));
-                      } catch {}
-                    }
-                    return;
-                  }
-                  if (!localStorage.getItem('accessToken')) {
-                    setCurrentUser(null);
-                    setHasHostListing(false);
-                    setIsMenuOpen(false);
-                  }
-                }
-              } catch {
-                // Network error: keep current state without crashing UI
-              }
-            })();
+            return;
           }
-        } else {
-          setCurrentUser(null);
-          setHasHostListing(false);
-        }
+
+          setCurrentUser(parsed);
+          if (parsed.email) {
+            setNewEmail(parsed.email);
+          }
+
+          // User-scoped listing check: ONLY listings owned by this user count
+          const userKey = parsed.id || parsed.email || parsed.phone;
+          const userListing = userKey
+            ? localStorage.getItem(`experience_stays_created_listing_${userKey}`)
+            : null;
+          let hasListing = Boolean(userListing);
+          if (!hasListing) {
+            const globalStored = localStorage.getItem('experience_stays_created_listing');
+            if (globalStored) {
+              try {
+                const pl = JSON.parse(globalStored);
+                if (
+                  (pl.userId && pl.userId === parsed.id) ||
+                  (pl.userEmail && pl.userEmail === parsed.email)
+                ) {
+                  hasListing = true;
+                }
+              } catch { }
+            }
+          }
+          setHasHostListing(hasListing);
+
+          // Verify session against backend; auto-refresh using 7-day rolling cookie if needed
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+          try {
+            let meRes = await fetch(`${apiUrl}/auth/me`, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            if (meRes.status === 401) {
+              const freshToken = await refreshAccessToken({ force: true });
+              if (freshToken) {
+                meRes = await fetch(`${apiUrl}/auth/me`, {
+                  headers: { Authorization: `Bearer ${freshToken}` },
+                });
+              }
+            }
+            if (meRes.ok) {
+              const meJson = await meRes.json().catch(() => ({}));
+              if (meJson?.data && !meJson.data.roles?.includes('SUPER_ADMIN')) {
+                setCurrentUser(meJson.data);
+                localStorage.setItem('currentUser', JSON.stringify(meJson.data));
+              }
+              return;
+            }
+            if (meRes.status === 401 && !localStorage.getItem('accessToken')) {
+              setCurrentUser(null);
+              setHasHostListing(false);
+              setIsMenuOpen(false);
+            }
+          } catch {
+            // Network error: keep current state without crashing UI
+          }
+        };
+
+        hydratePublicSession();
       }
     } catch {
       setCurrentUser(null);
@@ -228,9 +234,8 @@ function ExploreContent() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('currentUser');
+  const handleLogout = async () => {
+    await logoutSession();
     if (isAdminView) {
       setIsAdminView(false);
       router.replace('/explore');
@@ -239,6 +244,23 @@ function ExploreContent() {
     setHasHostListing(false);
     setIsMenuOpen(false);
   };
+
+  useEffect(() => {
+    const onSessionUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ user?: any }>).detail;
+      if (!detail || isAdminView) return;
+      if (!detail.user) {
+        setCurrentUser(null);
+        setHasHostListing(false);
+        return;
+      }
+      if (!detail.user.roles?.includes('SUPER_ADMIN')) {
+        setCurrentUser(detail.user);
+      }
+    };
+    window.addEventListener(AUTH_SESSION_UPDATED_EVENT, onSessionUpdated);
+    return () => window.removeEventListener(AUTH_SESSION_UPDATED_EVENT, onSessionUpdated);
+  }, [isAdminView]);
 
   const isHostUser = Boolean(currentUser && hasHostListing);
 
@@ -372,9 +394,9 @@ function ExploreContent() {
     setFormError(null);
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      const token = localStorage.getItem('accessToken');
+      const token = await getValidAccessToken({ allowRefreshWithoutHint: true });
       if (!token) {
-        setFormError('Please sign in again to complete verification.');
+        setFormError('Your session has expired. Please sign in again.');
         return;
       }
 
@@ -394,20 +416,10 @@ function ExploreContent() {
 
       let res = await sendConfirm(token);
       if (res.status === 401) {
-        const refreshRes = await fetch(`${apiUrl}/auth/refresh`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
-        });
-        const refreshJson = await refreshRes.json().catch(() => ({}));
-        const freshToken = refreshJson?.data?.accessToken;
-        if (refreshRes.ok && freshToken) {
-          localStorage.setItem('accessToken', freshToken);
+        const freshToken = await refreshAccessToken({ force: true });
+        if (freshToken) {
           res = await sendConfirm(freshToken);
         } else {
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('currentUser');
           setCurrentUser(null);
           setHasHostListing(false);
           setIsVerificationModalOpen(false);

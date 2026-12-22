@@ -19,6 +19,7 @@ import { CountryOption, DEFAULT_COUNTRY } from '@/lib/countries';
 import { ExperienceStaysLoader } from '../common/ExperienceStaysLoader';
 import { BasePriceModal } from './BasePriceModal';
 import { WeekendAdjustmentModal } from './WeekendAdjustmentModal';
+import { showAppAlert } from '../common/AppDialogProvider';
 import {
   HouseIcon,
   ApartmentIcon,
@@ -1283,7 +1284,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
 
               <button
                 type="button"
-                onClick={() => alert('Top-rated discount stacks with other promotional discounts.')}
+                onClick={() =>
+                  void showAppAlert({
+                    variant: 'info',
+                    title: 'Discount stacking',
+                    message: 'Top-rated discount stacks with other promotional discounts.',
+                  })
+                }
                 className="text-xs text-neutral-500 underline text-center mt-3 cursor-pointer hover:text-black"
               >
                 Combines with other discounts
@@ -1362,7 +1369,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
 
             <button
               type="button"
-              onClick={() => alert('Discounts help your listing rank higher in search results.')}
+              onClick={() =>
+                void showAppAlert({
+                  variant: 'info',
+                  title: 'About discounts',
+                  message: 'Discounts help your listing rank higher in search results.',
+                })
+              }
               className="text-xs text-neutral-600 underline text-center mt-6 cursor-pointer hover:text-black block mx-auto"
             >
               Learn more about discounts
@@ -1383,7 +1396,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               <span>Does your place have any of these?</span>
               <button
                 type="button"
-                onClick={() => alert('Guests must be notified about security devices on the premises.')}
+                onClick={() =>
+                  void showAppAlert({
+                    variant: 'info',
+                    title: 'Security devices disclosure',
+                    message: 'Guests must be notified about security devices on the premises.',
+                  })
+                }
                 className="w-4 h-4 rounded-full border border-neutral-400 flex items-center justify-center text-[10px] text-neutral-600 hover:bg-neutral-100"
               >
                 i

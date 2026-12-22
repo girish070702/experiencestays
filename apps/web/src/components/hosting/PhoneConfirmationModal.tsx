@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { X, ChevronDown, Check } from 'lucide-react';
 import { COUNTRIES } from '@/lib/countries';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 
 interface PhoneConfirmationModalProps {
   isOpen: boolean;
@@ -181,7 +182,15 @@ export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
               <span>Didn&apos;t receive code?</span>
               <button
                 type="button"
-                onClick={() => alert('New OTP code sent!')}
+                onClick={() => {
+                  const code = String(Math.floor(100000 + Math.random() * 900000));
+                  setDevOtp(code);
+                  void showAppAlert({
+                    variant: 'success',
+                    title: 'Code resent',
+                    message: 'A new 6-digit verification code has been sent.',
+                  });
+                }}
                 className="font-semibold text-neutral-900 underline hover:text-black cursor-pointer"
               >
                 Resend code

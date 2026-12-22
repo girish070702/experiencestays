@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { getValidAccessToken, logoutSession } from '@/lib/auth-session';
 import {
   Search,
   User as UserIcon,
@@ -62,15 +63,14 @@ export function HelpCentreView({ isAdminMode = false }: { isAdminMode?: boolean 
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('currentUser');
+  const handleLogout = async () => {
     if (isAdminMode) {
       localStorage.removeItem('adminAccessToken');
       localStorage.removeItem('adminUser');
       sessionStorage.removeItem('adminAccessToken');
       sessionStorage.removeItem('adminUser');
+    } else {
+      await logoutSession();
     }
     setCurrentUser(null);
     setIsProfileMenuOpen(false);
@@ -123,22 +123,23 @@ export function HelpCentreView({ isAdminMode = false }: { isAdminMode?: boolean 
             if (u.email) setQueryEmail(u.email);
           }
         } else {
-          const token = localStorage.getItem('accessToken');
-          if (token) {
-            fetch(`${apiUrl}/auth/me`, {
-              headers: { Authorization: `Bearer ${token}` },
+          getValidAccessToken()
+            .then((token) => {
+              if (!token) return null;
+              return fetch(`${apiUrl}/auth/me`, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
             })
-              .then((res) => (res.ok ? res.json() : null))
-              .then((data) => {
-                if (data?.data && !data.data.roles?.includes('SUPER_ADMIN')) {
-                  setCurrentUser(data.data);
-                  localStorage.setItem('currentUser', JSON.stringify(data.data));
-                  if (data.data.firstName) setQueryName(`${data.data.firstName} ${data.data.lastName || ''}`.trim());
-                  if (data.data.email) setQueryEmail(data.data.email);
-                }
-              })
-              .catch(() => { });
-          }
+            .then((res) => (res && res.ok ? res.json() : null))
+            .then((data) => {
+              if (data?.data && !data.data.roles?.includes('SUPER_ADMIN')) {
+                setCurrentUser(data.data);
+                localStorage.setItem('currentUser', JSON.stringify(data.data));
+                if (data.data.firstName) setQueryName(`${data.data.firstName} ${data.data.lastName || ''}`.trim());
+                if (data.data.email) setQueryEmail(data.data.email);
+              }
+            })
+            .catch(() => { });
         }
       } catch {
         setCurrentUser(null);

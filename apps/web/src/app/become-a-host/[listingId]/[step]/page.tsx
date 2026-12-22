@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { WizardHeader } from '../../../../components/wizard/WizardHeader';
 import { WizardFooter } from '../../../../components/wizard/WizardFooter';
-import { refreshAccessToken } from '@/lib/auth-session';
+import { getValidAccessToken, refreshAccessToken } from '@/lib/auth-session';
 import { WizardStepRenderer } from '../../../../components/wizard/WizardStepRenderer';
 import { CelebrationModal } from '../../../../components/wizard/CelebrationModal';
 import { SimilarListingsModal } from '../../../../components/wizard/SimilarListingsModal';
@@ -50,15 +50,23 @@ export default function BecomeAHostDynamicStepPage({
   const currentStepConfig = WIZARD_STEPS.find((s) => s.slug === stepSlug);
   const currentStepNumber = currentStepConfig ? currentStepConfig.stepNumber : 2;
 
-  // 1. Authentication Guard
+  // 1. Authentication Guard (restores 7-day rolling cookie session seamlessly)
   useEffect(() => {
-    const storedUser = localStorage.getItem('currentUser');
-    const token = localStorage.getItem('accessToken');
-    if (!storedUser || !token) {
-      router.replace(`/login?redirect_url=/become-a-host/${listingId}/${stepSlug}`);
-      return;
-    }
-    setIsAuthChecking(false);
+    let isCancelled = false;
+    const verifySession = async () => {
+      const token = await getValidAccessToken({ allowRefreshWithoutHint: true });
+      if (isCancelled) return;
+      const storedUser = localStorage.getItem('currentUser');
+      if (!storedUser || !token) {
+        router.replace(`/login?redirect_url=/become-a-host/${listingId}/${stepSlug}`);
+        return;
+      }
+      setIsAuthChecking(false);
+    };
+    verifySession();
+    return () => {
+      isCancelled = true;
+    };
   }, [router, listingId, stepSlug]);
 
   // 2. Draft Data Loader
@@ -260,10 +268,9 @@ export default function BecomeAHostDynamicStepPage({
 
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      const token =
-        typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+      const token = await getValidAccessToken({ allowRefreshWithoutHint: true });
       if (!token) {
-        throw new Error('Please sign in to submit your host application.');
+        throw new Error('Your session has expired. Please sign in again to submit your listing.');
       }
 
       const sendSubmit = (bearerToken: string) =>
@@ -278,7 +285,7 @@ export default function BecomeAHostDynamicStepPage({
 
       let res = await sendSubmit(token);
       if (res.status === 401) {
-        const freshToken = await refreshAccessToken();
+        const freshToken = await refreshAccessToken({ force: true });
         if (freshToken) {
           res = await sendSubmit(freshToken);
         } else {
