@@ -166,9 +166,30 @@ export class ModerationService {
           userId: { in: userIds },
           status: 'REJECTED',
           rejectionReason: 'Listing removed due to account/IP security block',
+          OR: [
+            { preBlockStatus: 'APPROVED' },
+            { preBlockStatus: null, reviewedBy: { not: null } },
+          ],
         },
         data: {
           status: 'APPROVED',
+          preBlockStatus: null,
+          rejectionReason: null,
+        },
+      });
+      await this.prisma.hostApplication.updateMany({
+        where: {
+          userId: { in: userIds },
+          status: 'REJECTED',
+          rejectionReason: 'Listing removed due to account/IP security block',
+          OR: [
+            { preBlockStatus: 'PENDING_REVIEW' },
+            { preBlockStatus: null, reviewedBy: null },
+          ],
+        },
+        data: {
+          status: 'PENDING_REVIEW',
+          preBlockStatus: null,
           rejectionReason: null,
         },
       });

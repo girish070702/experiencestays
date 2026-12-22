@@ -24,6 +24,29 @@ export class HostApplicationService {
     private readonly moderationService: ModerationService,
   ) {}
 
+  private async blockUserListingsForSecurity(userIds: string[]) {
+    if (userIds.length === 0) return;
+    const now = new Date();
+    await this.prisma.hostApplication.updateMany({
+      where: { userId: { in: userIds }, status: 'APPROVED' },
+      data: {
+        status: 'REJECTED',
+        preBlockStatus: 'APPROVED',
+        rejectionReason: 'Listing removed due to account/IP security block',
+        reviewedAt: now,
+      },
+    });
+    await this.prisma.hostApplication.updateMany({
+      where: { userId: { in: userIds }, status: 'PENDING_REVIEW' },
+      data: {
+        status: 'REJECTED',
+        preBlockStatus: 'PENDING_REVIEW',
+        rejectionReason: 'Listing removed due to account/IP security block',
+        reviewedAt: now,
+      },
+    });
+  }
+
   private generateApplicationNumber(): string {
     const today = new Date();
     const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
@@ -171,17 +194,7 @@ export class HostApplicationService {
                 where: { id: userId, roles: { none: { role: { name: 'SUPER_ADMIN' } } } },
                 data: { status: 'SUSPENDED' },
               });
-              await this.prisma.hostApplication.updateMany({
-                where: {
-                  userId,
-                  status: { in: ['APPROVED', 'PENDING_REVIEW'] },
-                },
-                data: {
-                  status: 'REJECTED',
-                  rejectionReason: 'Listing removed due to account/IP security block',
-                  reviewedAt: new Date(),
-                },
-              });
+              await this.blockUserListingsForSecurity([userId]);
             }
           }
 
@@ -229,17 +242,7 @@ export class HostApplicationService {
                   where: { id: { in: userIdsToBlock }, roles: { none: { role: { name: 'SUPER_ADMIN' } } } },
                   data: { status: 'SUSPENDED' },
                 });
-                await this.prisma.hostApplication.updateMany({
-                  where: {
-                    userId: { in: userIdsToBlock },
-                    status: { in: ['APPROVED', 'PENDING_REVIEW'] },
-                  },
-                  data: {
-                    status: 'REJECTED',
-                    rejectionReason: 'Listing removed due to account/IP security block',
-                    reviewedAt: new Date(),
-                  },
-                });
+                await this.blockUserListingsForSecurity(userIdsToBlock);
               }
             }
           }
@@ -319,17 +322,13 @@ export class HostApplicationService {
 
   async getAllForAdmin() {
     await this.applyTwoHourEscalations();
-    await this.prisma.hostApplication.updateMany({
-      where: {
-        status: { in: ['APPROVED', 'PENDING_REVIEW'] },
-        user: { status: 'SUSPENDED' },
-      },
-      data: {
-        status: 'REJECTED',
-        rejectionReason: 'Listing removed due to account/IP security block',
-        reviewedAt: new Date(),
-      },
+    const suspendedUsers = await this.prisma.user.findMany({
+      where: { status: 'SUSPENDED' },
+      select: { id: true },
     });
+    if (suspendedUsers.length > 0) {
+      await this.blockUserListingsForSecurity(suspendedUsers.map((u) => u.id));
+    }
     const list = await this.prisma.hostApplication.findMany({
       orderBy: { createdAt: 'desc' },
     });
@@ -558,8 +557,20 @@ export class HostApplicationService {
   }
 
   async getMyListings(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    });
+
     const list = await this.prisma.hostApplication.findMany({
-      where: { userId },
+      where: {
+        OR: [
+          { userId },
+          ...(user?.email
+            ? [{ userId: null, applicantEmail: { equals: user.email, mode: 'insensitive' as const } }]
+            : []),
+        ],
+      },
       orderBy: { createdAt: 'desc' },
     });
     return list.map((item) => this.serializeApplication(item));

@@ -157,6 +157,7 @@ model HostApplication {
 
   // Status & Governance
   status               ApplicationStatus @default(PENDING_REVIEW)
+  preBlockStatus       ApplicationStatus? @map("pre_block_status")
   systemStatus         String?           @map("system_status") @db.VarChar(40)
   systemCheckedAt      DateTime?         @map("system_checked_at") @db.Timestamptz
   subAdminStatus       String?           @map("sub_admin_status") @db.VarChar(40)

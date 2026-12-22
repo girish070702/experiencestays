@@ -125,33 +125,43 @@ export default function HostListingsPage() {
         // Ignore network errors
       });
 
-    // 2. Strict User-Scoped Listing Isolation: Load ONLY this user's listing
+    // 2. Strict User-Scoped Listing Isolation: Load all cached listings for this user
     try {
+      const userListingsKey = userKey ? `experience_stays_created_listings_${userKey}` : null;
       const userListingKey = userKey ? `experience_stays_created_listing_${userKey}` : null;
-      let userListingJson = userListingKey ? localStorage.getItem(userListingKey) : null;
+      const cachedListJson = userListingsKey ? localStorage.getItem(userListingsKey) : null;
+      const userListingJson = userListingKey ? localStorage.getItem(userListingKey) : null;
 
-      let foundListing: SavedListing | null = null;
-      if (userListingJson) {
-        foundListing = JSON.parse(userListingJson);
-      } else {
-        // Fallback: check global storage ONLY if it belongs to this exact user
-        const globalStored = localStorage.getItem('experience_stays_created_listing');
-        if (globalStored) {
-          try {
-            const parsed = JSON.parse(globalStored);
-            if (
-              (parsed.userId && user?.id && parsed.userId === user.id) ||
-              (parsed.userEmail && user?.email && parsed.userEmail === user.email)
-            ) {
-              foundListing = parsed;
-            }
-          } catch {}
+      if (cachedListJson) {
+        const parsedList = JSON.parse(cachedListJson);
+        if (Array.isArray(parsedList) && parsedList.length > 0) {
+          setListings(parsedList);
+          setListing(parsedList[0]);
         }
-      }
+      } else {
+        let foundListing: SavedListing | null = null;
+        if (userListingJson) {
+          foundListing = JSON.parse(userListingJson);
+        } else {
+          // Fallback: check global storage ONLY if it belongs to this exact user
+          const globalStored = localStorage.getItem('experience_stays_created_listing');
+          if (globalStored) {
+            try {
+              const parsed = JSON.parse(globalStored);
+              if (
+                (parsed.userId && user?.id && parsed.userId === user.id) ||
+                (parsed.userEmail && user?.email && parsed.userEmail === user.email)
+              ) {
+                foundListing = parsed;
+              }
+            } catch {}
+          }
+        }
 
-      if (foundListing) {
-        setListing(foundListing);
-        setListings([foundListing]);
+        if (foundListing) {
+          setListing(foundListing);
+          setListings([foundListing]);
+        }
       }
     } catch {
       // Ignore local fallback errors
@@ -200,6 +210,7 @@ export default function HostListingsPage() {
           setListings(mapped);
           setListing(mapped[0] ?? null);
           if (userKey) {
+            localStorage.setItem(`experience_stays_created_listings_${userKey}`, JSON.stringify(mapped));
             localStorage.setItem(`experience_stays_created_listing_${userKey}`, JSON.stringify(mapped[0]));
           }
         } else if (
@@ -411,7 +422,7 @@ export default function HostListingsPage() {
         {/* Section Heading & Action Icons (Image 7 Parity) */}
         <div className="flex items-center justify-between mb-8">
           <h1 className="text-2xl sm:text-[28px] font-bold text-neutral-900 tracking-tight">
-            Your listing
+            {listings.length > 1 ? 'Your listings' : 'Your listing'}
           </h1>
 
           <div className="flex items-center gap-2">
