@@ -10,6 +10,7 @@ import { CelebrationModal } from '../../../../components/wizard/CelebrationModal
 import { SimilarListingsModal } from '../../../../components/wizard/SimilarListingsModal';
 import { AddressModal } from '../../../../components/wizard/AddressModal';
 import { ExperienceStaysLoader } from '../../../../components/common/ExperienceStaysLoader';
+import { fetchPlatformControls } from '@/components/hosting/listing-editor.api';
 import {
   WIZARD_STEPS,
   HostListingDraft,
@@ -30,6 +31,7 @@ export default function BecomeAHostDynamicStepPage({
   const stepSlug = params?.step || (pathParams?.step as string);
 
   const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [instantBookEnabled, setInstantBookEnabled] = useState(true);
   const [draft, setDraft] = useState<HostListingDraft | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -87,6 +89,15 @@ export default function BecomeAHostDynamicStepPage({
 
     setDraft(savedDraft);
   }, [isAuthChecking, listingId, router]);
+
+  useEffect(() => {
+    fetchPlatformControls().then((controls) => {
+      setInstantBookEnabled(controls.instantBookEnabled);
+      if (!controls.instantBookEnabled) {
+        setDraft((prev) => (prev && prev.bookingType === 'INSTANT' ? { ...prev, bookingType: 'REQUEST' } : prev));
+      }
+    });
+  }, []);
 
   // 3. Step Validation Guard
   useEffect(() => {
@@ -372,6 +383,7 @@ export default function BecomeAHostDynamicStepPage({
         <WizardStepRenderer
           currentStep={currentStepNumber}
           draft={draft}
+          instantBookEnabled={instantBookEnabled}
           updateDraft={updateDraft}
           onOpenAddressModal={() => setIsAddressModalOpen(true)}
           onOpenSimilarModal={() => setIsSimilarModalOpen(true)}

@@ -140,7 +140,8 @@ model HostApplication {
   sleepingArrangements Json?             @map("sleeping_arrangements") // Record<roomId, { roomId, label, photoUrl?, beds }>
 
   // Commercial, Pricing & Booking Settings
-  bookingType          String            @default("MANUAL_REVIEW") @map("booking_type") @db.VarChar(50) // MANUAL_REVIEW, INSTANT_BOOK
+  bookingType          String            @default("MANUAL_REVIEW") @map("booking_type") @db.VarChar(50) // MANUAL_REVIEW, INSTANT_BOOK, INSTANT_TRACK_RECORD
+  preBookingMessage    String?           @map("pre_booking_message") @db.VarChar(400)
   basePricePaise       BigInt            @default(0) @map("base_price_paise") // stored in integer paise (e.g. ₹2,201 = 220100)
   hasWeekendSurcharge  Boolean           @default(false) @map("has_weekend_surcharge")
   weekendSurchargeRate Int               @default(6) @map("weekend_surcharge_rate")
@@ -413,4 +414,13 @@ model UserVerification {
   @@index([userId, status])
   @@index([status, createdAt(sort: Desc)])
   @@map("user_verifications")
+}
+
+model PlatformSetting {
+  key       String   @id @db.VarChar(80)
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("platform_settings")
 }

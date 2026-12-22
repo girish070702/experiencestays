@@ -20,6 +20,7 @@ import {
   Terminal,
   Activity,
   FileCheck2,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 export const AdminSidebar: React.FC = () => {
@@ -136,6 +137,12 @@ export const AdminSidebar: React.FC = () => {
       href: '/admin/host-queries',
       icon: FileText,
       description: 'Review property onboarding submissions',
+    },
+    {
+      label: 'Listing Control',
+      href: '/admin/listing-control',
+      icon: SlidersHorizontal,
+      description: 'Manage global listing features like Instant Book',
     },
     {
       label: 'Users',

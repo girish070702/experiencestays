@@ -9,12 +9,15 @@ import {
 import { FAKE_ADDRESS_REASON, verifyAddressMatch } from './address-verification.helper';
 import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
+import { Prisma } from '@experiencestays/database';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
 import { ModerationService } from '../moderation/moderation.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
 import {
   ALLOWED_BED_KEYS,
+  ALLOWED_DISCOUNT_KEYS,
+  HostDiscountsPayload,
   SleepingRoomPayload,
   UpdateHostEditorDto,
 } from './dto/update-host-editor.dto';
@@ -27,7 +30,7 @@ export class HostApplicationService {
     private readonly prisma: PrismaService,
     private readonly adminNotifications: AdminNotificationsService,
     private readonly moderationService: ModerationService,
-  ) {}
+  ) { }
 
   private async blockUserListingsForSecurity(userIds: string[]) {
     if (userIds.length === 0) return;
@@ -59,10 +62,63 @@ export class HostApplicationService {
     return `EXP-${dateStr}-${randomSuffix}`;
   }
 
+  async getListingControls(): Promise<{ instantBookEnabled: boolean; updatedAt: Date | null }> {
+    const record = await this.prisma.platformSetting?.findUnique({
+      where: { key: 'listing_controls' },
+    });
+    const valueObj =
+      record?.value && typeof record.value === 'object' && !Array.isArray(record.value)
+        ? (record.value as Record<string, unknown>)
+        : {};
+    const instantBookEnabled =
+      typeof valueObj.instantBookEnabled === 'boolean' ? valueObj.instantBookEnabled : true;
+    return {
+      instantBookEnabled,
+      updatedAt: record?.updatedAt ?? null,
+    };
+  }
+
+  async updateListingControls(
+    adminUserId: string,
+    instantBookEnabled: boolean,
+  ): Promise<{ instantBookEnabled: boolean; updatedAt: Date }> {
+    const updated = await this.prisma.platformSetting.upsert({
+      where: { key: 'listing_controls' },
+      create: {
+        key: 'listing_controls',
+        value: { instantBookEnabled } as unknown as Prisma.InputJsonValue,
+        updatedBy: adminUserId,
+      },
+      update: {
+        value: { instantBookEnabled } as unknown as Prisma.InputJsonValue,
+        updatedBy: adminUserId,
+      },
+    });
+    return {
+      instantBookEnabled,
+      updatedAt: updated.updatedAt,
+    };
+  }
+
+  private normalizeBookingType(
+    value?: string | null,
+  ): 'INSTANT_BOOK' | 'INSTANT_TRACK_RECORD' | 'MANUAL_REVIEW' {
+    if (value === 'INSTANT' || value === 'INSTANT_BOOK') return 'INSTANT_BOOK';
+    if (value === 'INSTANT_TRACK_RECORD') return 'INSTANT_TRACK_RECORD';
+    return 'MANUAL_REVIEW';
+  }
+
+  private sanitizePreBookingMessage(raw: string): string | null {
+    const clean = raw.replace(/<[^>]*>/g, '').trim().slice(0, 400);
+    return clean.length > 0 ? clean : null;
+  }
+
   private serializeApplication(app: any) {
     if (!app) return null;
     return {
       ...app,
+      bookingType: this.normalizeBookingType(app.bookingType),
+      preBookingMessage: app.preBookingMessage ?? '',
       photoTour: app.photoTour ?? {},
       sleepingArrangements: app.sleepingArrangements ?? {},
       basePricePaise: app.basePricePaise ? Number(app.basePricePaise) : 0,
@@ -70,9 +126,12 @@ export class HostApplicationService {
     };
   }
 
-  private serializePublicListing(app: any) {
+  private serializePublicListing(app: any, instantBookEnabled = true) {
     if (!app) return null;
     const basePricePaise = app.basePricePaise ? Number(app.basePricePaise) : 0;
+    const effectiveBookingType = instantBookEnabled
+      ? this.normalizeBookingType(app.bookingType)
+      : 'MANUAL_REVIEW';
     return {
       id: app.id,
       applicationNumber: app.applicationNumber,
@@ -98,7 +157,8 @@ export class HostApplicationService {
       photos: Array.isArray(app.photos) ? app.photos : [],
       photoTour: app.photoTour ?? {},
       sleepingArrangements: app.sleepingArrangements ?? {},
-      bookingType: app.bookingType,
+      bookingType: effectiveBookingType,
+      preBookingMessage: app.preBookingMessage ?? '',
       basePricePaise,
       basePriceRupees: basePricePaise / 100,
       hasWeekendSurcharge: Boolean(app.hasWeekendSurcharge),
@@ -123,6 +183,11 @@ export class HostApplicationService {
       },
       dto.residentialAddress,
     );
+
+    const controls = await this.getListingControls();
+    const effectiveSubmitBookingType = controls.instantBookEnabled
+      ? this.normalizeBookingType(dto.bookingType)
+      : 'MANUAL_REVIEW';
 
     const commonData = {
       userId: userId || null,
@@ -149,7 +214,7 @@ export class HostApplicationService {
       hasBedroomLock: dto.hasBedroomLock !== undefined ? dto.hasBedroomLock : false,
       amenityIds: dto.amenityIds ? dto.amenityIds : [],
       photos: dto.photos as any,
-      bookingType: dto.bookingType || 'MANUAL_REVIEW',
+      bookingType: effectiveSubmitBookingType,
       basePricePaise: BigInt(Math.round(dto.basePricePaise ?? 0)),
       hasWeekendSurcharge: dto.hasWeekendSurcharge ?? false,
       weekendSurchargeRate: dto.weekendSurchargeRate ?? 6,
@@ -175,8 +240,8 @@ export class HostApplicationService {
             ...(addressCheck.isMatch
               ? {}
               : {
-                  rejectionReason: FAKE_ADDRESS_REASON,
-                }),
+                rejectionReason: FAKE_ADDRESS_REASON,
+              }),
           },
         });
 
@@ -603,20 +668,21 @@ export class HostApplicationService {
     const filtered =
       search && search.trim()
         ? list.filter((item) => {
-            const q = search.trim().toLowerCase();
-            const titleMatch = (item.propertyTitle || '').toLowerCase().includes(q);
-            const descMatch = (item.propertyDescription || '').toLowerCase().includes(q);
-            const cityMatch = (item.city || '').toLowerCase().includes(q);
-            const stateMatch = (item.state || '').toLowerCase().includes(q);
-            const categoryMatch = (item.category || '').toLowerCase().includes(q);
-            const keywordMatch = Array.isArray(item.seoKeywords)
-              ? item.seoKeywords.some((kw: string) => kw.toLowerCase().includes(q))
-              : false;
-            return titleMatch || descMatch || keywordMatch || cityMatch || stateMatch || categoryMatch;
-          })
+          const q = search.trim().toLowerCase();
+          const titleMatch = (item.propertyTitle || '').toLowerCase().includes(q);
+          const descMatch = (item.propertyDescription || '').toLowerCase().includes(q);
+          const cityMatch = (item.city || '').toLowerCase().includes(q);
+          const stateMatch = (item.state || '').toLowerCase().includes(q);
+          const categoryMatch = (item.category || '').toLowerCase().includes(q);
+          const keywordMatch = Array.isArray(item.seoKeywords)
+            ? item.seoKeywords.some((kw: string) => kw.toLowerCase().includes(q))
+            : false;
+          return titleMatch || descMatch || keywordMatch || cityMatch || stateMatch || categoryMatch;
+        })
         : list;
 
-    return filtered.map((item) => this.serializePublicListing(item));
+    const controls = await this.getListingControls();
+    return filtered.map((item) => this.serializePublicListing(item, controls.instantBookEnabled));
   }
 
   async getPublicExploreById(id: string) {
@@ -626,7 +692,8 @@ export class HostApplicationService {
     if (!found) {
       throw new NotFoundException('Approved listing not found.');
     }
-    return this.serializePublicListing(found);
+    const controls = await this.getListingControls();
+    return this.serializePublicListing(found, controls.instantBookEnabled);
   }
 
   async hardDeleteApplication(id: string, adminUserId: string, password: string) {
@@ -716,6 +783,20 @@ export class HostApplicationService {
     return sanitized;
   }
 
+  private sanitizeDiscounts(discounts: HostDiscountsPayload): Record<string, number> {
+    const sanitized: Record<string, number> = {};
+    for (const key of ALLOWED_DISCOUNT_KEYS) {
+      const raw = discounts[key];
+      if (raw === undefined) continue;
+      const pct = Number(raw);
+      if (!Number.isInteger(pct) || pct < 0 || pct > 90) {
+        throw new BadRequestException(`Invalid discount percentage for ${key}. Must be 0-90.`);
+      }
+      sanitized[key] = pct;
+    }
+    return sanitized;
+  }
+
   /**
    * Updates a host's listing photos, categorized photoTour segments, sleepingArrangements, and title.
    * Runs automated image moderation whenever new/changed photos are submitted and requires re-approval
@@ -770,6 +851,22 @@ export class HostApplicationService {
       body.sleepingArrangements !== undefined
         ? this.sanitizeSleepingArrangements(body.sleepingArrangements)
         : undefined;
+    const sanitizedDiscounts =
+      body.discounts !== undefined ? this.sanitizeDiscounts(body.discounts) : undefined;
+    const normalizedBookingType =
+      body.bookingType !== undefined ? this.normalizeBookingType(body.bookingType) : undefined;
+    if (normalizedBookingType && normalizedBookingType !== 'MANUAL_REVIEW') {
+      const controls = await this.getListingControls();
+      if (!controls.instantBookEnabled) {
+        throw new BadRequestException(
+          'Instant Book is currently disabled portal-wide by Super Admin.',
+        );
+      }
+    }
+    const sanitizedPreBookingMessage =
+      body.preBookingMessage !== undefined
+        ? this.sanitizePreBookingMessage(body.preBookingMessage)
+        : undefined;
 
     const updated = await this.prisma.hostApplication.update({
       where: { id },
@@ -778,15 +875,33 @@ export class HostApplicationService {
           ? { propertyTitle: body.title.trim().slice(0, 100) }
           : {}),
         ...(Array.isArray(body.photos) ? { photos: body.photos } : {}),
-        ...(sanitizedPhotoTour !== undefined ? { photoTour: sanitizedPhotoTour as any } : {}),
+        ...(sanitizedPhotoTour !== undefined
+          ? { photoTour: sanitizedPhotoTour as unknown as Prisma.InputJsonValue }
+          : {}),
         ...(sanitizedSleeping !== undefined
-          ? { sleepingArrangements: sanitizedSleeping as any }
+          ? { sleepingArrangements: sanitizedSleeping as unknown as Prisma.InputJsonValue }
           : {}),
         ...(body.category !== undefined && body.category.trim()
           ? { category: body.category.trim() }
           : {}),
         ...(body.placeType !== undefined && body.placeType.trim()
           ? { placeType: body.placeType.trim() }
+          : {}),
+        ...(body.basePricePaise !== undefined
+          ? { basePricePaise: BigInt(Math.round(body.basePricePaise)) }
+          : {}),
+        ...(body.hasWeekendSurcharge !== undefined
+          ? { hasWeekendSurcharge: Boolean(body.hasWeekendSurcharge) }
+          : {}),
+        ...(body.weekendSurchargeRate !== undefined
+          ? { weekendSurchargeRate: Math.round(body.weekendSurchargeRate) }
+          : {}),
+        ...(sanitizedDiscounts !== undefined
+          ? { discounts: sanitizedDiscounts as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(normalizedBookingType !== undefined ? { bookingType: normalizedBookingType } : {}),
+        ...(sanitizedPreBookingMessage !== undefined
+          ? { preBookingMessage: sanitizedPreBookingMessage }
           : {}),
         ...(requiresReapproval
           ? { status: 'PENDING_REVIEW', moderationTier: 2 }

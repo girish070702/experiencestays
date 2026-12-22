@@ -17,6 +17,7 @@ import { HostApplicationService } from './host-application.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
 import { RejectHostApplicationDto } from './dto/reject-host-application.dto';
 import { UpdateHostEditorDto } from './dto/update-host-editor.dto';
+import { UpdateListingControlsDto } from './dto/update-listing-controls.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { IpBlockGuard } from '../moderation/ip-block.guard';
 import { ModerationService } from '../moderation/moderation.service';
@@ -107,6 +108,47 @@ export class HostApplicationController {
       statusCode: HttpStatus.OK,
       message: 'Listing details retrieved successfully.',
       data: listing,
+    };
+  }
+
+  @Get('platform-controls')
+  async getPublicPlatformControls() {
+    const controls = await this.service.getListingControls();
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      data: { instantBookEnabled: controls.instantBookEnabled },
+    };
+  }
+
+  @Get('admin/listing-controls')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  async getAdminListingControls() {
+    const controls = await this.service.getListingControls();
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      data: controls,
+    };
+  }
+
+  @Patch('admin/listing-controls')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.SUPER_ADMIN)
+  async updateAdminListingControls(
+    @Body() dto: UpdateListingControlsDto,
+    @Req() req: any,
+  ) {
+    const controls = await this.service.updateListingControls(
+      req.user.id,
+      dto.instantBookEnabled,
+    );
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: `Instant Book feature ${dto.instantBookEnabled ? 'enabled' : 'disabled'} portal-wide.`,
+      data: controls,
     };
   }
 

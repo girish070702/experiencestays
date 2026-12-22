@@ -1,9 +1,14 @@
 import {
   IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   registerDecorator,
   ValidationArguments,
   ValidationOptions,
@@ -27,6 +32,56 @@ export const ALLOWED_BED_KEYS = [
 ] as const;
 
 export type BedTypeKey = (typeof ALLOWED_BED_KEYS)[number];
+
+export const ALLOWED_DISCOUNT_KEYS = [
+  'weekly',
+  'monthly',
+  'topRated',
+  'newListing',
+  'lastMinute',
+] as const;
+
+export const ALLOWED_BOOKING_TYPES = [
+  'INSTANT_BOOK',
+  'INSTANT',
+  'INSTANT_TRACK_RECORD',
+  'MANUAL_REVIEW',
+  'REQUEST',
+] as const;
+
+export type BookingSettingValue = (typeof ALLOWED_BOOKING_TYPES)[number];
+
+export type DiscountKey = (typeof ALLOWED_DISCOUNT_KEYS)[number];
+export type HostDiscountsPayload = Partial<Record<DiscountKey, number>>;
+
+function IsValidDiscounts(options?: ValidationOptions) {
+  return function (object: object, propertyName: string) {
+    registerDecorator({
+      name: 'isValidDiscounts',
+      target: object.constructor,
+      propertyName,
+      options,
+      validator: {
+        validate(value: unknown) {
+          if (value === undefined) return true;
+          if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+          const allowed = new Set<string>(ALLOWED_DISCOUNT_KEYS);
+          return Object.entries(value as Record<string, unknown>).every(
+            ([key, pct]) =>
+              allowed.has(key) &&
+              typeof pct === 'number' &&
+              Number.isInteger(pct) &&
+              pct >= 0 &&
+              pct <= 90,
+          );
+        },
+        defaultMessage(args: ValidationArguments) {
+          return `${args.property} must contain integer discount percentages between 0 and 90.`;
+        },
+      },
+    });
+  };
+}
 
 export interface SleepingRoomPayload {
   roomId: string;
@@ -137,4 +192,37 @@ export class UpdateHostEditorDto {
   @IsString()
   @MaxLength(50)
   placeType?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(10000, { message: 'Nightly base price must be at least ₹100.' })
+  @Max(10000000000, { message: 'Nightly base price cannot exceed ₹10,00,00,000.' })
+  basePricePaise?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  hasWeekendSurcharge?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0, { message: 'Weekend surcharge rate must be between 0% and 100%.' })
+  @Max(100, { message: 'Weekend surcharge rate must be between 0% and 100%.' })
+  weekendSurchargeRate?: number;
+
+  @IsOptional()
+  @IsObject()
+  @IsValidDiscounts()
+  discounts?: HostDiscountsPayload;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(ALLOWED_BOOKING_TYPES, {
+    message: 'Booking setting must be Instant Book, Good Track Record, or Review All Requests.',
+  })
+  bookingType?: BookingSettingValue;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400, { message: 'Pre-booking message cannot exceed 400 characters.' })
+  preBookingMessage?: string;
 }

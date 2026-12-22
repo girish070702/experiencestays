@@ -4,9 +4,19 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, Loader2, Pencil, Settings } from 'lucide-react';
 import { SleepingArrangementsCard } from './SleepingArrangementsCard';
+import { PricingSummaryCard } from './PricingSummaryCard';
+import { DiscountsSummaryCard } from './DiscountsSummaryCard';
+import { BookingSettingsSummaryCard } from './BookingSettingsSummaryCard';
+import { BookingSettingMode } from './booking-settings.types';
 import { SleepingRoomArrangement } from './sleeping-arrangements.types';
 
-export type EditorSection = 'photo-tour' | 'property-type' | 'sleeping-arrangements';
+export type EditorSection =
+  | 'photo-tour'
+  | 'property-type'
+  | 'sleeping-arrangements'
+  | 'pricing'
+  | 'discounts'
+  | 'booking-settings';
 
 interface ListingEditorSidebarProps {
   activeTab: 'space' | 'arrival';
@@ -27,6 +37,10 @@ interface ListingEditorSidebarProps {
   category?: string;
   showSleepingCard: boolean;
   sleepingRooms: SleepingRoomArrangement[];
+  pricingSubtitle: string;
+  discountLines: string[];
+  bookingMode: BookingSettingMode;
+  hasPreBookingMessage: boolean;
   resolvePhotoUrl: (url: unknown) => string;
 }
 
@@ -49,10 +63,14 @@ export const ListingEditorSidebar: React.FC<ListingEditorSidebarProps> = ({
   category,
   showSleepingCard,
   sleepingRooms,
+  pricingSubtitle,
+  discountLines,
+  bookingMode,
+  hasPreBookingMessage,
   resolvePhotoUrl,
 }) => {
   return (
-    <aside className="w-full lg:w-[340px] xl:w-[380px] border-b lg:border-b-0 lg:border-r border-neutral-200 p-6 flex flex-col gap-5 shrink-0">
+    <aside className="w-full lg:w-[340px] xl:w-[380px] border-b lg:border-b-0 lg:border-r border-neutral-200 p-5 pb-10 flex flex-col gap-3.5 shrink-0">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link
@@ -214,6 +232,28 @@ export const ListingEditorSidebar: React.FC<ListingEditorSidebarProps> = ({
           resolvePhotoUrl={resolvePhotoUrl}
         />
       )}
+
+      {/* Pricing card directly below Sleeping arrangements */}
+      <PricingSummaryCard
+        subtitle={pricingSubtitle}
+        isActive={activeSection === 'pricing'}
+        onClick={() => onSelectSection('pricing')}
+      />
+
+      {/* Discounts card directly below Pricing */}
+      <DiscountsSummaryCard
+        lines={discountLines}
+        isActive={activeSection === 'discounts'}
+        onClick={() => onSelectSection('discounts')}
+      />
+
+      {/* Booking settings card directly below Discounts */}
+      <BookingSettingsSummaryCard
+        mode={bookingMode}
+        hasCustomMessage={hasPreBookingMessage}
+        isActive={activeSection === 'booking-settings'}
+        onClick={() => onSelectSection('booking-settings')}
+      />
     </aside>
   );
 };

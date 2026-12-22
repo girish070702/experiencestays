@@ -26,8 +26,8 @@ function runTests() {
   assert.equal(BED_TYPES[7]?.label, 'Sofa');
   assert.equal(BED_TYPES[13]?.label, 'Water bed');
 
-  // 3. Room derivation & summary formatting
-  const rooms = deriveSleepingRooms(
+  // 3. Single bedroom in Photo tour produces only Living room + Bedroom (never duplicate Bedroom 1 & 2)
+  const singleBedroomRooms = deriveSleepingRooms(
     { 'living-room': ['lr.jpg'], bedroom: ['br.jpg'] },
     2,
     {
@@ -35,13 +35,27 @@ function runTests() {
       'bedroom-1': { roomId: 'bedroom-1', label: 'Bedroom 1', beds: { king: 1 } },
     },
   );
-  assert.equal(rooms.length, 3);
-  assert.equal(rooms[0]?.label, 'Living room');
-  assert.equal(formatRoomBedSummary(rooms[0]?.beds), '1 sofa');
-  assert.equal(rooms[1]?.label, 'Bedroom 1');
-  assert.equal(formatRoomBedSummary(rooms[1]?.beds), '1 king bed');
-  assert.equal(rooms[2]?.label, 'Bedroom 2');
-  assert.equal(formatRoomBedSummary(rooms[2]?.beds), 'Add beds');
+  assert.equal(singleBedroomRooms.length, 2);
+  assert.equal(singleBedroomRooms[0]?.roomId, 'living-room');
+  assert.equal(singleBedroomRooms[0]?.label, 'Living room');
+  assert.equal(formatRoomBedSummary(singleBedroomRooms[0]?.beds), '1 sofa');
+  assert.equal(singleBedroomRooms[1]?.roomId, 'bedroom');
+  assert.equal(singleBedroomRooms[1]?.label, 'Bedroom');
+  assert.equal(formatRoomBedSummary(singleBedroomRooms[1]?.beds), '1 king bed');
+
+  // 4. Multiple bedroom spaces in Photo tour derive numbered bedrooms cleanly
+  const multiBedroomRooms = deriveSleepingRooms(
+    { 'living-room': ['lr.jpg'], 'bedroom-1': ['b1.jpg'], 'bedroom-2': ['b2.jpg'] },
+    2,
+    {
+      'bedroom-1': { roomId: 'bedroom-1', label: 'Bedroom 1', beds: { queen: 1 } },
+    },
+  );
+  assert.equal(multiBedroomRooms.length, 3);
+  assert.equal(multiBedroomRooms[1]?.label, 'Bedroom 1');
+  assert.equal(formatRoomBedSummary(multiBedroomRooms[1]?.beds), '1 queen bed');
+  assert.equal(multiBedroomRooms[2]?.label, 'Bedroom 2');
+  assert.equal(formatRoomBedSummary(multiBedroomRooms[2]?.beds), 'Add beds');
   assert.equal(formatRoomBedSummary({ single: 2, floor_mattress: 2 }), '2 single beds, 2 floor mattresses');
 
   console.log('sleeping-arrangements.spec.ts: ALL TESTS PASSED');

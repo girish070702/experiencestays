@@ -16,7 +16,30 @@ import {
   isSleepingArrangementsVisible,
   SleepingArrangementsMap,
 } from '@/components/hosting/sleeping-arrangements.types';
-import { getValidAccessToken, refreshAccessToken } from '@/lib/auth-session';
+import { PricingEditor } from '@/components/hosting/PricingEditor';
+import {
+  computePricingSummary,
+  paiseToWholeRupees,
+  PricingConfigInput,
+  PricingPanelId,
+  syncCachedListingPrice,
+} from '@/components/hosting/pricing-editor.types';
+import { DiscountsEditor } from '@/components/hosting/DiscountsEditor';
+import {
+  DiscountKey,
+  getDiscountSidebarLines,
+  HostDiscountsMap,
+  normalizeDiscounts,
+} from '@/components/hosting/discounts-editor.types';
+import { BookingSettingsEditor } from '@/components/hosting/BookingSettingsEditor';
+import { normalizeBookingMode } from '@/components/hosting/booking-settings.types';
+import {
+  fetchEditorListingById,
+  fetchPlatformControls,
+  normalizeEditorPhotos,
+  patchListingEditorFields,
+  resolveEditorPhotoUrl,
+} from '@/components/hosting/listing-editor.api';
 import { showAppAlert } from '@/components/common/AppDialogProvider';
 
 interface HostListingData {
@@ -36,6 +59,13 @@ interface HostListingData {
   photos: string[];
   photoTour?: Record<string, string[]>;
   sleepingArrangements?: SleepingArrangementsMap;
+  basePricePaise?: number;
+  basePriceRupees?: number;
+  hasWeekendSurcharge?: boolean;
+  weekendSurchargeRate?: number;
+  discounts?: Partial<HostDiscountsMap> & Record<string, unknown>;
+  bookingType?: string;
+  preBookingMessage?: string | null;
   payload?: {
     photoTour?: Record<string, string[]>;
     capacity?: { bedrooms?: number; beds?: number; bathrooms?: number };
@@ -43,11 +73,7 @@ interface HostListingData {
   };
 }
 
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
-const resolvePhotoUrl = (url: unknown) => {
-  const str = typeof url === 'string' ? url : (url as any)?.url || '';
-  return str.startsWith('/') ? `${API_ORIGIN}${str}` : str;
-};
+const resolvePhotoUrl = resolveEditorPhotoUrl;
 
 export default function HostListingEditorPage() {
   const params = useParams();
@@ -59,6 +85,10 @@ export default function HostListingEditorPage() {
   const [activeTab, setActiveTab] = useState<'space' | 'arrival'>('space');
   const [activeSection, setActiveSection] = useState<EditorSection>('photo-tour');
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [selectedPricingPanel, setSelectedPricingPanel] = useState<PricingPanelId | null>(null);
+  const [selectedDiscountKey, setSelectedDiscountKey] = useState<DiscountKey | null>(null);
+  const [isEditingPreBookingMessage, setIsEditingPreBookingMessage] = useState(false);
+  const [instantBookEnabled, setInstantBookEnabled] = useState(true);
   const [allPhotos, setAllPhotos] = useState<string[]>([]);
   const [photoTour, setPhotoTour] = useState<Record<string, string[]>>({});
   const [sleepingArrangements, setSleepingArrangements] = useState<SleepingArrangementsMap>({});
@@ -70,40 +100,22 @@ export default function HostListingEditorPage() {
   useEffect(() => {
     const fetchListing = async () => {
       try {
-        let token = await getValidAccessToken({ allowRefreshWithoutHint: true });
-        if (!token) {
+        const [{ listing: found, authFailed }, controls] = await Promise.all([
+          fetchEditorListingById<HostListingData>(listingId),
+          fetchPlatformControls(),
+        ]);
+        setInstantBookEnabled(controls.instantBookEnabled);
+        if (authFailed) {
           router.replace(`/login?redirect_url=${encodeURIComponent(`/hosting/listings/${listingId}/editor`)}`);
           return;
         }
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-        let res = await fetch(`${apiUrl}/host-applications/my-listings`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.status === 401) {
-          token = await refreshAccessToken({ force: true });
-          if (token) {
-            res = await fetch(`${apiUrl}/host-applications/my-listings`, {
-              headers: { Authorization: `Bearer ${token}` },
-            });
-          } else {
-            router.replace(`/login?redirect_url=${encodeURIComponent(`/hosting/listings/${listingId}/editor`)}`);
-            return;
-          }
-        }
-        if (!res.ok) return;
-        const json = await res.json();
-        const list: HostListingData[] = Array.isArray(json?.data) ? json.data : [];
-        const found = list.find((item) => item.id === listingId);
         if (!found) {
           router.replace('/hosting/listings');
           return;
         }
         setListing(found);
         setTitle(found.propertyTitle || found.title || '');
-        const normalizedPhotos = (Array.isArray(found.photos) ? found.photos : [])
-          .map((p: any) => (typeof p === 'string' ? p : p?.url || p?.path || p?.src || ''))
-          .filter(Boolean);
-        setAllPhotos(normalizedPhotos);
+        setAllPhotos(normalizeEditorPhotos(found.photos));
 
         const savedTour = found.photoTour || found.payload?.photoTour || {};
         setPhotoTour(savedTour);
@@ -131,6 +143,19 @@ export default function HostListingEditorPage() {
     () => deriveSleepingRooms(photoTour, bedrooms, sleepingArrangements),
     [photoTour, bedrooms, sleepingArrangements],
   );
+  const pricingConfig = useMemo<PricingConfigInput>(
+    () => ({
+      basePriceRupees: paiseToWholeRupees(listing?.basePricePaise, listing?.basePriceRupees),
+      hasWeekendSurcharge: Boolean(listing?.hasWeekendSurcharge),
+      weekendSurchargeRate: Number(listing?.weekendSurchargeRate ?? 6),
+    }),
+    [listing?.basePricePaise, listing?.basePriceRupees, listing?.hasWeekendSurcharge, listing?.weekendSurchargeRate],
+  );
+  const pricingSummary = useMemo(() => computePricingSummary(pricingConfig), [pricingConfig]);
+  const discountsMap = useMemo(() => normalizeDiscounts(listing?.discounts), [listing?.discounts]);
+  const discountLines = useMemo(() => getDiscountSidebarLines(discountsMap), [discountsMap]);
+  const bookingMode = useMemo(() => normalizeBookingMode(listing?.bookingType), [listing?.bookingType]);
+  const savedPreBookingMessage = listing?.preBookingMessage || '';
 
   useEffect(() => {
     if (!showSleepingCard && activeSection === 'sleeping-arrangements') {
@@ -143,52 +168,11 @@ export default function HostListingEditorPage() {
     if (!listing) return false;
     setSaveState('saving');
     try {
-      let token = await getValidAccessToken({ allowRefreshWithoutHint: true });
-      if (!token) {
+      const ok = await patchListingEditorFields(listing.id, payload);
+      if (!ok) {
         setSaveState('idle');
-        await showAppAlert({
-          variant: 'session_expired',
-          message: 'Your session expired after 7 days of inactivity. Please log in again to save changes.',
-        });
         return false;
       }
-
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      const sendPatch = (bearer: string) =>
-        fetch(`${apiUrl}/host-applications/${listing.id}/editor`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${bearer}`,
-          },
-          body: JSON.stringify(payload),
-        });
-
-      let res = await sendPatch(token);
-      if (res.status === 401) {
-        const freshToken = await refreshAccessToken({ force: true });
-        if (freshToken) {
-          res = await sendPatch(freshToken);
-        } else {
-          setSaveState('idle');
-          await showAppAlert({
-            variant: 'session_expired',
-            message: 'Your session expired after 7 days of inactivity. Please log in again to save changes.',
-          });
-          return false;
-        }
-      }
-
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        setSaveState('idle');
-        await showAppAlert({
-          variant: 'error',
-          message: errJson?.message || 'Could not save listing changes. Please try again.',
-        });
-        return false;
-      }
-
       setSaveState('saved');
       setTimeout(() => setSaveState('idle'), 2000);
       return true;
@@ -202,15 +186,25 @@ export default function HostListingEditorPage() {
     }
   };
 
-  const handlePhotoTourUpdate = (
+  const handlePhotoTourUpdate = async (
     nextPhotos: string[],
     nextTour: Record<string, string[]>,
     nextSpaces: string[],
   ) => {
+    const prevPhotos = allPhotos;
+    const prevTour = photoTour;
+    const prevSpaces = activeSpaces;
+
     setAllPhotos(nextPhotos);
     setPhotoTour(nextTour);
     setActiveSpaces(nextSpaces);
-    void patchEditor({ title, photos: nextPhotos, photoTour: nextTour });
+
+    const ok = await patchEditor({ title, photos: nextPhotos, photoTour: nextTour });
+    if (!ok) {
+      setAllPhotos(prevPhotos);
+      setPhotoTour(prevTour);
+      setActiveSpaces(prevSpaces);
+    }
   };
 
   const handleTitleSave = () => {
@@ -230,20 +224,34 @@ export default function HostListingEditorPage() {
 
   const isFocusedSleepingRoomSplit =
     activeTab === 'space' && activeSection === 'sleeping-arrangements' && selectedRoomId !== null;
+  const isFocusedPricingSplit =
+    activeTab === 'space' && activeSection === 'pricing' && selectedPricingPanel !== null;
+  const isFocusedDiscountsSplit =
+    activeTab === 'space' && activeSection === 'discounts' && selectedDiscountKey !== null;
+  const isFocusedBookingSplit =
+    activeTab === 'space' && activeSection === 'booking-settings' && isEditingPreBookingMessage;
+  const isFocusedSplitView =
+    isFocusedSleepingRoomSplit || isFocusedPricingSplit || isFocusedDiscountsSplit || isFocusedBookingSplit;
 
   return (
     <div className="min-h-screen bg-white flex flex-col lg:flex-row">
-      {!isFocusedSleepingRoomSplit && (
+      {!isFocusedSplitView && (
         <ListingEditorSidebar
           activeTab={activeTab}
           onTabChange={(tab) => {
             setActiveTab(tab);
             setSelectedRoomId(null);
+            setSelectedPricingPanel(null);
+            setSelectedDiscountKey(null);
+            setIsEditingPreBookingMessage(false);
           }}
           activeSection={activeSection}
           onSelectSection={(sec) => {
             setActiveSection(sec);
             setSelectedRoomId(null);
+            setSelectedPricingPanel(null);
+            setSelectedDiscountKey(null);
+            setIsEditingPreBookingMessage(false);
           }}
           saveState={saveState}
           bedrooms={bedrooms}
@@ -259,13 +267,85 @@ export default function HostListingEditorPage() {
           category={listing.category || listing.propertyType}
           showSleepingCard={showSleepingCard}
           sleepingRooms={sleepingRooms}
+          pricingSubtitle={pricingSummary.sidebarSubtitle}
+          discountLines={discountLines}
+          bookingMode={instantBookEnabled ? bookingMode : 'MANUAL_REVIEW'}
+          hasPreBookingMessage={Boolean(savedPreBookingMessage.trim())}
           resolvePhotoUrl={resolvePhotoUrl}
         />
       )}
 
-      <main className={`flex-1 p-6 sm:p-10 lg:p-12 ${isFocusedSleepingRoomSplit ? 'max-w-7xl mx-auto w-full' : 'max-w-5xl'}`}>
+      <main className={`flex-1 p-6 sm:p-10 lg:p-12 ${isFocusedSplitView ? 'max-w-7xl mx-auto w-full' : 'max-w-5xl'}`}>
         {activeTab === 'space' ? (
-          activeSection === 'sleeping-arrangements' && showSleepingCard ? (
+          activeSection === 'booking-settings' ? (
+            <BookingSettingsEditor
+              savedMode={bookingMode}
+              savedPreBookingMessage={savedPreBookingMessage}
+              instantBookEnabled={instantBookEnabled}
+              isEditingMessage={isEditingPreBookingMessage}
+              onToggleEditMessage={setIsEditingPreBookingMessage}
+              onSaveBookingSettings={async (payload) => {
+                const ok = await patchEditor(payload);
+                if (ok) {
+                  setListing((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          ...(payload.bookingType !== undefined ? { bookingType: payload.bookingType } : {}),
+                          ...(payload.preBookingMessage !== undefined
+                            ? { preBookingMessage: payload.preBookingMessage.trim() }
+                            : {}),
+                        }
+                      : prev,
+                  );
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'discounts' ? (
+            <DiscountsEditor
+              initialDiscounts={discountsMap}
+              pricingSummary={pricingSummary}
+              selectedKey={selectedDiscountKey}
+              onSelectKey={setSelectedDiscountKey}
+              onSave={async (nextDiscounts) => {
+                const ok = await patchEditor({ discounts: nextDiscounts });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, discounts: nextDiscounts } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'pricing' ? (
+            <PricingEditor
+              initialPricing={pricingConfig}
+              selectedPanel={selectedPricingPanel}
+              onSelectPanel={setSelectedPricingPanel}
+              onSave={async (nextPricing) => {
+                const nextPaise = Math.round(nextPricing.basePriceRupees) * 100;
+                const ok = await patchEditor({
+                  basePricePaise: nextPaise,
+                  hasWeekendSurcharge: nextPricing.hasWeekendSurcharge,
+                  weekendSurchargeRate: nextPricing.weekendSurchargeRate,
+                });
+                if (ok) {
+                  setListing((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          basePricePaise: nextPaise,
+                          basePriceRupees: nextPricing.basePriceRupees,
+                          hasWeekendSurcharge: nextPricing.hasWeekendSurcharge,
+                          weekendSurchargeRate: nextPricing.weekendSurchargeRate,
+                        }
+                      : prev,
+                  );
+                  syncCachedListingPrice(listing.id, nextPricing.basePriceRupees);
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'sleeping-arrangements' && showSleepingCard ? (
             <SleepingArrangementsEditor
               rooms={sleepingRooms}
               photoTour={photoTour}

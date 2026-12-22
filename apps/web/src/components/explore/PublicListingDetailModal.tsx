@@ -23,6 +23,7 @@ export interface PublicExploreListing {
   amenityIds?: string[];
   photos: Array<{ url: string; isCover?: boolean; orderIndex?: number }>;
   bookingType: string;
+  preBookingMessage?: string;
   basePricePaise: number;
   basePriceRupees: number;
   hasWeekendSurcharge?: boolean;
@@ -105,11 +106,40 @@ export const PublicListingDetailModal: React.FC<PublicListingDetailModalProps> =
                 ₹{priceRupees.toLocaleString('en-IN')}{' '}
                 <span className="text-sm font-normal text-neutral-500">/ night</span>
               </p>
+              {listing.hasWeekendSurcharge && Number(listing.weekendSurchargeRate ?? 0) > 0 && (
+                <p className="text-xs text-neutral-600 mt-0.5 tabular-nums">
+                  Fri &amp; Sat: ₹
+                  {Math.round(
+                    priceRupees * (1 + Number(listing.weekendSurchargeRate ?? 0) / 100),
+                  ).toLocaleString('en-IN')}{' '}
+                  / night (+{listing.weekendSurchargeRate}%)
+                </p>
+              )}
+              {(Number(listing.discounts?.weekly ?? 0) > 0 ||
+                Number(listing.discounts?.monthly ?? 0) > 0) && (
+                <p className="text-xs text-emerald-700 font-medium mt-0.5 tabular-nums">
+                  {[
+                    Number(listing.discounts?.weekly ?? 0) > 0
+                      ? `${listing.discounts?.weekly}% weekly off`
+                      : null,
+                    Number(listing.discounts?.monthly ?? 0) > 0
+                      ? `${listing.discounts?.monthly}% monthly off`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
               <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 mt-0.5">
-                {listing.bookingType === 'INSTANT_BOOK' ? (
+                {listing.bookingType === 'INSTANT_BOOK' || listing.bookingType === 'INSTANT' ? (
                   <>
                     <Zap className="w-3.5 h-3.5 text-amber-500" />
                     Instant Book
+                  </>
+                ) : listing.bookingType === 'INSTANT_TRACK_RECORD' ? (
+                  <>
+                    <Zap className="w-3.5 h-3.5 text-emerald-600" />
+                    Instant Book (Good track record)
                   </>
                 ) : (
                   <>
@@ -138,6 +168,15 @@ export const PublicListingDetailModal: React.FC<PublicListingDetailModalProps> =
               {listing.propertyDescription || 'Verified Experience Stays property.'}
             </p>
           </div>
+
+          {listing.preBookingMessage && (
+            <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-sm text-neutral-700">
+              <p className="text-xs font-semibold text-neutral-900 mb-1">
+                Message from host before booking
+              </p>
+              <p className="whitespace-pre-line">{listing.preBookingMessage}</p>
+            </div>
+          )}
 
           {amenities.length > 0 && (
             <div>
