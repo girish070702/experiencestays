@@ -46,7 +46,7 @@ export const ExploreStaysSection: React.FC = () => {
   }, [fetchListings]);
 
   return (
-    <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-8 flex-1">
+    <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-8">
       {/* Search & Category Filter Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200">
         <div className="flex items-center gap-2 overflow-x-auto pb-1">

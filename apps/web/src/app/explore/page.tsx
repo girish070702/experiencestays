@@ -828,7 +828,7 @@ function ExploreContent() {
       </header>
 
       {/* Main Approved Stays Explore Section */}
-      <main className="flex-1 flex flex-col bg-white min-h-[60vh]">
+      <main className="flex-1 shrink-0 w-full bg-white pb-12">
         <ExploreStaysSection />
       </main>
 
