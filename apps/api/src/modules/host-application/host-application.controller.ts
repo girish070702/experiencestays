@@ -16,6 +16,7 @@ import { RoleType } from '@experiencestays/types';
 import { HostApplicationService } from './host-application.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
 import { RejectHostApplicationDto } from './dto/reject-host-application.dto';
+import { UpdateHostEditorDto } from './dto/update-host-editor.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { IpBlockGuard } from '../moderation/ip-block.guard';
 import { ModerationService } from '../moderation/moderation.service';
@@ -252,14 +253,7 @@ export class HostApplicationController {
   @UseGuards(JwtAuthGuard)
   async updateHostEditor(
     @Param('id') id: string,
-    @Body()
-    body: {
-      title?: string;
-      photos?: Array<string | { url: string; isCover?: boolean; orderIndex?: number }>;
-      photoTour?: Record<string, string[]>;
-      category?: string;
-      placeType?: string;
-    },
+    @Body() body: UpdateHostEditorDto,
     @Req() req: any,
   ) {
     const clientIp = extractTrustedClientIp(req);

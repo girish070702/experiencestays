@@ -136,6 +136,8 @@ model HostApplication {
 
   // Media
   photos               Json              // Array of { url: string, isCover: boolean, orderIndex: number }
+  photoTour            Json?             @map("photo_tour") // Record<spaceId, string[]>
+  sleepingArrangements Json?             @map("sleeping_arrangements") // Record<roomId, { roomId, label, photoUrl?, beds }>
 
   // Commercial, Pricing & Booking Settings
   bookingType          String            @default("MANUAL_REVIEW") @map("booking_type") @db.VarChar(50) // MANUAL_REVIEW, INSTANT_BOOK

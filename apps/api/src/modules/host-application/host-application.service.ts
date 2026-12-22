@@ -13,6 +13,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
 import { ModerationService } from '../moderation/moderation.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
+import {
+  ALLOWED_BED_KEYS,
+  SleepingRoomPayload,
+  UpdateHostEditorDto,
+} from './dto/update-host-editor.dto';
 
 const MAX_APPLICATION_NUMBER_RETRIES = 10;
 
@@ -58,6 +63,8 @@ export class HostApplicationService {
     if (!app) return null;
     return {
       ...app,
+      photoTour: app.photoTour ?? {},
+      sleepingArrangements: app.sleepingArrangements ?? {},
       basePricePaise: app.basePricePaise ? Number(app.basePricePaise) : 0,
       basePriceRupees: app.basePricePaise ? Number(app.basePricePaise) / 100 : 0,
     };
@@ -89,6 +96,8 @@ export class HostApplicationService {
       hasBedroomLock: Boolean(app.hasBedroomLock),
       amenityIds: Array.isArray(app.amenityIds) ? app.amenityIds : [],
       photos: Array.isArray(app.photos) ? app.photos : [],
+      photoTour: app.photoTour ?? {},
+      sleepingArrangements: app.sleepingArrangements ?? {},
       bookingType: app.bookingType,
       basePricePaise,
       basePriceRupees: basePricePaise / 100,
@@ -664,21 +673,58 @@ export class HostApplicationService {
       .map((url) => url.trim());
   }
 
+  private sanitizePhotoTour(photoTour: Record<string, string[]>): Record<string, string[]> {
+    const sanitized: Record<string, string[]> = {};
+    for (const [spaceKey, urls] of Object.entries(photoTour)) {
+      const cleanKey = spaceKey.trim();
+      if (!cleanKey || !Array.isArray(urls)) continue;
+      sanitized[cleanKey] = urls
+        .filter((u): u is string => typeof u === 'string' && Boolean(u.trim()))
+        .map((u) => u.trim());
+    }
+    return sanitized;
+  }
+
+  private sanitizeSleepingArrangements(
+    arrangements: Record<string, SleepingRoomPayload>,
+  ): Record<string, SleepingRoomPayload> {
+    const allowedBeds = new Set<string>(ALLOWED_BED_KEYS);
+    const sanitized: Record<string, SleepingRoomPayload> = {};
+    for (const [key, room] of Object.entries(arrangements)) {
+      const roomKey = key.trim();
+      if (!roomKey || !room || typeof room !== 'object') continue;
+      const beds: Record<string, number> = {};
+      if (room.beds && typeof room.beds === 'object') {
+        for (const [bedKey, rawCount] of Object.entries(room.beds)) {
+          if (!allowedBeds.has(bedKey)) continue;
+          const count = Number(rawCount);
+          if (!Number.isInteger(count) || count < 0 || count > 20) {
+            throw new BadRequestException(`Invalid bed count for ${bedKey} in ${roomKey}.`);
+          }
+          if (count > 0) {
+            beds[bedKey] = count;
+          }
+        }
+      }
+      sanitized[roomKey] = {
+        roomId: (room.roomId || roomKey).trim(),
+        label: (room.label || roomKey).trim(),
+        ...(room.photoUrl ? { photoUrl: room.photoUrl.trim() } : {}),
+        beds,
+      };
+    }
+    return sanitized;
+  }
+
   /**
-   * Updates a host's listing photos, categorized photoTour segments, and title from the Listing Editor.
+   * Updates a host's listing photos, categorized photoTour segments, sleepingArrangements, and title.
    * Runs automated image moderation whenever new/changed photos are submitted and requires re-approval
    * if an already-approved listing's photos are replaced.
    */
   async updateEditorForHost(
     id: string,
     userId: string,
-    body: {
-      title?: string;
-      photos?: Array<string | { url: string; isCover?: boolean; orderIndex?: number }>;
-      photoTour?: Record<string, string[]>;
-      category?: string;
-      placeType?: string;
-    },
+    body: UpdateHostEditorDto,
     clientIp?: string | null,
   ) {
     const existing = await this.prisma.hostApplication.findUnique({
@@ -718,6 +764,13 @@ export class HostApplicationService {
       }
     }
 
+    const sanitizedPhotoTour =
+      body.photoTour !== undefined ? this.sanitizePhotoTour(body.photoTour) : undefined;
+    const sanitizedSleeping =
+      body.sleepingArrangements !== undefined
+        ? this.sanitizeSleepingArrangements(body.sleepingArrangements)
+        : undefined;
+
     const updated = await this.prisma.hostApplication.update({
       where: { id },
       data: {
@@ -725,6 +778,10 @@ export class HostApplicationService {
           ? { propertyTitle: body.title.trim().slice(0, 100) }
           : {}),
         ...(Array.isArray(body.photos) ? { photos: body.photos } : {}),
+        ...(sanitizedPhotoTour !== undefined ? { photoTour: sanitizedPhotoTour as any } : {}),
+        ...(sanitizedSleeping !== undefined
+          ? { sleepingArrangements: sanitizedSleeping as any }
+          : {}),
         ...(body.category !== undefined && body.category.trim()
           ? { category: body.category.trim() }
           : {}),
