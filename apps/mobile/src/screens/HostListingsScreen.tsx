@@ -67,9 +67,10 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
     loadData();
   }, [loadData]);
 
-  const handleConfirmPhone = async (fullPhone: string) => {
+  const handleConfirmPhone = async (fullPhone: string, otp: string) => {
     const clean = fullPhone.replace(/[^0-9+ ]/g, '').trim();
     if (clean.length < 6) return;
+    await verifyHostPhoneOnBackend(clean, otp);
     const next: MobileHostVerification = {
       ...verification,
       phoneConfirmed: true,
@@ -77,7 +78,6 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
     };
     setVerification(next);
     await saveHostVerification(userKey, next);
-    await verifyHostPhoneOnBackend(clean);
     setShowPhoneModal(false);
   };
 

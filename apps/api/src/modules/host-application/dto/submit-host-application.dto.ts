@@ -2,6 +2,7 @@ import {
   IsString,
   IsNotEmpty,
   IsOptional,
+  Matches,
   IsEmail,
   IsArray,
   ArrayMinSize,
@@ -203,6 +204,11 @@ export class SubmitHostApplicationDto {
   @IsString()
   @IsOptional()
   applicantPhone?: string;
+
+  @IsString()
+  @IsOptional()
+  @Matches(/^\d{10}$/, { message: 'Alternate phone must be 10 digits' })
+  alternatePhone?: string;
 
   @IsString()
   @IsOptional()

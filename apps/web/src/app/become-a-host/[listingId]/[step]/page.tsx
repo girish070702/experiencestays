@@ -275,6 +275,7 @@ export default function BecomeAHostDynamicStepPage({
       applicantName: draft.applicant.name,
       applicantEmail: draft.applicant.email,
       applicantPhone: draft.applicant.phone,
+      alternatePhone: ((draft.applicant as any).alternatePhone || '').trim() || undefined,
     };
 
     try {

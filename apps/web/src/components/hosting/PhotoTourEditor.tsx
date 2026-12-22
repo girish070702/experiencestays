@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { Plus, Images, Upload, X, Check, ArrowLeft, Loader2, GripVertical, Trash2 } from 'lucide-react';
-import { uploadMediaImages } from '@/lib/media-upload';
+import { PartialMediaUploadError, uploadMediaImages } from '@/lib/media-upload';
 import { SessionExpiredError } from '@/lib/auth-session';
 import { showAppAlert } from '@/components/common/AppDialogProvider';
 import { ALL_SPACE_OPTIONS, getSpaceLabel } from './photo-tour-presets';
@@ -78,6 +78,19 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
         onUpdate(nextPhotos, nextTour, activeSpaces);
       }
     } catch (err: any) {
+      if (err instanceof PartialMediaUploadError && err.uploadedItems.length > 0) {
+        const uploadedUrls = err.uploadedItems.map((item) => item.url).filter(Boolean);
+        if (uploadedUrls.length > 0) {
+          const nextPhotos = Array.from(new Set([...allPhotos, ...uploadedUrls]));
+          const nextTour = { ...photoTour };
+          if (targetSpace && targetSpace !== 'additional') {
+            nextTour[targetSpace] = Array.from(
+              new Set([...(nextTour[targetSpace] || []), ...uploadedUrls]),
+            );
+          }
+          onUpdate(nextPhotos, nextTour, activeSpaces);
+        }
+      }
       if (err instanceof SessionExpiredError) {
         await showAppAlert({
           variant: 'session_expired',

@@ -225,7 +225,9 @@ export class HostApplicationService {
       applicantName: dto.applicantName,
       applicantEmail: dto.applicantEmail,
       applicantPhone: dto.applicantPhone || null,
-      queryNotes: dto.queryNotes || null,
+      queryNotes: [dto.queryNotes?.trim(), dto.alternatePhone?.trim() ? `Alternate Phone: ${dto.alternatePhone.trim()}` : '']
+        .filter(Boolean)
+        .join('\n') || null,
     };
 
     for (let attempt = 0; attempt < MAX_APPLICATION_NUMBER_RETRIES; attempt++) {

@@ -208,17 +208,24 @@ export async function verifyHostPhoneOtp(phone: string, otp: string): Promise<vo
   }
 }
 
-export async function verifyHostPhoneOnBackend(phone: string): Promise<void> {
+export async function verifyHostPhoneOnBackend(phone: string, otp: string): Promise<void> {
   const token = await getAccessToken();
-  if (!token) return;
-  await fetch(`${API_BASE_URL}/users/profile/verify-phone`, {
+  if (!token) {
+    throw new Error('Authentication required to verify phone number.');
+  }
+  const cleanPhone = phone.replace(/[\s()-]/g, '').trim();
+  const res = await fetch(`${API_BASE_URL}/users/profile/verify-phone`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ phone }),
+    body: JSON.stringify({ phone: cleanPhone, otp: otp.trim() }),
   });
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    throw new Error(json?.message || 'Invalid or expired verification code.');
+  }
 }
 
 export interface SubmitIdentityVerificationDto {

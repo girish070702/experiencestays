@@ -318,6 +318,18 @@ export class AuthService {
   }
 
   /**
+   * Verifies and consumes an issued OTP for an identifier without creating a login session.
+   */
+  consumeOtpForIdentifier(identifier: string, code: string): void {
+    const key = identifier.replace(/[\s()-]/g, '').trim().toLowerCase();
+    const stored = this.otpStore.get(key);
+    if (!stored || stored.code !== code.trim() || stored.expiresAt <= Date.now()) {
+      throw new UnauthorizedException('Invalid or expired verification code. Please try again.');
+    }
+    this.otpStore.delete(key);
+  }
+
+  /**
    * Phase 02.4: Verifies confirmation code. If user exists, completes login.
    */
   async verifyOtp(
