@@ -19,6 +19,11 @@ import {
   extractMobileListingPhotos,
   MobileGuestPhotoTourModal,
 } from './MobileGuestPhotoTourModal';
+import {
+  formatMobileShortDate,
+  MobileAvailabilityCalendar,
+} from './MobileAvailabilityCalendar';
+import { MobileBookingSummary } from './MobileBookingSummary';
 import { MobileRoomDetailSections } from './MobileRoomDetailSections';
 
 interface MobileListingDetailModalProps {
@@ -34,13 +39,24 @@ export const MobileListingDetailModal: React.FC<MobileListingDetailModalProps> =
   const [isSaved, setIsSaved] = useState(false);
   const [showPhotoTour, setShowPhotoTour] = useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [guests, setGuests] = useState(1);
+  const [checkIn, setCheckIn] = useState('');
+  const [checkOut, setCheckOut] = useState('');
 
   useEffect(() => {
     setShowPhotoTour(false);
     setActivePhotoIndex(0);
+    setGuests(1);
     if (!listing?.id) return;
+    const minNights = Math.max(1, listing.minNights || 1);
+    const start = new Date();
+    start.setDate(start.getDate() + 3);
+    const end = new Date(start);
+    end.setDate(end.getDate() + minNights);
+    setCheckIn(start.toISOString().slice(0, 10));
+    setCheckOut(end.toISOString().slice(0, 10));
     void fetchMobileWishlistIds().then((ids) => setIsSaved(ids.includes(listing.id)));
-  }, [listing?.id]);
+  }, [listing?.id, listing?.minNights]);
 
   if (!listing) return null;
 
@@ -201,7 +217,39 @@ export const MobileListingDetailModal: React.FC<MobileListingDetailModalProps> =
               {listing.propertyDescription || 'A verified Experience Stays property.'}
             </Text>
 
-            <MobileRoomDetailSections listing={listing} />
+            <MobileRoomDetailSections
+              listing={listing}
+              calendarAndBookingNode={
+                <>
+                  <MobileAvailabilityCalendar
+                    city={listing.city}
+                    checkIn={checkIn}
+                    checkOut={checkOut}
+                    minNights={listing.minNights}
+                    maxNights={listing.maxNights}
+                    onDatesChange={(nextIn, nextOut) => {
+                      setCheckIn(nextIn);
+                      setCheckOut(nextOut);
+                    }}
+                  />
+
+                  <MobileBookingSummary
+                    basePriceRupees={priceRupees}
+                    hasWeekendSurcharge={listing.hasWeekendSurcharge}
+                    weekendSurchargeRate={listing.weekendSurchargeRate}
+                    discounts={listing.discounts}
+                    guestCapacity={listing.guestCapacity || 1}
+                    minNights={listing.minNights}
+                    maxNights={listing.maxNights}
+                    applicationNumber={listing.applicationNumber}
+                    checkIn={checkIn}
+                    checkOut={checkOut}
+                    guests={guests}
+                    onGuestsChange={setGuests}
+                  />
+                </>
+              }
+            />
           </View>
         </ScrollView>
 
@@ -223,7 +271,11 @@ export const MobileListingDetailModal: React.FC<MobileListingDetailModalProps> =
               <Text style={{ fontSize: 13, fontWeight: '400', color: '#717171' }}>night</Text>
             </Text>
             <Text style={{ fontSize: 12, color: '#717171' }}>
-              {isInstant ? 'Instant Book available' : 'Host approval booking'}
+              {checkIn && checkOut
+                ? `${formatMobileShortDate(checkIn)} – ${formatMobileShortDate(checkOut)}`
+                : isInstant
+                  ? 'Instant Book available'
+                  : 'Host approval booking'}
             </Text>
           </View>
           <TouchableOpacity

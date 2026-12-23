@@ -11,7 +11,10 @@ import { buildMobileSleepingRooms, MobileSleepingRoom } from '../hosting/MobileS
 import { getHouseRuleSummaryItems, normalizeHouseRules } from '../hosting/mobile-house-rules.types';
 import { SafePhoto } from '../hosting/MobilePhotoTourModals';
 
-export const MobileRoomDetailSections: React.FC<{ listing: RemoteHostListing }> = ({ listing }) => {
+export const MobileRoomDetailSections: React.FC<{
+  listing: RemoteHostListing;
+  calendarAndBookingNode?: React.ReactNode;
+}> = ({ listing, calendarAndBookingNode }) => {
   const [showAllAmenities, setShowAllAmenities] = useState(false);
 
   const amenityIds = Array.isArray(listing.amenityIds) ? listing.amenityIds : [];
@@ -27,6 +30,33 @@ export const MobileRoomDetailSections: React.FC<{ listing: RemoteHostListing }> 
 
   return (
     <View style={styles.sectionsWrap}>
+      {(listing.propertySize || listing.yearBuilt || listing.totalFloors) && (
+        <View style={styles.block}>
+          <Text style={styles.heading}>Property details</Text>
+          <View style={styles.chipsRow}>
+            {!!listing.propertySize && (
+              <View style={styles.chip}>
+                <Text style={styles.chipText}>
+                  Size: {listing.propertySize} {listing.sizeUnit || 'sq ft'}
+                </Text>
+              </View>
+            )}
+            {!!listing.totalFloors && (
+              <View style={styles.chip}>
+                <Text style={styles.chipText}>
+                  Floor {listing.listingFloor || 1} of {listing.totalFloors}
+                </Text>
+              </View>
+            )}
+            {!!listing.yearBuilt && (
+              <View style={styles.chip}>
+                <Text style={styles.chipText}>Built in {listing.yearBuilt}</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      )}
+
       {(listing.propertyDetailsText || listing.guestAccessText || listing.guestInteractionText || listing.otherDetailsText) && (
         <View style={styles.block}>
           {!!listing.propertyDetailsText && (
@@ -105,6 +135,27 @@ export const MobileRoomDetailSections: React.FC<{ listing: RemoteHostListing }> 
         </View>
       )}
 
+      {calendarAndBookingNode}
+
+      {listing.host && (
+        <View style={styles.hostCard}>
+          <View style={styles.hostAvatar}>
+            <Text style={styles.hostInitial}>
+              {listing.host.firstName?.charAt(0).toUpperCase() || 'H'}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.subHeading}>Hosted by {listing.host.firstName}</Text>
+            <Text style={styles.mutedSmall}>
+              {listing.host.isIdentityVerified ? 'Identity verified · ' : ''}
+              {listing.host.memberSince
+                ? `Member since ${new Date(listing.host.memberSince).getFullYear()}`
+                : 'Verified host'}
+            </Text>
+          </View>
+        </View>
+      )}
+
       <View style={styles.block}>
         <Text style={styles.heading}>Where you&apos;ll be</Text>
         <Text style={styles.bodyText}>
@@ -137,7 +188,11 @@ export const MobileRoomDetailSections: React.FC<{ listing: RemoteHostListing }> 
         {safety.hasNoiseMonitors && <Text style={styles.bulletText}>• Noise decibel monitors present</Text>}
         {safety.hasWeaponsOnProperty && <Text style={styles.bulletText}>• Weapons on property</Text>}
         <Text style={[styles.subHeading, { marginTop: 10 }]}>Cancellation policy</Text>
-        <Text style={styles.mutedSmall}>Cancellation policy backend not available yet.</Text>
+        <Text style={styles.mutedSmall}>
+          {listing.shortTermCancellationPolicy
+            ? `Short-term: ${listing.shortTermCancellationPolicy.replace(/_/g, ' ')}${listing.nonRefundableOption ? ' (Non-refundable discount option enabled)' : ''}`
+            : 'Standard host cancellation terms apply.'}
+        </Text>
       </View>
 
       <TouchableOpacity
@@ -175,4 +230,10 @@ const styles = StyleSheet.create({
   noticeBox: { borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: '#D1D5DB', padding: 14, backgroundColor: '#F9FAFB' },
   noticeText: { fontSize: 13, color: COLORS.textMuted },
   contactRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hostCard: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#EBEBEB' },
+  hostAvatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#111827', alignItems: 'center', justifyContent: 'center' },
+  hostInitial: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: '#F3F4F6' },
+  chipText: { fontSize: 12, fontWeight: '600', color: COLORS.textPrimary },
 });

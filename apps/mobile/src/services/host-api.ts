@@ -197,6 +197,15 @@ export interface RemoteHostListing {
   yearBuilt?: number | null;
   propertySize?: number | null;
   sizeUnit?: 'sq ft' | 'sq m' | string | null;
+  shortTermCancellationPolicy?: string | null;
+  longTermCancellationPolicy?: string | null;
+  nonRefundableOption?: boolean;
+  host?: {
+    firstName: string;
+    avatarUrl?: string | null;
+    isIdentityVerified?: boolean;
+    memberSince?: string;
+  } | null;
   status: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | string;
   rejectionReason?: string | null;
   reviewedAt?: string | null;
