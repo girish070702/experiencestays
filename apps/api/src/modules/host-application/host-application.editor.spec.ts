@@ -118,7 +118,7 @@ async function runTests() {
     BadRequestException,
   );
 
-  // 3. Owner saves photoTour + sleepingArrangements cleanly and APPROVED status stays APPROVED
+  // 3. Owner saves new photoTour + sleepingArrangements cleanly; new photos trigger Tier 2 PENDING_REVIEW
   const res = await service.updateEditorForHost('app-1', 'owner-1', {
     photoTour: {
       'living-room': ['https://cdn.example.com/lr.jpg'],
@@ -134,7 +134,7 @@ async function runTests() {
     },
   });
 
-  assert.equal(res.status, 'APPROVED');
+  assert.equal(res.status, 'PENDING_REVIEW');
   assert.deepEqual(lastUpdateArgs.data.photoTour, {
     'living-room': ['https://cdn.example.com/lr.jpg'],
     bedroom: ['https://cdn.example.com/br.jpg'],
