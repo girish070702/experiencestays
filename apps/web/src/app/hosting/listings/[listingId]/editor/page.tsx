@@ -33,45 +33,43 @@ import {
 } from '@/components/hosting/discounts-editor.types';
 import { BookingSettingsEditor } from '@/components/hosting/BookingSettingsEditor';
 import { normalizeBookingMode } from '@/components/hosting/booking-settings.types';
+import { AvailabilityEditor } from '@/components/hosting/AvailabilityEditor';
+import {
+  AvailabilityPanelId,
+  normalizeAvailabilitySettings,
+} from '@/components/hosting/availability-editor.types';
+import { MaximumGuestsEditor } from '@/components/hosting/MaximumGuestsEditor';
+import { DescriptionEditor } from '@/components/hosting/DescriptionEditor';
+import {
+  DescriptionSectionKey,
+  normalizeDescriptionFields,
+} from '@/components/hosting/description-editor.types';
+import { AmenitiesEditor } from '@/components/hosting/AmenitiesEditor';
+import { normalizeAmenityIds } from '@/components/hosting/amenities-catalog';
+import { AccessibilityEditor } from '@/components/hosting/AccessibilityEditor';
+import {
+  AccessibilityFeatureId,
+  normalizeAccessibilityFeatures,
+} from '@/components/hosting/accessibility-editor.types';
+import { LocationEditor } from '@/components/hosting/LocationEditor';
+import {
+  LocationPanelId,
+  normalizeLocationEditorData,
+} from '@/components/hosting/location-editor.types';
+import { HouseRulesEditor } from '@/components/hosting/HouseRulesEditor';
+import {
+  HouseRulePanelId,
+  normalizeHouseRules,
+} from '@/components/hosting/house-rules.types';
 import {
   fetchEditorListingById,
   fetchPlatformControls,
+  HostListingData,
   normalizeEditorPhotos,
   patchListingEditorFields,
   resolveEditorPhotoUrl,
 } from '@/components/hosting/listing-editor.api';
 import { showAppAlert } from '@/components/common/AppDialogProvider';
-
-interface HostListingData {
-  id: string;
-  title?: string;
-  propertyTitle?: string;
-  propertyType?: string;
-  placeType?: string;
-  category?: string;
-  stayCategory?: string;
-  bedrooms?: number;
-  bedroomCount?: number;
-  beds?: number;
-  bedCount?: number;
-  bathrooms?: number;
-  bathroomCount?: number;
-  photos: string[];
-  photoTour?: Record<string, string[]>;
-  sleepingArrangements?: SleepingArrangementsMap;
-  basePricePaise?: number;
-  basePriceRupees?: number;
-  hasWeekendSurcharge?: boolean;
-  weekendSurchargeRate?: number;
-  discounts?: Partial<HostDiscountsMap> & Record<string, unknown>;
-  bookingType?: string;
-  preBookingMessage?: string | null;
-  payload?: {
-    photoTour?: Record<string, string[]>;
-    capacity?: { bedrooms?: number; beds?: number; bathrooms?: number };
-    [key: string]: unknown;
-  };
-}
 
 const resolvePhotoUrl = resolveEditorPhotoUrl;
 
@@ -87,6 +85,17 @@ export default function HostListingEditorPage() {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [selectedPricingPanel, setSelectedPricingPanel] = useState<PricingPanelId | null>(null);
   const [selectedDiscountKey, setSelectedDiscountKey] = useState<DiscountKey | null>(null);
+  const [selectedAvailabilityPanel, setSelectedAvailabilityPanel] =
+    useState<AvailabilityPanelId | null>(null);
+  const [selectedDescriptionKey, setSelectedDescriptionKey] =
+    useState<DescriptionSectionKey | null>(null);
+  const [isAddingAmenities, setIsAddingAmenities] = useState(false);
+  const [selectedAccessibilityId, setSelectedAccessibilityId] =
+    useState<AccessibilityFeatureId | null>(null);
+  const [selectedLocationPanel, setSelectedLocationPanel] =
+    useState<LocationPanelId | null>(null);
+  const [selectedHouseRulePanel, setSelectedHouseRulePanel] =
+    useState<HouseRulePanelId | null>(null);
   const [isEditingPreBookingMessage, setIsEditingPreBookingMessage] = useState(false);
   const [instantBookEnabled, setInstantBookEnabled] = useState(true);
   const [allPhotos, setAllPhotos] = useState<string[]>([]);
@@ -117,15 +126,32 @@ export default function HostListingEditorPage() {
         setTitle(found.propertyTitle || found.title || '');
         setAllPhotos(normalizeEditorPhotos(found.photos));
 
-        const savedTour = found.photoTour || found.payload?.photoTour || {};
+        const rawTour = found.photoTour || found.payload?.photoTour || {};
+        const savedTour: Record<string, string[]> = { ...rawTour };
+        const defaultSpaces = getDefaultSpacesForPropertyType(
+          found.placeType || found.propertyType || found.category,
+          found.bedroomCount ?? found.bedrooms ?? found.payload?.capacity?.bedrooms ?? 1,
+          found.bathroomCount ?? found.bathrooms ?? found.payload?.capacity?.bathrooms ?? 1,
+        );
+        if (defaultSpaces.includes('bedroom-1') && savedTour['bedroom']?.length && !(savedTour['bedroom-1']?.length)) {
+          savedTour['bedroom-1'] = savedTour['bedroom'];
+          delete savedTour['bedroom'];
+        }
+        if (defaultSpaces.includes('bathroom-1') && savedTour['bathroom']?.length && !(savedTour['bathroom-1']?.length)) {
+          savedTour['bathroom-1'] = savedTour['bathroom'];
+          delete savedTour['bathroom'];
+        }
         setPhotoTour(savedTour);
         setSleepingArrangements(found.sleepingArrangements || {});
-        const savedKeys = Object.keys(savedTour);
-        setActiveSpaces(
-          savedKeys.length > 0
-            ? savedKeys
-            : getDefaultSpacesForPropertyType(found.placeType || found.propertyType || found.category),
-        );
+        const savedKeys = Object.keys(savedTour).filter((k) => k !== 'additional');
+        const requiredRooms = defaultSpaces.filter((k) => /^bedroom(-\d+)?$|^bathroom(-\d+)?$/.test(k));
+        const baseSpaces = savedKeys.length > 0 ? Array.from(new Set([...savedKeys, ...requiredRooms])) : defaultSpaces;
+        const mergedSpaces = baseSpaces.filter((k) => {
+          if (k === 'bedroom' && defaultSpaces.includes('bedroom-1')) return false;
+          if (k === 'bathroom' && defaultSpaces.includes('bathroom-1')) return false;
+          return true;
+        });
+        setActiveSpaces(mergedSpaces);
       } finally {
         setLoading(false);
       }
@@ -135,6 +161,7 @@ export default function HostListingEditorPage() {
   }, [listingId, router]);
 
   const bedrooms = listing?.bedroomCount ?? listing?.bedrooms ?? listing?.payload?.capacity?.bedrooms ?? 1;
+  const guestCapacity = listing?.guestCapacity ?? 1;
   const beds = listing?.bedCount ?? listing?.beds ?? listing?.payload?.capacity?.beds ?? 1;
   const bathrooms = listing?.bathroomCount ?? listing?.bathrooms ?? listing?.payload?.capacity?.bathrooms ?? 1;
 
@@ -156,6 +183,30 @@ export default function HostListingEditorPage() {
   const discountLines = useMemo(() => getDiscountSidebarLines(discountsMap), [discountsMap]);
   const bookingMode = useMemo(() => normalizeBookingMode(listing?.bookingType), [listing?.bookingType]);
   const savedPreBookingMessage = listing?.preBookingMessage || '';
+  const availabilitySettings = useMemo(
+    () => normalizeAvailabilitySettings(listing),
+    [listing],
+  );
+  const descriptionFields = useMemo(
+    () => normalizeDescriptionFields(listing),
+    [listing],
+  );
+  const amenityIds = useMemo(
+    () => normalizeAmenityIds(listing?.amenityIds),
+    [listing?.amenityIds],
+  );
+  const accessibilityFeatures = useMemo(
+    () => normalizeAccessibilityFeatures(listing?.accessibilityFeatures),
+    [listing?.accessibilityFeatures],
+  );
+  const locationState = useMemo(
+    () => normalizeLocationEditorData(listing),
+    [listing],
+  );
+  const houseRules = useMemo(
+    () => normalizeHouseRules(listing?.houseRules),
+    [listing?.houseRules],
+  );
 
   useEffect(() => {
     if (!showSleepingCard && activeSection === 'sleeping-arrangements') {
@@ -230,8 +281,28 @@ export default function HostListingEditorPage() {
     activeTab === 'space' && activeSection === 'discounts' && selectedDiscountKey !== null;
   const isFocusedBookingSplit =
     activeTab === 'space' && activeSection === 'booking-settings' && isEditingPreBookingMessage;
+  const isFocusedDescriptionSplit =
+    activeTab === 'space' && activeSection === 'description' && selectedDescriptionKey !== null;
+  const isFocusedAmenitiesSplit =
+    activeTab === 'space' && activeSection === 'amenities' && isAddingAmenities;
+  const isFocusedAccessibilitySplit =
+    activeTab === 'space' &&
+    activeSection === 'accessibility' &&
+    selectedAccessibilityId !== null;
+  const isFocusedLocationSplit =
+    activeTab === 'space' && activeSection === 'location' && selectedLocationPanel !== null;
+  const isFocusedHouseRulesSplit =
+    activeTab === 'space' && activeSection === 'house-rules' && selectedHouseRulePanel !== null;
   const isFocusedSplitView =
-    isFocusedSleepingRoomSplit || isFocusedPricingSplit || isFocusedDiscountsSplit || isFocusedBookingSplit;
+    isFocusedSleepingRoomSplit ||
+    isFocusedPricingSplit ||
+    isFocusedDiscountsSplit ||
+    isFocusedBookingSplit ||
+    isFocusedDescriptionSplit ||
+    isFocusedAmenitiesSplit ||
+    isFocusedAccessibilitySplit ||
+    isFocusedLocationSplit ||
+    isFocusedHouseRulesSplit;
 
   return (
     <div className="min-h-screen bg-white flex flex-col lg:flex-row">
@@ -243,6 +314,12 @@ export default function HostListingEditorPage() {
             setSelectedRoomId(null);
             setSelectedPricingPanel(null);
             setSelectedDiscountKey(null);
+            setSelectedAvailabilityPanel(null);
+            setSelectedDescriptionKey(null);
+            setIsAddingAmenities(false);
+            setSelectedAccessibilityId(null);
+            setSelectedLocationPanel(null);
+            setSelectedHouseRulePanel(null);
             setIsEditingPreBookingMessage(false);
           }}
           activeSection={activeSection}
@@ -251,6 +328,12 @@ export default function HostListingEditorPage() {
             setSelectedRoomId(null);
             setSelectedPricingPanel(null);
             setSelectedDiscountKey(null);
+            setSelectedAvailabilityPanel(null);
+            setSelectedDescriptionKey(null);
+            setIsAddingAmenities(false);
+            setSelectedAccessibilityId(null);
+            setSelectedLocationPanel(null);
+            setSelectedHouseRulePanel(null);
             setIsEditingPreBookingMessage(false);
           }}
           saveState={saveState}
@@ -271,13 +354,121 @@ export default function HostListingEditorPage() {
           discountLines={discountLines}
           bookingMode={instantBookEnabled ? bookingMode : 'MANUAL_REVIEW'}
           hasPreBookingMessage={Boolean(savedPreBookingMessage.trim())}
+          availabilitySettings={availabilitySettings}
+          guestCapacity={guestCapacity}
+          propertyDescription={descriptionFields.propertyDescription}
+          amenityIds={amenityIds}
+          accessibilityFeatures={accessibilityFeatures}
+          locationState={locationState}
+          houseRules={houseRules}
           resolvePhotoUrl={resolvePhotoUrl}
         />
       )}
 
       <main className={`flex-1 p-6 sm:p-10 lg:p-12 ${isFocusedSplitView ? 'max-w-7xl mx-auto w-full' : 'max-w-5xl'}`}>
         {activeTab === 'space' ? (
-          activeSection === 'booking-settings' ? (
+          activeSection === 'house-rules' ? (
+            <HouseRulesEditor
+              rules={houseRules}
+              guestCapacity={guestCapacity}
+              selectedPanel={selectedHouseRulePanel}
+              onSelectPanel={setSelectedHouseRulePanel}
+              onSaveHouseRules={async (patch) => {
+                const next = { ...houseRules, ...patch };
+                const ok = await patchEditor({ houseRules: next });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, houseRules: next } : prev));
+                }
+                return ok;
+              }}
+              onSaveGuestCapacity={async (nextCapacity) => {
+                const ok = await patchEditor({ guestCapacity: nextCapacity });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, guestCapacity: nextCapacity } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'location' ? (
+            <LocationEditor
+              location={locationState}
+              amenityIds={amenityIds}
+              selectedPanel={selectedLocationPanel}
+              onSelectPanel={setSelectedLocationPanel}
+              onSaveLocation={async (patch) => {
+                const ok = await patchEditor(patch);
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, ...patch } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'accessibility' ? (
+            <AccessibilityEditor
+              savedFeatures={accessibilityFeatures}
+              selectedFeatureId={selectedAccessibilityId}
+              onSelectFeature={setSelectedAccessibilityId}
+              onSaveFeatures={async (nextFeatures) => {
+                const ok = await patchEditor({ accessibilityFeatures: nextFeatures });
+                if (ok) {
+                  setListing((prev) =>
+                    prev ? { ...prev, accessibilityFeatures: nextFeatures } : prev,
+                  );
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'amenities' ? (
+            <AmenitiesEditor
+              savedAmenityIds={amenityIds}
+              isAddingMode={isAddingAmenities}
+              onToggleAddingMode={setIsAddingAmenities}
+              onSaveAmenityIds={async (nextIds) => {
+                const ok = await patchEditor({ amenityIds: nextIds });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, amenityIds: nextIds } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'description' ? (
+            <DescriptionEditor
+              fields={descriptionFields}
+              selectedKey={selectedDescriptionKey}
+              onSelectKey={setSelectedDescriptionKey}
+              onSaveDescription={async (patch) => {
+                const ok = await patchEditor(patch as Record<string, unknown>);
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, ...patch } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'max-guests' ? (
+            <MaximumGuestsEditor
+              savedGuestCapacity={guestCapacity}
+              onSaveGuestCapacity={async (nextCapacity) => {
+                const ok = await patchEditor({ guestCapacity: nextCapacity });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, guestCapacity: nextCapacity } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'availability' ? (
+            <AvailabilityEditor
+              settings={availabilitySettings}
+              selectedPanel={selectedAvailabilityPanel}
+              onSelectPanel={setSelectedAvailabilityPanel}
+              onSaveAvailability={async (patch) => {
+                const ok = await patchEditor(patch as Record<string, unknown>);
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, ...patch } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'booking-settings' ? (
             <BookingSettingsEditor
               savedMode={bookingMode}
               savedPreBookingMessage={savedPreBookingMessage}
@@ -367,10 +558,15 @@ export default function HostListingEditorPage() {
             <PropertyTypeEditor
               initialCategory={listing.category || listing.propertyType}
               initialPlaceType={listing.placeType || listing.stayCategory}
-              onSave={async ({ category, placeType }) => {
-                const ok = await patchEditor({ category, placeType });
+              initialTotalFloors={listing.totalFloors ?? null}
+              initialListingFloor={listing.listingFloor ?? null}
+              initialYearBuilt={listing.yearBuilt ?? null}
+              initialPropertySize={listing.propertySize ?? null}
+              initialSizeUnit={listing.sizeUnit ?? 'sq ft'}
+              onSave={async (data) => {
+                const ok = await patchEditor(data);
                 if (ok) {
-                  setListing((prev) => (prev ? { ...prev, category, placeType } : prev));
+                  setListing((prev) => (prev ? { ...prev, ...data } : prev));
                 }
               }}
             />
@@ -379,6 +575,11 @@ export default function HostListingEditorPage() {
               allPhotos={allPhotos}
               photoTour={photoTour}
               activeSpaces={activeSpaces}
+              allowUpload={
+                String(listing.status || '').toUpperCase() !== 'APPROVED' &&
+                String(listing.status || '').toUpperCase() !== 'REJECTED'
+              }
+              listingStatus={String(listing.status || '')}
               onUpdate={handlePhotoTourUpdate}
             />
           )

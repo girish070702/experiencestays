@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/tokens';
@@ -11,6 +11,7 @@ const SafeThumb: React.FC<{ uri?: string; style: any; iconSize?: number }> = ({
   iconSize = 18,
 }) => {
   const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [uri]);
   if (!uri || failed) {
     return (
       <View style={[style, styles.thumbFallback]}>
@@ -115,7 +116,7 @@ export const SleepingSummaryCard: React.FC<{
           const thumbUrl =
             room.roomId === 'living-room'
               ? photoTour['living-room']?.[0]
-              : photoTour['bedroom']?.[0];
+              : photoTour[room.roomId]?.[0] || photoTour['bedroom']?.[0];
           return (
             <View key={room.roomId} style={styles.sleepRow}>
               <SafeThumb uri={resolveMobileMediaUrl(thumbUrl)} style={styles.sleepThumb} />
@@ -142,12 +143,61 @@ export const SimpleSummaryCard: React.FC<{
   </TouchableOpacity>
 );
 
+export const SquareSummaryCard: React.FC<{
+  title: string;
+  subtitle: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+}> = ({ title, subtitle, icon, onPress }) => (
+  <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={styles.squareCard}>
+    <View style={styles.rowBetween}>
+      <Text style={styles.squareTitle} numberOfLines={2}>{title}</Text>
+      <Ionicons name={icon} size={18} color={COLORS.textMuted} />
+    </View>
+    <Text style={styles.squareSub} numberOfLines={3}>{subtitle}</Text>
+  </TouchableOpacity>
+);
+
+export const LocationSummaryCard: React.FC<{
+  formattedAddress: string;
+  city: string;
+  state: string;
+  isPreciseLocation: boolean;
+  onPress: () => void;
+}> = ({ formattedAddress, city, state, isPreciseLocation, onPress }) => {
+  const displayAddress = formattedAddress || [city, state].filter(Boolean).join(', ') || 'Add location';
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={styles.card}>
+      <Text style={styles.cardTitle}>Location</Text>
+      <View style={styles.locMapBox}>
+        <View style={styles.locGridH1} />
+        <View style={styles.locGridH2} />
+        <View style={styles.locGridV1} />
+        <View style={styles.locGridV2} />
+        {isPreciseLocation ? (
+          <View style={styles.locPrecisePin}>
+            <Ionicons name="location" size={18} color="#FFFFFF" />
+          </View>
+        ) : (
+          <View style={styles.locApproxOuter}>
+            <View style={styles.locApproxInner}>
+              <Ionicons name="home" size={15} color="#FFFFFF" />
+            </View>
+          </View>
+        )}
+      </View>
+      <Text style={styles.cardSub} numberOfLines={2}>{displayAddress}</Text>
+    </TouchableOpacity>
+  );
+};
+
 export function computeHubSummaries(params: {
   basePriceRupees: string;
   hasWeekendSurcharge: boolean;
   weekendRate: string;
   weeklyDiscount: string;
   monthlyDiscount: string;
+  topRatedDiscount?: string;
   newListingDiscount: string;
   lastMinuteDiscount: string;
   instantBookEnabled: boolean;
@@ -165,19 +215,20 @@ export function computeHubSummaries(params: {
       : `₹${baseNum.toLocaleString('en-IN')} per night`;
 
   const discountParts = [
-    Number(params.weeklyDiscount) > 0 ? `Weekly: ${params.weeklyDiscount}% off` : null,
-    Number(params.monthlyDiscount) > 0 ? `Monthly: ${params.monthlyDiscount}% off` : null,
-    Number(params.newListingDiscount) > 0 ? `New listing: ${params.newListingDiscount}% off` : null,
-    Number(params.lastMinuteDiscount) > 0 ? `Last-minute: ${params.lastMinuteDiscount}% off` : null,
+    Number(params.weeklyDiscount) > 0 ? `${params.weeklyDiscount}% weekly discount` : null,
+    Number(params.monthlyDiscount) > 0 ? `${params.monthlyDiscount}% monthly discount` : null,
+    Number(params.topRatedDiscount) > 0 ? `${params.topRatedDiscount}% top-rated guest discount` : null,
+    Number(params.newListingDiscount) > 0 ? `${params.newListingDiscount}% new listing discount` : null,
+    Number(params.lastMinuteDiscount) > 0 ? `${params.lastMinuteDiscount}% last-minute discount` : null,
   ].filter(Boolean);
   const discountSubtitle = discountParts.length > 0 ? discountParts.join(' · ') : 'No discounts set';
 
   const effectiveBooking = params.instantBookEnabled ? params.bookingType : 'MANUAL_REVIEW';
   const bookingSubtitle =
-    effectiveBooking === 'INSTANT_BOOK'
-      ? 'Instant Book is on.'
+    effectiveBooking === 'INSTANT_BOOK' || effectiveBooking === 'INSTANT'
+      ? 'All bookings are automatically approved.'
       : effectiveBooking === 'INSTANT_TRACK_RECORD'
-        ? 'Good track record guests can book instantly.'
+        ? 'Instant Book for guests with a good track record.'
         : 'All bookings require your approval.';
 
   return { pricingSubtitle, discountSubtitle, effectiveBooking, bookingSubtitle };
@@ -285,4 +336,38 @@ const styles = StyleSheet.create({
   sleepThumb: { width: 42, height: 42, borderRadius: 10, backgroundColor: '#F3F4F6' },
   sleepLabel: { fontSize: 13, fontWeight: '600', color: COLORS.textPrimary },
   sleepSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
+  squareRow: { flexDirection: 'row', gap: 10 },
+  squareCard: {
+    flex: 1,
+    maxHeight: 126,
+    aspectRatio: 1.15,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    padding: 12,
+    justifyContent: 'space-between',
+  },
+  squareTitle: { flex: 1, fontSize: 14, fontWeight: '600', color: COLORS.textPrimary, paddingRight: 6 },
+  squareSub: { fontSize: 12, color: COLORS.textMuted, lineHeight: 17 },
+  locMapBox: {
+    marginTop: 10,
+    marginBottom: 4,
+    height: 112,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  locGridH1: { position: 'absolute', left: 0, right: 0, top: '33%', height: 1, backgroundColor: '#E5E7EB' },
+  locGridH2: { position: 'absolute', left: 0, right: 0, top: '66%', height: 1, backgroundColor: '#E5E7EB' },
+  locGridV1: { position: 'absolute', top: 0, bottom: 0, left: '33%', width: 1, backgroundColor: '#E5E7EB' },
+  locGridV2: { position: 'absolute', top: 0, bottom: 0, left: '66%', width: 1, backgroundColor: '#E5E7EB' },
+  locApproxOuter: { width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(17,24,39,0.14)', alignItems: 'center', justifyContent: 'center' },
+  locApproxInner: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#111827', alignItems: 'center', justifyContent: 'center' },
+  locPrecisePin: { width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.brand, alignItems: 'center', justifyContent: 'center' },
 });

@@ -256,7 +256,10 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
               basePrice: Math.round(item.basePriceRupees || (item.basePricePaise || 0) / 100),
               status: item.status,
               rejectionReason: item.rejectionReason,
-              coverUrl: resolveMobileMediaUrl(item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url),
+              coverUrl: resolveMobileMediaUrl(
+                item.photos?.find((p: any) => typeof p === 'object' && p?.isCover)?.url ||
+                  (typeof item.photos?.[0] === 'string' ? item.photos[0] : item.photos?.[0]?.url),
+              ),
               rawItem: item as RemoteHostListing | null,
             }))
           : [
@@ -299,13 +302,13 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
               }}
             >
               <View style={{ height: 190, backgroundColor: '#FAFAFA', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                {card.coverUrl && !failedImages[card.id] ? (
+                {card.coverUrl && !failedImages[`${card.id}:${card.coverUrl}`] ? (
                   <Image
                     source={{ uri: card.coverUrl }}
                     style={{ width: '100%', height: '100%' }}
                     resizeMode="cover"
                     onError={() =>
-                      setFailedImages((prev) => ({ ...prev, [card.id]: true }))
+                      setFailedImages((prev) => ({ ...prev, [`${card.id}:${card.coverUrl}`]: true }))
                     }
                   />
                 ) : (
@@ -373,8 +376,8 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
         visible={Boolean(selectedListing)}
         listing={selectedListing}
         onClose={() => setSelectedListing(null)}
-        onSaved={() => {
-          setSelectedListing(null);
+        onSaved={(updated) => {
+          setSelectedListing(updated);
           void loadData();
         }}
       />

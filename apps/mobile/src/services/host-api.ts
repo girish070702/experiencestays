@@ -61,6 +61,30 @@ export async function saveMobileListing(
   await writeStorageItem(`es_listing_${sanitizeKey(userKey)}`, JSON.stringify(listing));
 }
 
+export async function getMobileWizardDraft(userKey: string): Promise<Record<string, any> | null> {
+  try {
+    const raw = await readStorageItem(`es_wizard_draft_${sanitizeKey(userKey)}`);
+    return raw ? (JSON.parse(raw) as Record<string, any>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMobileWizardDraft(
+  userKey: string,
+  draft: Record<string, any>,
+): Promise<void> {
+  try {
+    await writeStorageItem(`es_wizard_draft_${sanitizeKey(userKey)}`, JSON.stringify(draft));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export async function clearMobileWizardDraft(userKey: string): Promise<void> {
+  await writeStorageItem(`es_wizard_draft_${sanitizeKey(userKey)}`, '');
+}
+
 export async function getHostVerification(
   userKey: string,
   defaultPhoneVerified = false,
@@ -125,17 +149,30 @@ export interface RemoteHostListing {
   placeType: string;
   propertyTitle: string;
   propertyDescription?: string | null;
+  propertyDetailsText?: string | null;
+  guestAccessText?: string | null;
+  guestInteractionText?: string | null;
+  otherDetailsText?: string | null;
   highlights?: string[];
   formattedAddress: string;
   city: string;
   state: string;
+  postalCode?: string | null;
   country: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  isPreciseLocation?: boolean;
+  publicAddressParts?: Record<string, any> | null;
+  neighbourhoodDescription?: string | null;
+  gettingAroundText?: string | null;
+  scenicViews?: string[];
   guestCapacity: number;
   bedrooms: number;
   beds: number;
   bathrooms: number;
   hasBedroomLock?: boolean;
   amenityIds?: string[];
+  accessibilityFeatures?: string[];
   photos: Array<{ url: string; isCover?: boolean; orderIndex?: number }>;
   bookingType: string;
   basePricePaise: number;
@@ -145,8 +182,21 @@ export interface RemoteHostListing {
   discounts?: Record<string, number>;
   safetyDisclosures?: Record<string, boolean>;
   preBookingMessage?: string | null;
+  minNights?: number;
+  maxNights?: number;
+  allowLongerStays?: boolean;
+  advanceNotice?: string;
+  allowSameDayRequests?: boolean;
+  sameDayCutoffTime?: string;
+  customMinNightsByDay?: Record<string, number> | null;
   photoTour?: Record<string, string[]> | null;
   sleepingArrangements?: Record<string, any> | null;
+  houseRules?: Record<string, any> | null;
+  totalFloors?: number | null;
+  listingFloor?: number | null;
+  yearBuilt?: number | null;
+  propertySize?: number | null;
+  sizeUnit?: 'sq ft' | 'sq m' | string | null;
   status: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | string;
   rejectionReason?: string | null;
   reviewedAt?: string | null;
@@ -162,8 +212,8 @@ export function resolveMobileMediaUrl(rawUrl?: string | null): string | undefine
   if (/^https?:\/\/(localhost|127\.0\.0\.1):3000(\/|$)/i.test(trimmed)) {
     return trimmed.replace(/^https?:\/\/(localhost|127\.0\.0\.1):3000/i, webOrigin);
   }
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(trimmed)) {
-    return trimmed.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, apiOrigin);
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?(\/|$)/i.test(trimmed)) {
+    return trimmed.replace(/^https?:\/\/[^/]+/i, apiOrigin);
   }
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   if (trimmed.startsWith('/images/')) {
@@ -174,8 +224,19 @@ export function resolveMobileMediaUrl(rawUrl?: string | null): string | undefine
 
 export interface MobileHostEditorPayload {
   title?: string;
+  propertyDescription?: string;
+  propertyDetailsText?: string;
+  guestAccessText?: string;
+  guestInteractionText?: string;
+  otherDetailsText?: string;
   category?: string;
   placeType?: string;
+  totalFloors?: number | null;
+  listingFloor?: number | null;
+  yearBuilt?: number | null;
+  propertySize?: number | null;
+  sizeUnit?: 'sq ft' | 'sq m';
+  guestCapacity?: number;
   photos?: Array<{ url: string; isCover?: boolean; orderIndex?: number }> | string[];
   photoTour?: Record<string, string[]>;
   sleepingArrangements?: Record<string, any>;
@@ -183,7 +244,28 @@ export interface MobileHostEditorPayload {
   hasWeekendSurcharge?: boolean;
   weekendSurchargeRate?: number;
   bookingType?: string;
+  amenityIds?: string[];
+  accessibilityFeatures?: string[];
+  formattedAddress?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  latitude?: number;
+  longitude?: number;
+  isPreciseLocation?: boolean;
+  publicAddressParts?: Record<string, any>;
+  neighbourhoodDescription?: string;
+  gettingAroundText?: string;
+  scenicViews?: string[];
+  houseRules?: Record<string, unknown>;
   preBookingMessage?: string;
+  minNights?: number;
+  maxNights?: number;
+  allowLongerStays?: boolean;
+  advanceNotice?: string;
+  allowSameDayRequests?: boolean;
+  sameDayCutoffTime?: string;
+  customMinNightsByDay?: Record<string, number>;
   discounts?: Record<string, number>;
 }
 

@@ -602,7 +602,7 @@ export const MobileProfileHub: React.FC<MobileProfileHubProps> = ({
         <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-neutral-200 px-2 py-2 flex items-center justify-around z-30">
           {[
             { label: 'Explore', icon: <Search className="w-5 h-5" />, active: false, onClick: () => router.push('/explore') },
-            { label: 'Wishlists', icon: <Heart className="w-5 h-5" />, active: false, onClick: () => openUnderDev('Wishlists') },
+            { label: 'Wishlists', icon: <Heart className="w-5 h-5" />, active: false, onClick: () => { window.location.href = '/wishlists'; } },
             { label: 'Trips', icon: <Plane className="w-5 h-5" />, active: false, onClick: () => openUnderDev('Trips') },
             { label: 'Messages', icon: <MessageSquare className="w-5 h-5" />, active: false, onClick: () => openUnderDev('Messages') },
             { label: 'Profile', icon: <User className="w-5 h-5" />, active: true, onClick: () => setViewMode('HUB') },

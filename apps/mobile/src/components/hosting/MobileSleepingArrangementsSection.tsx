@@ -26,24 +26,37 @@ function summarizeRoomBeds(beds: Record<string, number> = {}): string {
   return parts.length > 0 ? parts.join(', ') : 'Add beds';
 }
 
+export function buildMobileSleepingRooms(
+  arrangements: Record<string, MobileSleepingRoom>,
+  bedroomCount = 1,
+): MobileSleepingRoom[] {
+  const count = Math.max(1, Math.min(20, Math.round(bedroomCount || 1)));
+  const living = arrangements['living-room'] || { roomId: 'living-room', label: 'Living room', beds: {} };
+  const rooms: MobileSleepingRoom[] = [living];
+  for (let i = 1; i <= count; i += 1) {
+    const id = `bedroom-${i}`;
+    const saved = arrangements[id] || (i === 1 ? arrangements['bedroom'] : undefined);
+    rooms.push({
+      roomId: id,
+      label: count === 1 ? 'Bedroom' : `Bedroom ${i}`,
+      beds: saved?.beds ? { ...saved.beds } : {},
+    });
+  }
+  return rooms;
+}
+
 interface MobileSleepingArrangementsSectionProps {
   arrangements: Record<string, MobileSleepingRoom>;
+  bedroomCount?: number;
   readOnly?: boolean;
   onChange: (next: Record<string, MobileSleepingRoom>) => void;
 }
 
 export const MobileSleepingArrangementsSection: React.FC<
   MobileSleepingArrangementsSectionProps
-> = ({ arrangements, readOnly = false, onChange }) => {
+> = ({ arrangements, bedroomCount = 1, readOnly = false, onChange }) => {
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
-
-  const rooms: MobileSleepingRoom[] =
-    Object.keys(arrangements).length > 0
-      ? Object.values(arrangements)
-      : [
-          { roomId: 'living-room', label: 'Living room', beds: {} },
-          { roomId: 'bedroom-1', label: 'Bedroom', beds: {} },
-        ];
+  const rooms = buildMobileSleepingRooms(arrangements, bedroomCount);
 
   const editingRoom = rooms.find((r) => r.roomId === editingRoomId) || null;
 

@@ -714,14 +714,14 @@ function ExploreContent() {
                       <span>Profile</span>
                     </button>
 
-                    <button
-                      type="button"
+                    <Link
+                      href="/wishlists"
                       onClick={() => setIsMenuOpen(false)}
                       className="w-full text-left px-4 py-2 text-neutral-800 hover:bg-neutral-50 font-medium flex items-center gap-2.5"
                     >
                       <Heart className="w-4 h-4 text-neutral-400" />
                       <span>Wishlists</span>
-                    </button>
+                    </Link>
 
                     <button
                       type="button"

@@ -10,6 +10,7 @@ interface WizardStepsPhase3Props {
   step: number;
   bookingType: BookingType;
   setBookingType: (val: BookingType) => void;
+  instantBookEnabled?: boolean;
   basePrice: number;
   weekendRate: number;
   onOpenPriceModal: () => void;
@@ -29,6 +30,8 @@ interface WizardStepsPhase3Props {
   setApplicantEmail: (val: string) => void;
   applicantPhone: string;
   setApplicantPhone: (val: string) => void;
+  alternatePhone: string;
+  setAlternatePhone: (val: string) => void;
   onVideoReady?: () => void;
 }
 
@@ -36,6 +39,7 @@ export const WizardStepsPhase3: React.FC<WizardStepsPhase3Props> = ({
   step,
   bookingType,
   setBookingType,
+  instantBookEnabled = true,
   basePrice,
   weekendRate,
   onOpenPriceModal,
@@ -55,6 +59,8 @@ export const WizardStepsPhase3: React.FC<WizardStepsPhase3Props> = ({
   setApplicantEmail,
   applicantPhone,
   setApplicantPhone,
+  alternatePhone,
+  setAlternatePhone,
   onVideoReady,
 }) => {
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
@@ -115,6 +121,7 @@ export const WizardStepsPhase3: React.FC<WizardStepsPhase3Props> = ({
             <Ionicons name="calendar-outline" size={26} color={COLORS.textPrimary} />
           </TouchableOpacity>
 
+          {instantBookEnabled && (
           <TouchableOpacity
             onPress={() => setBookingType('INSTANT')}
             style={{
@@ -138,6 +145,7 @@ export const WizardStepsPhase3: React.FC<WizardStepsPhase3Props> = ({
             </View>
             <Ionicons name="flash-outline" size={26} color={COLORS.textPrimary} />
           </TouchableOpacity>
+          )}
         </View>
       )}
 
@@ -378,16 +386,12 @@ export const WizardStepsPhase3: React.FC<WizardStepsPhase3Props> = ({
       {/* STEP 19: REGULATORY DETAILS & SUBMIT */}
       {step === 19 && (
         <WizardStep19Regulatory
-          resParts={resParts}
-          setResParts={setResParts}
-          isBusinessEntity={isBusinessEntity}
-          setIsBusinessEntity={setIsBusinessEntity}
-          applicantName={applicantName}
-          setApplicantName={setApplicantName}
-          applicantEmail={applicantEmail}
-          setApplicantEmail={setApplicantEmail}
-          applicantPhone={applicantPhone}
-          setApplicantPhone={setApplicantPhone}
+          resParts={resParts} setResParts={setResParts}
+          isBusinessEntity={isBusinessEntity} setIsBusinessEntity={setIsBusinessEntity}
+          applicantName={applicantName} setApplicantName={setApplicantName}
+          applicantEmail={applicantEmail} setApplicantEmail={setApplicantEmail}
+          applicantPhone={applicantPhone} setApplicantPhone={setApplicantPhone}
+          alternatePhone={alternatePhone} setAlternatePhone={setAlternatePhone}
         />
       )}
     </>

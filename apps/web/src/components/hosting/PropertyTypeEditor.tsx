@@ -87,13 +87,18 @@ const CustomSelect: React.FC<{
 interface PropertyTypeEditorProps {
   initialCategory?: string;
   initialPlaceType?: string;
+  initialTotalFloors?: number | null;
+  initialListingFloor?: number | null;
+  initialYearBuilt?: number | null;
+  initialPropertySize?: number | null;
+  initialSizeUnit?: string | null;
   onSave: (data: {
     category: string;
     placeType: string;
-    totalFloors?: number;
-    listingFloor?: number;
-    yearBuilt?: string;
-    propertySize?: string;
+    totalFloors?: number | null;
+    listingFloor?: number | null;
+    yearBuilt?: number | null;
+    propertySize?: number | null;
     sizeUnit?: 'sq ft' | 'sq m';
   }) => Promise<void> | void;
 }
@@ -101,6 +106,11 @@ interface PropertyTypeEditorProps {
 export const PropertyTypeEditor: React.FC<PropertyTypeEditorProps> = ({
   initialCategory,
   initialPlaceType,
+  initialTotalFloors,
+  initialListingFloor,
+  initialYearBuilt,
+  initialPropertySize,
+  initialSizeUnit,
   onSave,
 }) => {
   const initialGroup = findCategoryGroupForProperty(initialCategory);
@@ -114,12 +124,20 @@ export const PropertyTypeEditor: React.FC<PropertyTypeEditorProps> = ({
   const [listingType, setListingType] = useState<string>(
     initialPlaceType || 'ENTIRE_PLACE',
   );
-  const [totalFloors, setTotalFloors] = useState<number>(1);
-  const [listingFloor, setListingFloor] = useState<number>(1);
-  const [yearBuilt, setYearBuilt] = useState<string>('');
-  const [propertySize, setPropertySize] = useState<string>('');
-  const [sizeUnit, setSizeUnit] = useState<'sq ft' | 'sq m'>('sq ft');
+  const [totalFloors, setTotalFloors] = useState<number>(initialTotalFloors ?? 1);
+  const [listingFloor, setListingFloor] = useState<number>(initialListingFloor ?? 1);
+  const [yearBuilt, setYearBuilt] = useState<string>(initialYearBuilt ? String(initialYearBuilt) : '');
+  const [propertySize, setPropertySize] = useState<string>(initialPropertySize ? String(initialPropertySize) : '');
+  const [sizeUnit, setSizeUnit] = useState<'sq ft' | 'sq m'>(initialSizeUnit === 'sq m' ? 'sq m' : 'sq ft');
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setTotalFloors(initialTotalFloors ?? 1);
+    setListingFloor(initialListingFloor ?? 1);
+    setYearBuilt(initialYearBuilt ? String(initialYearBuilt) : '');
+    setPropertySize(initialPropertySize ? String(initialPropertySize) : '');
+    setSizeUnit(initialSizeUnit === 'sq m' ? 'sq m' : 'sq ft');
+  }, [initialTotalFloors, initialListingFloor, initialYearBuilt, initialPropertySize, initialSizeUnit]);
 
   const currentGroup =
     PLACE_CATEGORY_GROUPS.find((g) => g.id === groupId) || PLACE_CATEGORY_GROUPS[0]!;
@@ -141,13 +159,15 @@ export const PropertyTypeEditor: React.FC<PropertyTypeEditorProps> = ({
   const handleSaveClick = async () => {
     setIsSaving(true);
     try {
+      const parsedYear = yearBuilt.trim() ? Math.round(Number(yearBuilt.trim())) : null;
+      const parsedSize = propertySize.trim() ? Math.round(Number(propertySize.trim())) : null;
       await onSave({
         category: propertyType,
         placeType: listingType,
-        totalFloors,
-        listingFloor,
-        yearBuilt,
-        propertySize,
+        totalFloors: showsFloors ? totalFloors : null,
+        listingFloor: showsFloors ? listingFloor : null,
+        yearBuilt: parsedYear && !Number.isNaN(parsedYear) ? parsedYear : null,
+        propertySize: parsedSize && !Number.isNaN(parsedSize) ? parsedSize : null,
         sizeUnit,
       });
     } finally {

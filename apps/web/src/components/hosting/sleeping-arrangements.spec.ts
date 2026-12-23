@@ -26,10 +26,10 @@ function runTests() {
   assert.equal(BED_TYPES[7]?.label, 'Sofa');
   assert.equal(BED_TYPES[13]?.label, 'Water bed');
 
-  // 3. Single bedroom in Photo tour produces only Living room + Bedroom (never duplicate Bedroom 1 & 2)
+  // 3. Single bedroom (bedroomCount=1) produces Living room + Bedroom
   const singleBedroomRooms = deriveSleepingRooms(
     { 'living-room': ['lr.jpg'], bedroom: ['br.jpg'] },
-    2,
+    1,
     {
       'living-room': { roomId: 'living-room', label: 'Living room', beds: { sofa: 1 } },
       'bedroom-1': { roomId: 'bedroom-1', label: 'Bedroom 1', beds: { king: 1 } },

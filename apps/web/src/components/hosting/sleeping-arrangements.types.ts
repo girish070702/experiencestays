@@ -136,7 +136,7 @@ function getPopulatedBedroomEntries(
 
 export function deriveSleepingRooms(
   photoTour: Record<string, string[]>,
-  _bedroomCount = 1,
+  bedroomCount = 1,
   savedArrangements?: SleepingArrangementsMap,
 ): SleepingRoomArrangement[] {
   if (!isSleepingArrangementsVisible(photoTour)) {
@@ -159,7 +159,31 @@ export function deriveSleepingRooms(
     beds: savedLiving?.beds ? { ...savedLiving.beds } : {},
   });
 
+  const targetCount = Math.max(1, Math.min(20, Math.round(bedroomCount || 1)));
   const bedroomEntries = getPopulatedBedroomEntries(photoTour);
+  const bedroomPool = getBedroomPhotos(photoTour);
+
+  if (targetCount > 1) {
+    for (let i = 1; i <= targetCount; i += 1) {
+      const roomId = `bedroom-${i}`;
+      const pool = getAvailablePhotosForRoom(roomId, photoTour);
+      const savedRoom =
+        savedArrangements?.[roomId] ?? (i === 1 ? savedArrangements?.['bedroom'] : undefined);
+      const resolvedPhoto =
+        savedRoom?.photoUrl && pool.includes(savedRoom.photoUrl)
+          ? savedRoom.photoUrl
+          : photoTour?.[roomId]?.[0] ?? bedroomPool[0];
+
+      rooms.push({
+        roomId,
+        label: `Bedroom ${i}`,
+        photoUrl: resolvedPhoto,
+        beds: savedRoom?.beds ? { ...savedRoom.beds } : {},
+      });
+    }
+    return rooms;
+  }
+
   for (const entry of bedroomEntries) {
     const pool = getAvailablePhotosForRoom(entry.roomId, photoTour);
     const savedRoom =

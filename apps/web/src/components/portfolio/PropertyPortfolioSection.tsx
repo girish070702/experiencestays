@@ -95,10 +95,18 @@ export const PropertyPortfolioSection: React.FC = () => {
         ) : listings.length > 0 ? (
           <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
             {listings.map((listing) => {
-              const cover =
-                listing.photos?.find((p) => p.isCover)?.url ||
-                listing.photos?.[0]?.url ||
-                '/images/portfolio-hero.jpg';
+              const rawCover =
+                listing.photos?.find((p: any) => typeof p === 'object' && p?.isCover)?.url ||
+                (typeof listing.photos?.[0] === 'string' ? listing.photos[0] : listing.photos?.[0]?.url) ||
+                '';
+              const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
+              const cover = rawCover
+                ? /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+):4000(\/|$)/i.test(rawCover)
+                  ? rawCover.replace(/^https?:\/\/[^/]+/i, apiOrigin)
+                  : /^https?:\/\//i.test(rawCover) || rawCover.startsWith('/images/')
+                    ? rawCover
+                    : `${apiOrigin}${rawCover.startsWith('/') ? rawCover : `/${rawCover}`}`
+                : '/images/portfolio-hero.jpg';
               const priceRupees = Math.round(
                 listing.basePriceRupees || (listing.basePricePaise || 0) / 100,
               );

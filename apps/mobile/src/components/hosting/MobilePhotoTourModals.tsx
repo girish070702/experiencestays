@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -13,12 +13,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/tokens';
 import { resolveMobileMediaUrl } from '../../services/host-api';
 
-export const SafePhoto: React.FC<{ uri?: string; style: any; iconSize?: number }> = ({
+export const SafePhoto: React.FC<{
+  uri?: string;
+  style: any;
+  iconSize?: number;
+  resizeMode?: 'cover' | 'contain';
+}> = ({
   uri,
   style,
   iconSize = 28,
+  resizeMode = 'cover',
 }) => {
   const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [uri]);
   if (!uri || failed) {
     return (
       <View style={[style, styles.fallbackBox]}>
@@ -26,13 +33,17 @@ export const SafePhoto: React.FC<{ uri?: string; style: any; iconSize?: number }
       </View>
     );
   }
-  return <Image source={{ uri }} style={style} resizeMode="cover" onError={() => setFailed(true)} />;
+  return <Image source={{ uri }} style={style} resizeMode={resizeMode} onError={() => setFailed(true)} />;
 };
 
 export const PhotoGalleryModal: React.FC<{
   visible: boolean;
   title: string;
   photos: string[];
+  coverPhotoUrl?: string;
+  unassignedPhotos?: string[];
+  spaceOptions?: { id: string; label: string }[];
+  currentSpaceId?: string;
   readOnly: boolean;
   allowUpload: boolean;
   isUploading: boolean;
@@ -42,10 +53,17 @@ export const PhotoGalleryModal: React.FC<{
   onClose: () => void;
   onUpload: () => void;
   onDelete: (url: string) => void;
+  onSetCover?: (url: string) => void;
+  onDeleteSection?: () => void;
+  onMoveToSpace?: (url: string, toSpace: string) => void;
 }> = ({
   visible,
   title,
   photos,
+  coverPhotoUrl,
+  unassignedPhotos = [],
+  spaceOptions = [],
+  currentSpaceId,
   readOnly,
   allowUpload,
   isUploading,
@@ -55,7 +73,13 @@ export const PhotoGalleryModal: React.FC<{
   onClose,
   onUpload,
   onDelete,
-}) => (
+  onSetCover,
+  onDeleteSection,
+  onMoveToSpace,
+}) => {
+  const [moveMenuUrl, setMoveMenuUrl] = useState<string | null>(null);
+
+  return (
   <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
     <View style={styles.modalRoot}>
       <View style={styles.modalHeader}>
@@ -63,17 +87,22 @@ export const PhotoGalleryModal: React.FC<{
           <Ionicons name={backIcon} size={18} color={COLORS.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.modalTitle}>{title}</Text>
-        {!readOnly && allowUpload ? (
-          <TouchableOpacity onPress={onUpload} disabled={isUploading} style={styles.uploadBtn}>
-            {isUploading ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.uploadBtnText}>{uploadLabel}</Text>
-            )}
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 34 }} />
-        )}
+        <View style={styles.headerActionsRow}>
+          {!readOnly && onDeleteSection && currentSpaceId && currentSpaceId !== 'additional' && (
+            <TouchableOpacity onPress={onDeleteSection} style={styles.deleteSecBtn} accessibilityLabel="Delete section">
+              <Ionicons name="trash-outline" size={16} color="#DC2626" />
+            </TouchableOpacity>
+          )}
+          {!readOnly && allowUpload ? (
+            <TouchableOpacity onPress={onUpload} disabled={isUploading} style={styles.uploadBtn}>
+              {isUploading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.uploadBtnText}>{uploadLabel}</Text>
+              )}
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
       <ScrollView contentContainerStyle={styles.modalBody}>
         {uploadError && (
@@ -85,22 +114,83 @@ export const PhotoGalleryModal: React.FC<{
           <Text style={styles.emptyModalText}>No photos in this space yet.</Text>
         ) : (
           <View style={styles.photoGrid}>
-            {photos.map((url) => (
+            {photos.map((url) => {
+              const isCover = coverPhotoUrl === url;
+              return (
               <View key={url} style={styles.photoTile}>
                 <SafePhoto uri={resolveMobileMediaUrl(url)} style={styles.tileImg} />
+                {isCover && (
+                  <View style={styles.coverPill}>
+                    <Text style={styles.coverPillText}>Cover</Text>
+                  </View>
+                )}
                 {!readOnly && (
                   <TouchableOpacity onPress={() => onDelete(url)} style={styles.deleteBadge}>
                     <Ionicons name="trash-outline" size={14} color="#DC2626" />
                   </TouchableOpacity>
                 )}
+                <View style={styles.bottomActionsRow}>
+                  {!readOnly && onSetCover && !isCover && (
+                    <TouchableOpacity onPress={() => onSetCover(url)} style={styles.coverActionPill}>
+                      <Text style={styles.moveBadgeText}>Set cover</Text>
+                    </TouchableOpacity>
+                  )}
+                  {!readOnly && onMoveToSpace && spaceOptions.length > 0 && (
+                    <TouchableOpacity onPress={() => setMoveMenuUrl(url)} style={styles.moveBadge}>
+                      <Text style={styles.moveBadgeText}>Move</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
-            ))}
+              );
+            })}
+          </View>
+        )}
+
+        {!readOnly && onMoveToSpace && currentSpaceId && unassignedPhotos.length > 0 && (
+          <View style={styles.unassignedSection}>
+            <Text style={styles.unassignedTitle}>Add from unassigned photos</Text>
+            <View style={styles.photoGrid}>
+              {unassignedPhotos.map((url) => (
+                <TouchableOpacity
+                  key={url}
+                  onPress={() => onMoveToSpace(url, currentSpaceId)}
+                  style={styles.photoTile}
+                >
+                  <SafePhoto uri={resolveMobileMediaUrl(url)} style={styles.tileImg} />
+                  <View style={styles.addOverlayPill}>
+                    <Text style={styles.addOverlayText}>+ Add</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
         )}
       </ScrollView>
+
+      <Modal visible={Boolean(moveMenuUrl)} transparent animationType="fade" onRequestClose={() => setMoveMenuUrl(null)}>
+        <TouchableOpacity activeOpacity={1} onPress={() => setMoveMenuUrl(null)} style={styles.moveOverlay}>
+          <View style={styles.moveSheet}>
+            <Text style={styles.moveSheetTitle}>Move photo to space</Text>
+            {[...spaceOptions, { id: 'additional', label: 'Additional photos (unassign)' }].map((opt) => (
+              <TouchableOpacity
+                key={opt.id}
+                onPress={() => {
+                  if (moveMenuUrl && onMoveToSpace) onMoveToSpace(moveMenuUrl, opt.id);
+                  setMoveMenuUrl(null);
+                }}
+                style={styles.moveOption}
+              >
+                <Text style={styles.moveOptionText}>{opt.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   </Modal>
-);
+  );
+};
 
 export const SpacePickerModal: React.FC<{
   visible: boolean;
@@ -160,4 +250,21 @@ const styles = StyleSheet.create({
   spaceToggleText: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary },
   uploadErrorBanner: { padding: 12, borderRadius: 12, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', marginBottom: 12 },
   uploadErrorText: { fontSize: 12, color: '#991B1B', fontWeight: '500' },
+  headerActionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  deleteSecBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: '#FECACA', backgroundColor: '#FEF2F2', alignItems: 'center', justifyContent: 'center' },
+  coverPill: { position: 'absolute', top: 8, left: 8, backgroundColor: '#111827', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  coverPillText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
+  bottomActionsRow: { position: 'absolute', bottom: 8, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  coverActionPill: { backgroundColor: 'rgba(17,24,39,0.82)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+  moveBadge: { backgroundColor: 'rgba(17,24,39,0.82)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  moveBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
+  unassignedSection: { marginTop: 22, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#E5E7EB', gap: 10 },
+  unassignedTitle: { fontSize: 13, fontWeight: '700', color: COLORS.textPrimary },
+  addOverlayPill: { position: 'absolute', bottom: 8, right: 8, backgroundColor: '#FFFFFF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  addOverlayText: { fontSize: 11, fontWeight: '700', color: '#111827' },
+  moveOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 24 },
+  moveSheet: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 16, gap: 4 },
+  moveSheetTitle: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 6 },
+  moveOption: { paddingVertical: 11, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
+  moveOptionText: { fontSize: 14, color: COLORS.textPrimary, fontWeight: '500' },
 });

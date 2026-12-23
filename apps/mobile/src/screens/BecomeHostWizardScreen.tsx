@@ -3,13 +3,15 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-na
 import { ExperienceStaysLoader } from '../components/ExperienceStaysLoader';
 import { MobileUser } from '../services/auth-api';
 import {
+  clearMobileWizardDraft,
+  fetchMobilePlatformControls,
   MobileCreatedListing,
   saveMobileListing,
   submitMobileHostApplication,
 } from '../services/host-api';
+import { buildWizardSubmissionPayload, hydrateWizardDraft, saveMobileWizardDraft } from '../components/host-wizard/wizard-draft';
 import {
   BookingType,
-  DEFAULT_PHOTOS,
   isWizardStepValid,
   PlaceType,
   WizardDiscounts,
@@ -59,12 +61,14 @@ export const BecomeHostWizardScreen: React.FC<BecomeHostWizardScreenProps> = ({
   const [hasBedroomLock, setHasBedroomLock] = useState(false);
 
   const [amenities, setAmenities] = useState<string[]>([]);
-  const [photos, setPhotos] = useState<string[]>(DEFAULT_PHOTOS);
+  const [photos, setPhotos] = useState<string[]>([]);
   const [title, setTitle] = useState('');
   const [highlights, setHighlights] = useState<string[]>([]);
   const [description, setDescription] = useState('');
+  const [seoKeywords, setSeoKeywords] = useState<string[]>([]);
 
   const [bookingType, setBookingType] = useState<BookingType>('INSTANT');
+  const [instantBookEnabled, setInstantBookEnabled] = useState(true);
   const [basePrice, setBasePrice] = useState(2034);
   const [weekendRate, setWeekendRate] = useState(10);
   const [isPriceModalOpen, setIsPriceModalOpen] = useState(false);
@@ -91,11 +95,50 @@ export const BecomeHostWizardScreen: React.FC<BecomeHostWizardScreenProps> = ({
   const [applicantName, setApplicantName] = useState(`${user.firstName} ${user.lastName}`.trim());
   const [applicantEmail, setApplicantEmail] = useState(user.email || '');
   const [applicantPhone, setApplicantPhone] = useState(user.phone || '');
+  const [alternatePhone, setAlternatePhone] = useState('');
+  const [draftLoaded, setDraftLoaded] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [celebrationListing, setCelebrationListing] = useState<MobileCreatedListing | null>(null);
   const [isStepMediaReady, setIsStepMediaReady] = useState(true);
+
+  const userKey = user.id || user.email || user.phone || 'guest';
+
+  useEffect(() => {
+    void fetchMobilePlatformControls().then((controls) => {
+      setInstantBookEnabled(controls.instantBookEnabled);
+      if (!controls.instantBookEnabled) setBookingType((p) => (p === 'INSTANT' ? 'REQUEST' : p));
+    });
+  }, []);
+
+  useEffect(() => {
+    void hydrateWizardDraft(userKey, {
+      setStep, setFormattedAddress, setCity, setStateName, setPostalCode,
+      setCategory, setPlaceType, setIsPreciseLocation, setGuests, setBedrooms,
+      setBeds, setBathrooms, setHasBedroomLock, setAmenities, setPhotos,
+      setTitle, setHighlights, setDescription, setSeoKeywords, setBookingType,
+      setBasePrice, setWeekendRate, setDiscounts, setSafety, setResParts,
+      setIsBusinessEntity, setApplicantName, setApplicantEmail, setApplicantPhone, setAlternatePhone,
+    }).finally(() => setDraftLoaded(true));
+  }, [userKey]);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    void saveMobileWizardDraft(userKey, {
+      step, formattedAddress, city, stateName, postalCode, category, placeType,
+      isPreciseLocation, guests, bedrooms, beds, bathrooms, hasBedroomLock,
+      amenities, photos, title, highlights, description, seoKeywords,
+      bookingType: instantBookEnabled ? bookingType : 'REQUEST', basePrice, weekendRate, discounts, safety, resParts,
+      isBusinessEntity, applicantName, applicantEmail, applicantPhone, alternatePhone,
+    });
+  }, [
+    draftLoaded, userKey, step, formattedAddress, city, stateName, postalCode, category,
+    placeType, isPreciseLocation, guests, bedrooms, beds, bathrooms, hasBedroomLock,
+    amenities, photos, title, highlights, description, seoKeywords, bookingType,
+    basePrice, weekendRate, discounts, safety, resParts, isBusinessEntity,
+    applicantName, applicantEmail, applicantPhone, alternatePhone,
+  ]);
 
   useEffect(() => {
     if (step === 2 || step === 8 || step === 14) {
@@ -142,63 +185,31 @@ export const BecomeHostWizardScreen: React.FC<BecomeHostWizardScreenProps> = ({
       title,
       highlights,
       description,
+      seoKeywords,
       bookingType,
       basePrice,
       resParts,
       applicantName,
       applicantEmail,
       applicantPhone,
+      alternatePhone,
     });
 
   const handlePublish = async () => {
     setSubmitError(null);
     setIsSubmitting(true);
-    const userKey = user.id || user.email || user.phone || 'guest';
 
-    // Exact SubmitHostApplicationDto contract (apps/api/src/modules/host-application/dto/submit-host-application.dto.ts)
-    const payload = {
-      category,
-      placeType,
-      propertyTitle: title.trim(),
-      propertyDescription: description.trim(),
-      highlights,
-      formattedAddress: formattedAddress || `${city}, ${stateName}, India`,
-      city: city.trim() || 'Jaipur',
-      state: stateName.trim() || 'Rajasthan',
-      country: 'India',
-      postalCode: postalCode.trim() || '302001',
-      isPreciseLocation,
-      guestCapacity: guests,
-      bedrooms,
-      beds,
-      bathrooms,
-      hasBedroomLock: placeType === 'ROOM' ? hasBedroomLock : undefined,
-      amenityIds: amenities,
-      photos: photos.map((url, idx) => ({ url, isCover: idx === 0, orderIndex: idx })),
-      bookingType,
-      basePricePaise: Math.round(basePrice * 100),
-      hasWeekendSurcharge: true,
-      weekendSurchargeRate: weekendRate,
-      discounts,
-      safetyDisclosures: safety,
-      residentialAddress: {
-        country: 'India',
-        flatHouse: resParts[0]?.trim() || undefined,
-        streetAddress: resParts[1]?.trim() || '',
-        landmark: resParts[2]?.trim() || undefined,
-        districtLocality: resParts[3]?.trim() || undefined,
-        city: resParts[4]?.trim() || '',
-        state: resParts[5]?.trim() || '',
-        pinCode: resParts[6]?.trim() || '',
-      },
-      isBusinessEntity,
-      applicantName: applicantName.trim(),
-      applicantEmail: applicantEmail.trim(),
-      applicantPhone: applicantPhone.replace(/\D/g, '').slice(0, 10),
-    };
+    const payload = buildWizardSubmissionPayload({
+      category, placeType, title, description, highlights, seoKeywords,
+      formattedAddress, city, stateName, postalCode, isPreciseLocation,
+      guests, bedrooms, beds, bathrooms, hasBedroomLock, amenities, photos,
+      bookingType: instantBookEnabled ? bookingType : 'REQUEST', basePrice, weekendRate, discounts, safety, resParts,
+      isBusinessEntity, applicantName, applicantEmail, applicantPhone, alternatePhone,
+    });
 
     try {
       const res = await submitMobileHostApplication(payload);
+      await clearMobileWizardDraft(userKey);
       const createdListing: MobileCreatedListing = {
         id: res?.applicationNumber || `HOST-${Date.now().toString().slice(-6)}`,
         userKey,
@@ -208,7 +219,7 @@ export const BecomeHostWizardScreen: React.FC<BecomeHostWizardScreenProps> = ({
         city: city.trim() || 'Jaipur',
         state: stateName.trim() || 'Rajasthan',
         basePrice,
-        status: 'Action required',
+        status: 'PENDING_REVIEW',
         createdAt: new Date().toISOString(),
       };
       await saveMobileListing(userKey, createdListing);
@@ -274,38 +285,24 @@ export const BecomeHostWizardScreen: React.FC<BecomeHostWizardScreenProps> = ({
           onToggleHighlight={toggleHighlight}
           description={description}
           setDescription={setDescription}
+          seoKeywords={seoKeywords}
+          setSeoKeywords={setSeoKeywords}
           onVideoReady={() => setIsStepMediaReady(true)}
         />
 
         <WizardStepsPhase3
-          step={step}
-          bookingType={bookingType}
-          setBookingType={setBookingType}
-          basePrice={basePrice}
-          weekendRate={weekendRate}
-          onOpenPriceModal={() => {
-            setTempPriceInput(String(basePrice));
-            setIsPriceModalOpen(true);
-          }}
-          onOpenWeekendModal={() => {
-            setTempWeekendInput(String(weekendRate));
-            setIsWeekendModalOpen(true);
-          }}
+          step={step} bookingType={instantBookEnabled ? bookingType : 'REQUEST'} setBookingType={setBookingType} instantBookEnabled={instantBookEnabled}
+          basePrice={basePrice} weekendRate={weekendRate}
+          onOpenPriceModal={() => { setTempPriceInput(String(basePrice)); setIsPriceModalOpen(true); }}
+          onOpenWeekendModal={() => { setTempWeekendInput(String(weekendRate)); setIsWeekendModalOpen(true); }}
           onOpenSimilarModal={() => setIsSimilarModalOpen(true)}
-          discounts={discounts}
-          setDiscounts={setDiscounts}
-          safety={safety}
-          setSafety={setSafety}
-          resParts={resParts}
-          setResParts={setResParts}
-          isBusinessEntity={isBusinessEntity}
-          setIsBusinessEntity={setIsBusinessEntity}
-          applicantName={applicantName}
-          setApplicantName={setApplicantName}
-          applicantEmail={applicantEmail}
-          setApplicantEmail={setApplicantEmail}
-          applicantPhone={applicantPhone}
-          setApplicantPhone={setApplicantPhone}
+          discounts={discounts} setDiscounts={setDiscounts} safety={safety} setSafety={setSafety}
+          resParts={resParts} setResParts={setResParts}
+          isBusinessEntity={isBusinessEntity} setIsBusinessEntity={setIsBusinessEntity}
+          applicantName={applicantName} setApplicantName={setApplicantName}
+          applicantEmail={applicantEmail} setApplicantEmail={setApplicantEmail}
+          applicantPhone={applicantPhone} setApplicantPhone={setApplicantPhone}
+          alternatePhone={alternatePhone} setAlternatePhone={setAlternatePhone}
           onVideoReady={() => setIsStepMediaReady(true)}
         />
       </ScrollView>

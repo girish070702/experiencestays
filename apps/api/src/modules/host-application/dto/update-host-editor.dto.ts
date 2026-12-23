@@ -1,8 +1,10 @@
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsObject,
   IsOptional,
   IsString,
@@ -13,6 +15,13 @@ import {
   ValidationArguments,
   ValidationOptions,
 } from 'class-validator';
+import {
+  ALLOWED_SCENIC_VIEWS,
+  IsValidPublicAddressParts,
+  PublicAddressPartsPayload,
+  ScenicViewKey,
+} from './location-editor.dto';
+import { HouseRulesPayload, IsValidHouseRules } from './house-rules-editor.dto';
 
 export const ALLOWED_BED_KEYS = [
   'single',
@@ -50,6 +59,92 @@ export const ALLOWED_BOOKING_TYPES = [
 ] as const;
 
 export type BookingSettingValue = (typeof ALLOWED_BOOKING_TYPES)[number];
+
+export const ALLOWED_ADVANCE_NOTICE_OPTIONS = [
+  'SAME_DAY',
+  '1_DAY',
+  '2_DAYS',
+  '3_DAYS',
+  '7_DAYS',
+] as const;
+
+export type AdvanceNoticeOption = (typeof ALLOWED_ADVANCE_NOTICE_OPTIONS)[number];
+
+export const ALLOWED_SAME_DAY_CUTOFF_TIMES = [
+  '12:00 am',
+  '6:00 am',
+  '7:00 am',
+  '8:00 am',
+  '9:00 am',
+  '10:00 am',
+  '11:00 am',
+  '12:00 pm',
+  '1:00 pm',
+  '2:00 pm',
+  '3:00 pm',
+  '4:00 pm',
+  '5:00 pm',
+  '6:00 pm',
+  '7:00 pm',
+  '8:00 pm',
+  '9:00 pm',
+  '10:00 pm',
+  '11:00 pm',
+] as const;
+
+export const ALLOWED_WEEKDAY_KEYS = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+] as const;
+
+export type WeekdayKey = (typeof ALLOWED_WEEKDAY_KEYS)[number];
+export type CustomMinNightsByDayPayload = Partial<Record<WeekdayKey, number | null>>;
+
+export const ALLOWED_ACCESSIBILITY_FEATURES = [
+  'disabled_parking_spot',
+  'lit_path_to_entrance',
+  'step_free_access',
+  'wide_entrance_32in',
+  'pool_or_hot_tub_hoist',
+  'ceiling_or_mobile_hoist',
+] as const;
+
+export type AccessibilityFeatureKey = (typeof ALLOWED_ACCESSIBILITY_FEATURES)[number];
+
+function IsValidCustomMinNightsByDay(options?: ValidationOptions) {
+  return function (object: object, propertyName: string) {
+    registerDecorator({
+      name: 'isValidCustomMinNightsByDay',
+      target: object.constructor,
+      propertyName,
+      options,
+      validator: {
+        validate(value: unknown) {
+          if (value === undefined || value === null) return true;
+          if (typeof value !== 'object' || Array.isArray(value)) return false;
+          const allowed = new Set<string>(ALLOWED_WEEKDAY_KEYS);
+          return Object.entries(value as Record<string, unknown>).every(
+            ([day, nights]) =>
+              allowed.has(day) &&
+              (nights === null ||
+                (typeof nights === 'number' &&
+                  Number.isInteger(nights) &&
+                  nights >= 1 &&
+                  nights <= 365)),
+          );
+        },
+        defaultMessage(args: ValidationArguments) {
+          return `${args.property} must map weekdays (sunday–saturday) to null or an integer between 1 and 365.`;
+        },
+      },
+    });
+  };
+}
 
 export type DiscountKey = (typeof ALLOWED_DISCOUNT_KEYS)[number];
 export type HostDiscountsPayload = Partial<Record<DiscountKey, number>>;
@@ -225,4 +320,180 @@ export class UpdateHostEditorDto {
   @IsString()
   @MaxLength(400, { message: 'Pre-booking message cannot exceed 400 characters.' })
   preBookingMessage?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1, { message: 'Minimum nights must be at least 1.' })
+  @Max(365, { message: 'Minimum nights cannot exceed 365.' })
+  minNights?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1, { message: 'Maximum nights must be at least 1.' })
+  @Max(365, { message: 'Maximum nights cannot exceed 365.' })
+  maxNights?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  allowLongerStays?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(ALLOWED_ADVANCE_NOTICE_OPTIONS, {
+    message: 'Advance notice must be Same day, 1 day, 2 days, 3 days, or 7 days.',
+  })
+  advanceNotice?: AdvanceNoticeOption;
+
+  @IsOptional()
+  @IsBoolean()
+  allowSameDayRequests?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(ALLOWED_SAME_DAY_CUTOFF_TIMES, {
+    message: 'Same-day cutoff time must be a valid hourly slot.',
+  })
+  sameDayCutoffTime?: string;
+
+  @IsOptional()
+  @IsObject()
+  @IsValidCustomMinNightsByDay()
+  customMinNightsByDay?: CustomMinNightsByDayPayload;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1, { message: 'Maximum overnight guests must be at least 1.' })
+  @Max(50, { message: 'Maximum overnight guests cannot exceed 50.' })
+  guestCapacity?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500, { message: 'Listing description cannot exceed 500 characters.' })
+  propertyDescription?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000, { message: 'Your property details cannot exceed 2000 characters.' })
+  propertyDetailsText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000, { message: 'Guest access details cannot exceed 2000 characters.' })
+  guestAccessText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000, { message: 'Interaction with guests cannot exceed 2000 characters.' })
+  guestInteractionText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000, { message: 'Other details to note cannot exceed 2000 characters.' })
+  otherDetailsText?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200, { message: 'Cannot select more than 200 amenities.' })
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  amenityIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20, { message: 'Invalid accessibility features list.' })
+  @IsIn(ALLOWED_ACCESSIBILITY_FEATURES, {
+    each: true,
+    message: 'Accessibility feature must be a supported feature ID.',
+  })
+  accessibilityFeatures?: AccessibilityFeatureKey[];
+
+  @IsOptional()
+  @IsObject()
+  @IsValidPublicAddressParts()
+  publicAddressParts?: PublicAddressPartsPayload;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  formattedAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  state?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  postalCode?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isPreciseLocation?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000, { message: 'Neighbourhood description cannot exceed 2000 characters.' })
+  neighbourhoodDescription?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000, { message: 'Getting around details cannot exceed 2000 characters.' })
+  gettingAroundText?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(21, { message: 'Cannot select more than 21 scenic views.' })
+  @IsIn(ALLOWED_SCENIC_VIEWS, { each: true, message: 'Scenic view must be a valid option.' })
+  scenicViews?: ScenicViewKey[];
+
+  @IsOptional()
+  @IsObject()
+  @IsValidHouseRules()
+  houseRules?: HouseRulesPayload;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1, { message: 'Total floors must be at least 1.' })
+  @Max(200, { message: 'Total floors cannot exceed 200.' })
+  totalFloors?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1, { message: 'Listing floor must be at least 1.' })
+  @Max(200, { message: 'Listing floor cannot exceed 200.' })
+  listingFloor?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1800, { message: 'Year built must be 1800 or later.' })
+  @Max(2100, { message: 'Year built cannot exceed 2100.' })
+  yearBuilt?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1, { message: 'Property size must be at least 1.' })
+  @Max(1000000, { message: 'Property size cannot exceed 1,000,000.' })
+  propertySize?: number | null;
+
+  @IsOptional()
+  @IsIn(['sq ft', 'sq m'], { message: 'Size unit must be sq ft or sq m.' })
+  sizeUnit?: 'sq ft' | 'sq m' | null;
 }

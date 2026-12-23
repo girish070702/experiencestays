@@ -155,9 +155,11 @@ export const ExploreScreen: React.FC = () => {
             </View>
           ) : (
             listings.map((item) => {
-              const cover = resolveMobileMediaUrl(
-                item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url,
-              );
+              const rawCover =
+                item.photos?.find((p: any) => typeof p === 'object' && p?.isCover)?.url ||
+                (typeof item.photos?.[0] === 'string' ? item.photos[0] : item.photos?.[0]?.url) ||
+                Object.values(item.photoTour || {}).flat().find((u) => typeof u === 'string' && u.trim());
+              const cover = resolveMobileMediaUrl(rawCover);
               const priceRupees = Math.round(item.basePriceRupees || (item.basePricePaise || 0) / 100);
               return (
                 <TouchableOpacity

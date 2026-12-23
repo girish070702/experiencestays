@@ -8,6 +8,17 @@ import { PricingSummaryCard } from './PricingSummaryCard';
 import { DiscountsSummaryCard } from './DiscountsSummaryCard';
 import { BookingSettingsSummaryCard } from './BookingSettingsSummaryCard';
 import { BookingSettingMode } from './booking-settings.types';
+import { AvailabilitySummaryCard } from './AvailabilitySummaryCard';
+import { AvailabilitySettings } from './availability-editor.types';
+import { MaximumGuestsSummaryCard } from './MaximumGuestsSummaryCard';
+import { DescriptionSummaryCard } from './DescriptionSummaryCard';
+import { AmenitiesSummaryCard } from './AmenitiesSummaryCard';
+import { AccessibilitySummaryCard } from './AccessibilitySummaryCard';
+import { AccessibilityFeatureId } from './accessibility-editor.types';
+import { LocationSummaryCard } from './LocationSummaryCard';
+import { LocationEditorState } from './location-editor.types';
+import { HouseRulesSummaryCard } from './HouseRulesSummaryCard';
+import { HouseRulesState } from './house-rules.types';
 import { SleepingRoomArrangement } from './sleeping-arrangements.types';
 
 export type EditorSection =
@@ -16,7 +27,14 @@ export type EditorSection =
   | 'sleeping-arrangements'
   | 'pricing'
   | 'discounts'
-  | 'booking-settings';
+  | 'booking-settings'
+  | 'availability'
+  | 'max-guests'
+  | 'description'
+  | 'amenities'
+  | 'accessibility'
+  | 'location'
+  | 'house-rules';
 
 interface ListingEditorSidebarProps {
   activeTab: 'space' | 'arrival';
@@ -41,6 +59,13 @@ interface ListingEditorSidebarProps {
   discountLines: string[];
   bookingMode: BookingSettingMode;
   hasPreBookingMessage: boolean;
+  availabilitySettings: AvailabilitySettings;
+  guestCapacity: number;
+  propertyDescription: string;
+  amenityIds: string[];
+  accessibilityFeatures: AccessibilityFeatureId[];
+  locationState: LocationEditorState;
+  houseRules: HouseRulesState;
   resolvePhotoUrl: (url: unknown) => string;
 }
 
@@ -67,6 +92,13 @@ export const ListingEditorSidebar: React.FC<ListingEditorSidebarProps> = ({
   discountLines,
   bookingMode,
   hasPreBookingMessage,
+  availabilitySettings,
+  guestCapacity,
+  propertyDescription,
+  amenityIds,
+  accessibilityFeatures,
+  locationState,
+  houseRules,
   resolvePhotoUrl,
 }) => {
   return (
@@ -253,6 +285,59 @@ export const ListingEditorSidebar: React.FC<ListingEditorSidebarProps> = ({
         hasCustomMessage={hasPreBookingMessage}
         isActive={activeSection === 'booking-settings'}
         onClick={() => onSelectSection('booking-settings')}
+      />
+
+      {/* Availability card directly below Booking settings */}
+      <AvailabilitySummaryCard
+        settings={availabilitySettings}
+        isActive={activeSection === 'availability'}
+        onClick={() => onSelectSection('availability')}
+      />
+
+      {/* Maximum overnight guests card directly below Availability */}
+      <MaximumGuestsSummaryCard
+        guestCapacity={guestCapacity}
+        isActive={activeSection === 'max-guests'}
+        onClick={() => onSelectSection('max-guests')}
+      />
+
+      {/* Description card directly below Maximum overnight guests */}
+      <DescriptionSummaryCard
+        propertyDescription={propertyDescription}
+        isActive={activeSection === 'description'}
+        onClick={() => onSelectSection('description')}
+      />
+
+      {/* Amenities card directly below Description */}
+      <AmenitiesSummaryCard
+        amenityIds={amenityIds}
+        isActive={activeSection === 'amenities'}
+        onClick={() => onSelectSection('amenities')}
+      />
+
+      {/* Accessibility features card directly below Amenities */}
+      <AccessibilitySummaryCard
+        features={accessibilityFeatures}
+        isActive={activeSection === 'accessibility'}
+        onClick={() => onSelectSection('accessibility')}
+      />
+
+      {/* Location card directly below Accessibility features */}
+      <LocationSummaryCard
+        formattedAddress={locationState.formattedAddress}
+        city={locationState.city}
+        state={locationState.state}
+        isPreciseLocation={locationState.isPreciseLocation}
+        isActive={activeSection === 'location'}
+        onClick={() => onSelectSection('location')}
+      />
+
+      {/* House rules card directly below Location */}
+      <HouseRulesSummaryCard
+        rules={houseRules}
+        guestCapacity={guestCapacity}
+        isActive={activeSection === 'house-rules'}
+        onClick={() => onSelectSection('house-rules')}
       />
     </aside>
   );
