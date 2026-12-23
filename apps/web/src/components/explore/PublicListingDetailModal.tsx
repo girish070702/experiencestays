@@ -12,6 +12,17 @@ import {
   getHouseRuleSummaryItems,
   normalizeHouseRules,
 } from '@/components/hosting/house-rules.types';
+import {
+  normalizeGuestSafety,
+  PROPERTY_INFO_ITEMS,
+  SAFETY_CONSIDERATIONS_ITEMS,
+  SAFETY_DEVICES_ITEMS,
+} from '@/components/hosting/guest-safety.types';
+import {
+  getLongTermPolicyLabel,
+  getShortTermPolicyLabel,
+  normalizeCancellationPolicy,
+} from '@/components/hosting/cancellation-policy.types';
 
 export interface PublicExploreListing {
   id: string;
@@ -40,6 +51,9 @@ export interface PublicExploreListing {
   gettingAroundText?: string | null;
   scenicViews?: string[];
   houseRules?: Record<string, unknown> | null;
+  shortTermCancellationPolicy?: string;
+  longTermCancellationPolicy?: string;
+  nonRefundableOption?: boolean;
   photos: Array<{ url: string; isCover?: boolean; orderIndex?: number }>;
   photoTour?: Record<string, string[]> | null;
   sleepingArrangements?: SleepingArrangementsMap | null;
@@ -64,7 +78,7 @@ export interface PublicExploreListing {
   hasWeekendSurcharge?: boolean;
   weekendSurchargeRate?: number;
   discounts?: Record<string, number>;
-  safetyDisclosures?: Record<string, boolean>;
+  safetyDisclosures?: Record<string, unknown>;
 }
 
 interface PublicListingDetailModalProps {
@@ -366,17 +380,63 @@ export const PublicListingDetailModal: React.FC<PublicListingDetailModalProps> =
             );
           })()}
 
-          {(safety.hasExteriorCameras || safety.hasNoiseMonitors || safety.hasWeaponsOnProperty) && (
-            <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 space-y-1">
-              <div className="flex items-center gap-1.5 font-bold text-neutral-900 mb-1">
-                <Shield className="w-4 h-4" />
-                <span>Safety disclosures</span>
+          {(() => {
+            const cp = normalizeCancellationPolicy(listing);
+            return (
+              <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 space-y-1">
+                <p className="text-sm font-bold text-neutral-900">Cancellation policy</p>
+                <p>
+                  • Short-term stays (&lt;28 nights):{' '}
+                  <span className="font-semibold text-neutral-900">
+                    {getShortTermPolicyLabel(cp.shortTermCancellationPolicy)}
+                  </span>
+                </p>
+                <p>
+                  • Long-term stays (28+ nights):{' '}
+                  <span className="font-semibold text-neutral-900">
+                    {getLongTermPolicyLabel(cp.longTermCancellationPolicy)}
+                  </span>
+                </p>
+                {cp.nonRefundableOption && (
+                  <p className="text-emerald-700 font-medium">
+                    • Non-refundable option available (10% discount)
+                  </p>
+                )}
               </div>
-              {safety.hasExteriorCameras && <p>• Exterior security cameras on property</p>}
-              {safety.hasNoiseMonitors && <p>• Noise decibel monitors on property</p>}
-              {safety.hasWeaponsOnProperty && <p>• Weapons on property</p>}
-            </div>
-          )}
+            );
+          })()}
+
+          {(() => {
+            const gs = normalizeGuestSafety(listing.safetyDisclosures);
+            const activeItems = [
+              ...SAFETY_CONSIDERATIONS_ITEMS,
+              ...SAFETY_DEVICES_ITEMS,
+              ...PROPERTY_INFO_ITEMS,
+            ].filter((item) => gs[item.key] === true);
+            if (activeItems.length === 0 && !gs.specialConsiderations) return null;
+            return (
+              <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 space-y-1.5">
+                <div className="flex items-center gap-1.5 font-bold text-neutral-900 mb-1">
+                  <Shield className="w-4 h-4" />
+                  <span>Guest safety &amp; disclosures</span>
+                </div>
+                {activeItems.map((item) => (
+                  <p key={item.key}>• {item.title}</p>
+                ))}
+                {gs.hasExteriorCameras && gs.exteriorCameraDetails && (
+                  <p className="text-neutral-600 pt-1 italic">
+                    Camera details: &ldquo;{gs.exteriorCameraDetails}&rdquo;
+                  </p>
+                )}
+                {gs.specialConsiderations && (
+                  <p className="text-neutral-600 pt-1">
+                    <span className="font-semibold text-neutral-900">Special considerations: </span>
+                    {gs.specialConsiderations}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

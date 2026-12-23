@@ -54,6 +54,10 @@ export interface HostListingData {
   gettingAroundText?: string;
   scenicViews?: string[];
   houseRules?: Record<string, unknown>;
+  safetyDisclosures?: Record<string, unknown>;
+  shortTermCancellationPolicy?: string;
+  longTermCancellationPolicy?: string;
+  nonRefundableOption?: boolean;
   payload?: {
     photoTour?: Record<string, string[]>;
     capacity?: { bedrooms?: number; beds?: number; bathrooms?: number };

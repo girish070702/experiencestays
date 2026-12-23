@@ -15,6 +15,10 @@ import { AdminNotificationsService } from '../admin-notifications/admin-notifica
 import { ModerationService } from '../moderation/moderation.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
 import {
+  SAFETY_DISCLOSURE_BOOL_KEYS,
+  SAFETY_DISCLOSURE_TEXT_KEYS,
+} from './dto/guest-safety-editor.dto';
+import {
   ALLOWED_BED_KEYS,
   ALLOWED_DISCOUNT_KEYS,
   HostDiscountsPayload,
@@ -273,6 +277,22 @@ export class HostApplicationService {
     return items;
   }
 
+  private sanitizeSafetyDisclosures(raw: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const k of SAFETY_DISCLOSURE_BOOL_KEYS) {
+      if (raw[k] === null || typeof raw[k] === 'boolean') {
+        out[k] = raw[k];
+      }
+    }
+    for (const tk of SAFETY_DISCLOSURE_TEXT_KEYS) {
+      if (raw[tk] === null) out[tk] = null;
+      else if (typeof raw[tk] === 'string') {
+        out[tk] = this.sanitizeTextField(raw[tk], 500);
+      }
+    }
+    return out;
+  }
+
   private serializeApplication(app: any) {
     if (!app) return null;
     return {
@@ -307,6 +327,10 @@ export class HostApplicationService {
       yearBuilt: app.yearBuilt ?? null,
       propertySize: app.propertySize ?? null,
       sizeUnit: app.sizeUnit || 'sq ft',
+      safetyDisclosures: app.safetyDisclosures ?? {},
+      shortTermCancellationPolicy: app.shortTermCancellationPolicy || 'MODERATE',
+      longTermCancellationPolicy: app.longTermCancellationPolicy || 'FIRM_LONG_TERM',
+      nonRefundableOption: Boolean(app.nonRefundableOption),
       photoTour: app.photoTour ?? {},
       sleepingArrangements: app.sleepingArrangements ?? {},
       basePricePaise: app.basePricePaise ? Number(app.basePricePaise) : 0,
@@ -370,6 +394,9 @@ export class HostApplicationService {
       yearBuilt: app.yearBuilt ?? null,
       propertySize: app.propertySize ?? null,
       sizeUnit: app.sizeUnit || 'sq ft',
+      shortTermCancellationPolicy: app.shortTermCancellationPolicy || 'MODERATE',
+      longTermCancellationPolicy: app.longTermCancellationPolicy || 'FIRM_LONG_TERM',
+      nonRefundableOption: Boolean(app.nonRefundableOption),
       basePricePaise,
       basePriceRupees: basePricePaise / 100,
       hasWeekendSurcharge: Boolean(app.hasWeekendSurcharge),
@@ -1219,6 +1246,10 @@ export class HostApplicationService {
       body.houseRules !== undefined
         ? this.sanitizeHouseRules(body.houseRules as Record<string, unknown>)
         : undefined;
+    const sanitizedSafetyDisclosures =
+      body.safetyDisclosures !== undefined
+        ? this.sanitizeSafetyDisclosures(body.safetyDisclosures as Record<string, unknown>)
+        : undefined;
 
     const nextTotalFloors =
       body.totalFloors !== undefined ? body.totalFloors : existing.totalFloors ?? null;
@@ -1364,6 +1395,21 @@ export class HostApplicationService {
         ...(body.yearBuilt !== undefined ? { yearBuilt: body.yearBuilt } : {}),
         ...(body.propertySize !== undefined ? { propertySize: body.propertySize } : {}),
         ...(body.sizeUnit !== undefined ? { sizeUnit: body.sizeUnit } : {}),
+        ...(sanitizedSafetyDisclosures !== undefined
+          ? {
+              safetyDisclosures:
+                sanitizedSafetyDisclosures as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+        ...(body.shortTermCancellationPolicy !== undefined
+          ? { shortTermCancellationPolicy: body.shortTermCancellationPolicy }
+          : {}),
+        ...(body.longTermCancellationPolicy !== undefined
+          ? { longTermCancellationPolicy: body.longTermCancellationPolicy }
+          : {}),
+        ...(body.nonRefundableOption !== undefined
+          ? { nonRefundableOption: Boolean(body.nonRefundableOption) }
+          : {}),
         ...(requiresReapproval
           ? { status: 'PENDING_REVIEW', moderationTier: 2 }
           : {}),
