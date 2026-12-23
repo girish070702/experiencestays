@@ -40,12 +40,14 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setShowRejectBox(false);
       setRejectReason('');
+      setAdminPassword('');
       setActionError(null);
       setIsSubmitting(false);
     }
@@ -75,6 +77,10 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
 
   const handleDecision = async (action: 'approve' | 'reject') => {
     setActionError(null);
+    if (!adminPassword.trim()) {
+      setActionError('Please enter your Admin password to confirm.');
+      return;
+    }
     if (action === 'reject' && !rejectReason.trim()) {
       setActionError('Please enter a clear rejection reason for the host.');
       return;
@@ -89,13 +95,13 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
     setIsSubmitting(true);
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      const payload = action === 'reject'
+        ? { reason: rejectReason.trim(), password: adminPassword }
+        : { password: adminPassword };
       const res = await fetch(`${apiUrl}/host-applications/admin/queries/${application.id}/${action}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: action === 'reject' ? JSON.stringify({ reason: rejectReason.trim() }) : undefined,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(payload),
       });
 
       const json = await res.json();
@@ -336,6 +342,13 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
             </div>
           )}
 
+          {(application.status !== 'APPROVED' || application.status !== 'REJECTED') && (
+            <div className="p-3.5 rounded-2xl border border-neutral-200 bg-neutral-50/70 space-y-1.5">
+              <label className="block text-xs font-bold text-neutral-800">Admin Password (Required to Approve / Reject)</label>
+              <input type="password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} placeholder="Enter Super Admin password..." className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900" />
+            </div>
+          )}
+
           {actionError && (
             <p className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
               {actionError}
@@ -345,12 +358,7 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
 
         {/* Action Footer */}
         <div className="mt-6 pt-4 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="px-5 py-2.5 rounded-xl border border-neutral-300 text-neutral-700 font-semibold text-sm hover:bg-neutral-50 transition-colors cursor-pointer"
-          >
+          <button type="button" onClick={onClose} disabled={isSubmitting} className="px-5 py-2.5 rounded-xl border border-neutral-300 text-neutral-700 font-semibold text-sm hover:bg-neutral-50 transition-colors cursor-pointer">
             Close
           </button>
 
