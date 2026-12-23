@@ -175,6 +175,12 @@ export const AdminSidebar: React.FC = () => {
       description: 'View and unblock blocked network IP addresses',
     },
     {
+      label: 'Rules',
+      href: '/admin/rules',
+      icon: ShieldCheck,
+      description: 'Platform security rules and enforcement examples',
+    },
+    {
       label: 'Backend Logs',
       href: '/admin/backend-logs',
       icon: Terminal,

@@ -34,25 +34,7 @@ export class HostApplicationService {
 
   private async blockUserListingsForSecurity(userIds: string[]) {
     if (userIds.length === 0) return;
-    const now = new Date();
-    await this.prisma.hostApplication.updateMany({
-      where: { userId: { in: userIds }, status: 'APPROVED' },
-      data: {
-        status: 'REJECTED',
-        preBlockStatus: 'APPROVED',
-        rejectionReason: 'Listing removed due to account/IP security block',
-        reviewedAt: now,
-      },
-    });
-    await this.prisma.hostApplication.updateMany({
-      where: { userId: { in: userIds }, status: 'PENDING_REVIEW' },
-      data: {
-        status: 'REJECTED',
-        preBlockStatus: 'PENDING_REVIEW',
-        rejectionReason: 'Listing removed due to account/IP security block',
-        reviewedAt: now,
-      },
-    });
+    await this.moderationService.blockUserListingsForSecurity(userIds);
   }
 
   private generateApplicationNumber(): string {
@@ -109,8 +91,157 @@ export class HostApplicationService {
   }
 
   private sanitizePreBookingMessage(raw: string): string | null {
-    const clean = raw.replace(/<[^>]*>/g, '').trim().slice(0, 400);
+    return this.sanitizeTextField(raw, 400);
+  }
+
+  private sanitizeTextField(raw: string, maxLen: number): string | null {
+    const clean = raw.replace(/<[^>]*>/g, '').trim().slice(0, maxLen);
     return clean.length > 0 ? clean : null;
+  }
+
+  private sanitizeAmenityIds(raw: string[]): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const clean = item
+        .replace(/<[^>]*>/g, '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 64);
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+      if (out.length >= 200) break;
+    }
+    return out;
+  }
+
+  private sanitizeAccessibilityFeatures(raw: string[]): string[] {
+    const allowed = new Set<string>([
+      'disabled_parking_spot',
+      'lit_path_to_entrance',
+      'step_free_access',
+      'wide_entrance_32in',
+      'pool_or_hot_tub_hoist',
+      'ceiling_or_mobile_hoist',
+    ]);
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const clean = item.trim();
+      if (!allowed.has(clean) || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+    }
+    return out;
+  }
+
+  private sanitizeScenicViews(raw: string[]): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const clean = item.trim();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+      if (out.length >= 21) break;
+    }
+    return out;
+  }
+
+  private sanitizePublicAddressParts(raw: Record<string, unknown>): Record<string, string> {
+    const keys = [
+      'flatHouse',
+      'streetAddress',
+      'landmark',
+      'locality',
+      'city',
+      'state',
+      'postalCode',
+    ];
+    const clean: Record<string, string> = {};
+    for (const k of keys) {
+      const val = raw[k];
+      if (typeof val === 'string') {
+        const trimmed = val.replace(/<[^>]*>/g, '').trim().slice(0, 200);
+        if (trimmed) clean[k] = trimmed;
+      }
+    }
+    return clean;
+  }
+
+  private normalizeAdvanceNotice(value?: string | null): string {
+    const allowed = new Set(['SAME_DAY', '1_DAY', '2_DAYS', '3_DAYS', '7_DAYS']);
+    return value && allowed.has(value) ? value : 'SAME_DAY';
+  }
+
+  private sanitizeCustomMinNightsByDay(
+    raw: Record<string, number | null> | undefined,
+    maxNights: number,
+  ): Record<string, number> {
+    if (!raw || typeof raw !== 'object') return {};
+    const allowed = new Set([
+      'sunday',
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+    ]);
+    const clean: Record<string, number> = {};
+    for (const [day, nights] of Object.entries(raw)) {
+      if (!allowed.has(day) || nights === null || nights === undefined) continue;
+      if (!Number.isInteger(nights) || nights < 1 || nights > 365) {
+        throw new BadRequestException(`Invalid minimum nights for ${day}.`);
+      }
+      if (nights > maxNights) {
+        throw new BadRequestException(
+          `Minimum nights for ${day} (${nights}) cannot exceed maximum nights (${maxNights}).`,
+        );
+      }
+      clean[day] = nights;
+    }
+    return clean;
+  }
+
+  private sanitizeHouseRules(raw: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    const boolKeys = [
+      'petsAllowed',
+      'eventsAllowed',
+      'commercialPhotographyAllowed',
+      'lockUpRequired',
+    ];
+    for (const k of boolKeys) {
+      if (raw[k] === null || typeof raw[k] === 'boolean') out[k] = raw[k];
+    }
+    if (
+      raw.smokingPolicy === null ||
+      raw.smokingPolicy === 'NOT_ALLOWED' ||
+      raw.smokingPolicy === 'ALLOWED' ||
+      raw.smokingPolicy === 'OUTDOORS_ONLY'
+    ) {
+      out.smokingPolicy = raw.smokingPolicy;
+    }
+    for (const tk of ['quietHoursStart', 'quietHoursEnd'] as const) {
+      if (raw[tk] === null) out[tk] = null;
+      else if (typeof raw[tk] === 'string' && raw[tk].trim()) {
+        out[tk] = raw[tk].trim().slice(0, 20);
+      }
+    }
+    for (const sk of ['lockUpInstructions', 'duringStay', 'beforeCheckout', 'finesDetails'] as const) {
+      if (raw[sk] === null) out[sk] = null;
+      else if (typeof raw[sk] === 'string') {
+        out[sk] = this.sanitizeTextField(raw[sk], 500);
+      }
+    }
+    return out;
   }
 
   private serializeApplication(app: any) {
@@ -119,6 +250,28 @@ export class HostApplicationService {
       ...app,
       bookingType: this.normalizeBookingType(app.bookingType),
       preBookingMessage: app.preBookingMessage ?? '',
+      minNights: app.minNights ?? 1,
+      maxNights: app.maxNights ?? 365,
+      allowLongerStays: Boolean(app.allowLongerStays),
+      advanceNotice: this.normalizeAdvanceNotice(app.advanceNotice),
+      allowSameDayRequests: Boolean(app.allowSameDayRequests),
+      sameDayCutoffTime: app.sameDayCutoffTime || '12:00 am',
+      customMinNightsByDay: app.customMinNightsByDay ?? {},
+      guestCapacity: app.guestCapacity ?? 1,
+      propertyDescription: app.propertyDescription ?? '',
+      propertyDetailsText: app.propertyDetailsText ?? '',
+      guestAccessText: app.guestAccessText ?? '',
+      guestInteractionText: app.guestInteractionText ?? '',
+      otherDetailsText: app.otherDetailsText ?? '',
+      amenityIds: Array.isArray(app.amenityIds) ? app.amenityIds : [],
+      accessibilityFeatures: Array.isArray(app.accessibilityFeatures)
+        ? app.accessibilityFeatures
+        : [],
+      publicAddressParts: app.publicAddressParts ?? {},
+      neighbourhoodDescription: app.neighbourhoodDescription ?? '',
+      gettingAroundText: app.gettingAroundText ?? '',
+      scenicViews: Array.isArray(app.scenicViews) ? app.scenicViews : [],
+      houseRules: app.houseRules ?? {},
       photoTour: app.photoTour ?? {},
       sleepingArrangements: app.sleepingArrangements ?? {},
       basePricePaise: app.basePricePaise ? Number(app.basePricePaise) : 0,
@@ -159,6 +312,24 @@ export class HostApplicationService {
       sleepingArrangements: app.sleepingArrangements ?? {},
       bookingType: effectiveBookingType,
       preBookingMessage: app.preBookingMessage ?? '',
+      minNights: app.minNights ?? 1,
+      maxNights: app.maxNights ?? 365,
+      allowLongerStays: Boolean(app.allowLongerStays),
+      advanceNotice: this.normalizeAdvanceNotice(app.advanceNotice),
+      allowSameDayRequests: Boolean(app.allowSameDayRequests),
+      sameDayCutoffTime: app.sameDayCutoffTime || '12:00 am',
+      customMinNightsByDay: app.customMinNightsByDay ?? {},
+      propertyDetailsText: app.propertyDetailsText ?? '',
+      guestAccessText: app.guestAccessText ?? '',
+      guestInteractionText: app.guestInteractionText ?? '',
+      otherDetailsText: app.otherDetailsText ?? '',
+      accessibilityFeatures: Array.isArray(app.accessibilityFeatures)
+        ? app.accessibilityFeatures
+        : [],
+      neighbourhoodDescription: app.neighbourhoodDescription ?? '',
+      gettingAroundText: app.gettingAroundText ?? '',
+      scenicViews: Array.isArray(app.scenicViews) ? app.scenicViews : [],
+      houseRules: app.houseRules ?? {},
       basePricePaise,
       basePriceRupees: basePricePaise / 100,
       hasWeekendSurcharge: Boolean(app.hasWeekendSurcharge),
@@ -403,6 +574,23 @@ export class HostApplicationService {
     if (suspendedUsers.length > 0) {
       await this.blockUserListingsForSecurity(suspendedUsers.map((u) => u.id));
     }
+    const activeUsersWithBlockedListings = await this.prisma.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        hostApplications: {
+          some: {
+            status: 'REJECTED',
+            rejectionReason: 'Listing removed due to account/IP security block',
+          },
+        },
+      },
+      select: { id: true },
+    });
+    if (activeUsersWithBlockedListings.length > 0) {
+      await this.moderationService.restoreUserListingsFromSecurity(
+        activeUsersWithBlockedListings.map((u) => u.id),
+      );
+    }
     const list = await this.prisma.hostApplication.findMany({
       orderBy: { createdAt: 'desc' },
     });
@@ -633,8 +821,14 @@ export class HostApplicationService {
   async getMyListings(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true },
+      select: { email: true, status: true },
     });
+
+    if (user?.status === 'ACTIVE') {
+      await this.moderationService.restoreUserListingsFromSecurity([userId]);
+    } else if (user?.status === 'SUSPENDED') {
+      await this.moderationService.blockUserListingsForSecurity([userId]);
+    }
 
     const list = await this.prisma.hostApplication.findMany({
       where: {
@@ -867,6 +1061,62 @@ export class HostApplicationService {
       body.preBookingMessage !== undefined
         ? this.sanitizePreBookingMessage(body.preBookingMessage)
         : undefined;
+    const sanitizedPropertyDescription =
+      body.propertyDescription !== undefined
+        ? this.sanitizeTextField(body.propertyDescription, 500)
+        : undefined;
+    const sanitizedPropertyDetailsText =
+      body.propertyDetailsText !== undefined
+        ? this.sanitizeTextField(body.propertyDetailsText, 2000)
+        : undefined;
+    const sanitizedGuestAccessText =
+      body.guestAccessText !== undefined
+        ? this.sanitizeTextField(body.guestAccessText, 2000)
+        : undefined;
+    const sanitizedGuestInteractionText =
+      body.guestInteractionText !== undefined
+        ? this.sanitizeTextField(body.guestInteractionText, 2000)
+        : undefined;
+    const sanitizedOtherDetailsText =
+      body.otherDetailsText !== undefined
+        ? this.sanitizeTextField(body.otherDetailsText, 2000)
+        : undefined;
+    const sanitizedAmenityIds =
+      body.amenityIds !== undefined ? this.sanitizeAmenityIds(body.amenityIds) : undefined;
+    const sanitizedAccessibilityFeatures =
+      body.accessibilityFeatures !== undefined
+        ? this.sanitizeAccessibilityFeatures(body.accessibilityFeatures)
+        : undefined;
+    const sanitizedPublicAddressParts =
+      body.publicAddressParts !== undefined
+        ? this.sanitizePublicAddressParts(body.publicAddressParts as Record<string, unknown>)
+        : undefined;
+    const sanitizedNeighbourhoodDescription =
+      body.neighbourhoodDescription !== undefined
+        ? this.sanitizeTextField(body.neighbourhoodDescription, 2000)
+        : undefined;
+    const sanitizedGettingAroundText =
+      body.gettingAroundText !== undefined
+        ? this.sanitizeTextField(body.gettingAroundText, 2000)
+        : undefined;
+    const sanitizedScenicViews =
+      body.scenicViews !== undefined ? this.sanitizeScenicViews(body.scenicViews) : undefined;
+    const sanitizedHouseRules =
+      body.houseRules !== undefined
+        ? this.sanitizeHouseRules(body.houseRules as Record<string, unknown>)
+        : undefined;
+
+    const nextMinNights = body.minNights ?? existing.minNights ?? 1;
+    const nextMaxNights = body.maxNights ?? existing.maxNights ?? 365;
+    if (nextMinNights > nextMaxNights) {
+      throw new BadRequestException(
+        `Minimum nights (${nextMinNights}) cannot exceed maximum nights (${nextMaxNights}).`,
+      );
+    }
+    const sanitizedCustomMinNightsByDay =
+      body.customMinNightsByDay !== undefined
+        ? this.sanitizeCustomMinNightsByDay(body.customMinNightsByDay, nextMaxNights)
+        : undefined;
 
     const updated = await this.prisma.hostApplication.update({
       where: { id },
@@ -902,6 +1152,84 @@ export class HostApplicationService {
         ...(normalizedBookingType !== undefined ? { bookingType: normalizedBookingType } : {}),
         ...(sanitizedPreBookingMessage !== undefined
           ? { preBookingMessage: sanitizedPreBookingMessage }
+          : {}),
+        ...(body.minNights !== undefined ? { minNights: body.minNights } : {}),
+        ...(body.maxNights !== undefined ? { maxNights: body.maxNights } : {}),
+        ...(body.allowLongerStays !== undefined
+          ? { allowLongerStays: Boolean(body.allowLongerStays) }
+          : {}),
+        ...(body.advanceNotice !== undefined ? { advanceNotice: body.advanceNotice } : {}),
+        ...(body.allowSameDayRequests !== undefined
+          ? { allowSameDayRequests: Boolean(body.allowSameDayRequests) }
+          : {}),
+        ...(body.sameDayCutoffTime !== undefined
+          ? { sameDayCutoffTime: body.sameDayCutoffTime }
+          : {}),
+        ...(sanitizedCustomMinNightsByDay !== undefined
+          ? {
+              customMinNightsByDay:
+                sanitizedCustomMinNightsByDay as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+        ...(body.guestCapacity !== undefined ? { guestCapacity: body.guestCapacity } : {}),
+        ...(sanitizedPropertyDescription !== undefined
+          ? { propertyDescription: sanitizedPropertyDescription }
+          : {}),
+        ...(sanitizedPropertyDetailsText !== undefined
+          ? { propertyDetailsText: sanitizedPropertyDetailsText }
+          : {}),
+        ...(sanitizedGuestAccessText !== undefined
+          ? { guestAccessText: sanitizedGuestAccessText }
+          : {}),
+        ...(sanitizedGuestInteractionText !== undefined
+          ? { guestInteractionText: sanitizedGuestInteractionText }
+          : {}),
+        ...(sanitizedOtherDetailsText !== undefined
+          ? { otherDetailsText: sanitizedOtherDetailsText }
+          : {}),
+        ...(sanitizedAmenityIds !== undefined
+          ? { amenityIds: sanitizedAmenityIds as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(sanitizedAccessibilityFeatures !== undefined
+          ? {
+              accessibilityFeatures:
+                sanitizedAccessibilityFeatures as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+        ...(sanitizedPublicAddressParts !== undefined
+          ? {
+              publicAddressParts:
+                sanitizedPublicAddressParts as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+        ...(body.formattedAddress !== undefined && body.formattedAddress.trim()
+          ? { formattedAddress: body.formattedAddress.replace(/<[^>]*>/g, '').trim().slice(0, 500) }
+          : {}),
+        ...(body.city !== undefined && body.city.trim()
+          ? { city: body.city.replace(/<[^>]*>/g, '').trim().slice(0, 100) }
+          : {}),
+        ...(body.state !== undefined && body.state.trim()
+          ? { state: body.state.replace(/<[^>]*>/g, '').trim().slice(0, 100) }
+          : {}),
+        ...(body.postalCode !== undefined
+          ? { postalCode: body.postalCode.replace(/<[^>]*>/g, '').trim().slice(0, 20) || null }
+          : {}),
+        ...(body.latitude !== undefined ? { latitude: body.latitude } : {}),
+        ...(body.longitude !== undefined ? { longitude: body.longitude } : {}),
+        ...(body.isPreciseLocation !== undefined
+          ? { isPreciseLocation: Boolean(body.isPreciseLocation) }
+          : {}),
+        ...(sanitizedNeighbourhoodDescription !== undefined
+          ? { neighbourhoodDescription: sanitizedNeighbourhoodDescription }
+          : {}),
+        ...(sanitizedGettingAroundText !== undefined
+          ? { gettingAroundText: sanitizedGettingAroundText }
+          : {}),
+        ...(sanitizedScenicViews !== undefined
+          ? { scenicViews: sanitizedScenicViews as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(sanitizedHouseRules !== undefined
+          ? { houseRules: sanitizedHouseRules as unknown as Prisma.InputJsonValue }
           : {}),
         ...(requiresReapproval
           ? { status: 'PENDING_REVIEW', moderationTier: 2 }

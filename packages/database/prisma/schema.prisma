@@ -148,6 +148,29 @@ model HostApplication {
   discounts            Json?             // { topRatedPercent, newListingPercent, weeklyPercent, lastMinutePercent }
   safetyDisclosures    Json?             @map("safety_disclosures") // { hasExteriorCameras, hasNoiseMonitors, hasWeaponsOnProperty }
 
+  // Availability Settings
+  minNights            Int               @default(1) @map("min_nights")
+  maxNights            Int               @default(365) @map("max_nights")
+  allowLongerStays     Boolean           @default(false) @map("allow_longer_stays")
+  advanceNotice        String            @default("SAME_DAY") @map("advance_notice") @db.VarChar(20)
+  allowSameDayRequests Boolean           @default(false) @map("allow_same_day_requests")
+  sameDayCutoffTime    String            @default("12:00 am") @map("same_day_cutoff_time") @db.VarChar(20)
+  customMinNightsByDay Json?             @map("custom_min_nights_by_day")
+
+  // Extended Listing Description Sections
+  propertyDetailsText  String?           @map("property_details_text") @db.Text
+  guestAccessText      String?           @map("guest_access_text") @db.Text
+  guestInteractionText String?           @map("guest_interaction_text") @db.Text
+  otherDetailsText     String?           @map("other_details_text") @db.Text
+  accessibilityFeatures Json?            @map("accessibility_features")
+
+  // Extended Location Editor Fields
+  publicAddressParts       Json?             @map("public_address_parts")
+  neighbourhoodDescription String?           @map("neighbourhood_description") @db.Text
+  gettingAroundText        String?           @map("getting_around_text") @db.Text
+  scenicViews              Json?             @map("scenic_views")
+  houseRules               Json?             @map("house_rules")
+
   // Regulatory & Residential Details (Phase 02.3 - Private Data)
   residentialAddress   Json?             @map("residential_address") // { country, flatHouse, streetAddress, landmark, locality, city, state, pinCode }
   isBusinessEntity     Boolean           @default(false) @map("is_business_entity")

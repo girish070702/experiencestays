@@ -135,6 +135,78 @@ export class ModerationService {
     return enriched;
   }
 
+  public static readonly SECURITY_BLOCK_REASON =
+    'Listing removed due to account/IP security block';
+
+  async blockUserListingsForSecurity(userIds: string[]): Promise<void> {
+    if (userIds.length === 0) return;
+    const now = new Date();
+    await this.prisma.hostApplication.updateMany({
+      where: { userId: { in: userIds }, status: 'APPROVED' },
+      data: {
+        status: 'REJECTED',
+        preBlockStatus: 'APPROVED',
+        rejectionReason: ModerationService.SECURITY_BLOCK_REASON,
+        reviewedAt: now,
+      },
+    });
+    await this.prisma.hostApplication.updateMany({
+      where: { userId: { in: userIds }, status: 'PENDING_REVIEW' },
+      data: {
+        status: 'REJECTED',
+        preBlockStatus: 'PENDING_REVIEW',
+        rejectionReason: ModerationService.SECURITY_BLOCK_REASON,
+        reviewedAt: now,
+      },
+    });
+  }
+
+  async restoreUserListingsFromSecurity(userIds: string[]): Promise<void> {
+    if (userIds.length === 0) return;
+    await this.prisma.hostApplication.updateMany({
+      where: {
+        userId: { in: userIds },
+        status: 'REJECTED',
+        rejectionReason: ModerationService.SECURITY_BLOCK_REASON,
+        OR: [
+          { preBlockStatus: 'APPROVED' },
+          { preBlockStatus: null, reviewedBy: { not: null } },
+        ],
+      },
+      data: {
+        status: 'APPROVED',
+        preBlockStatus: null,
+        rejectionReason: null,
+      },
+    });
+    await this.prisma.hostApplication.updateMany({
+      where: {
+        userId: { in: userIds },
+        status: 'REJECTED',
+        rejectionReason: ModerationService.SECURITY_BLOCK_REASON,
+        OR: [
+          { preBlockStatus: 'PENDING_REVIEW' },
+          { preBlockStatus: null, reviewedBy: null },
+        ],
+      },
+      data: {
+        status: 'PENDING_REVIEW',
+        preBlockStatus: null,
+        rejectionReason: null,
+      },
+    });
+    await this.prisma.hostFraudStrike?.updateMany({
+      where: { userId: { in: userIds }, OR: [{ isBanned: true }, { strikeCount: { gt: 0 } }] },
+      data: {
+        strikeCount: 0,
+        isBanned: false,
+        lastWarningType: null,
+        bannedAt: null,
+        banReason: null,
+      },
+    });
+  }
+
   async unblockIp(id: string, adminUserId: string, password: string) {
     if (!password?.trim() || !adminUserId) {
       throw new UnauthorizedException('Admin password is required.');
@@ -161,38 +233,7 @@ export class ModerationService {
         where: { id: { in: userIds }, status: 'SUSPENDED' },
         data: { status: 'ACTIVE' },
       });
-      await this.prisma.hostApplication.updateMany({
-        where: {
-          userId: { in: userIds },
-          status: 'REJECTED',
-          rejectionReason: 'Listing removed due to account/IP security block',
-          OR: [
-            { preBlockStatus: 'APPROVED' },
-            { preBlockStatus: null, reviewedBy: { not: null } },
-          ],
-        },
-        data: {
-          status: 'APPROVED',
-          preBlockStatus: null,
-          rejectionReason: null,
-        },
-      });
-      await this.prisma.hostApplication.updateMany({
-        where: {
-          userId: { in: userIds },
-          status: 'REJECTED',
-          rejectionReason: 'Listing removed due to account/IP security block',
-          OR: [
-            { preBlockStatus: 'PENDING_REVIEW' },
-            { preBlockStatus: null, reviewedBy: null },
-          ],
-        },
-        data: {
-          status: 'PENDING_REVIEW',
-          preBlockStatus: null,
-          rejectionReason: null,
-        },
-      });
+      await this.restoreUserListingsFromSecurity(userIds);
     }
 
     await this.prisma.blockedIp.delete({ where: { id } });

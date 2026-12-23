@@ -1,5 +1,65 @@
 import { getValidAccessToken, refreshAccessToken } from '@/lib/auth-session';
 import { showAppAlert } from '@/components/common/AppDialogProvider';
+import { HostDiscountsMap } from './discounts-editor.types';
+import { SleepingArrangementsMap } from './sleeping-arrangements.types';
+
+export interface HostListingData {
+  id: string;
+  title?: string;
+  propertyTitle?: string;
+  propertyType?: string;
+  placeType?: string;
+  category?: string;
+  stayCategory?: string;
+  bedrooms?: number;
+  bedroomCount?: number;
+  guestCapacity?: number;
+  beds?: number;
+  bedCount?: number;
+  bathrooms?: number;
+  bathroomCount?: number;
+  photos: string[];
+  photoTour?: Record<string, string[]>;
+  sleepingArrangements?: SleepingArrangementsMap;
+  basePricePaise?: number;
+  basePriceRupees?: number;
+  hasWeekendSurcharge?: boolean;
+  weekendSurchargeRate?: number;
+  discounts?: Partial<HostDiscountsMap> & Record<string, unknown>;
+  bookingType?: string;
+  preBookingMessage?: string | null;
+  minNights?: number;
+  maxNights?: number;
+  allowLongerStays?: boolean;
+  advanceNotice?: string;
+  allowSameDayRequests?: boolean;
+  sameDayCutoffTime?: string;
+  customMinNightsByDay?: Record<string, unknown>;
+  propertyDescription?: string;
+  propertyDetailsText?: string;
+  guestAccessText?: string;
+  guestInteractionText?: string;
+  otherDetailsText?: string;
+  amenityIds?: string[];
+  accessibilityFeatures?: string[];
+  formattedAddress?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  isPreciseLocation?: boolean;
+  publicAddressParts?: Record<string, unknown>;
+  neighbourhoodDescription?: string;
+  gettingAroundText?: string;
+  scenicViews?: string[];
+  houseRules?: Record<string, unknown>;
+  payload?: {
+    photoTour?: Record<string, string[]>;
+    capacity?: { bedrooms?: number; beds?: number; bathrooms?: number };
+    [key: string]: unknown;
+  };
+}
 
 export async function fetchEditorListingById<T extends { id: string }>(
   listingId: string,

@@ -1,5 +1,8 @@
 import {
   Injectable,
+  Inject,
+  Optional,
+  forwardRef,
   ConflictException,
   UnauthorizedException,
   ForbiddenException,
@@ -13,6 +16,7 @@ import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
+import { ModerationService } from '../moderation/moderation.service';
 import { PasswordService } from './password.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -41,6 +45,9 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService?: ConfigService,
     private readonly adminNotifications?: AdminNotificationsService,
+    @Optional()
+    @Inject(forwardRef(() => ModerationService))
+    private readonly moderationService?: ModerationService,
   ) {
     const secret =
       this.configService?.get<string>('JWT_ACCESS_SECRET') ||
@@ -623,6 +630,16 @@ export class AuthService {
       data: { status: status as any },
     });
 
+    if (status === 'SUSPENDED') {
+      await this.prisma.userSession?.updateMany({
+        where: { userId, isRevoked: false },
+        data: { isRevoked: true },
+      });
+      await this.moderationService?.blockUserListingsForSecurity([userId]);
+    } else if (status === 'ACTIVE') {
+      await this.moderationService?.restoreUserListingsFromSecurity([userId]);
+    }
+
     return {
       id: updated.id,
       email: updated.email,
@@ -1027,12 +1044,13 @@ export class AuthService {
       },
     });
 
-    // If appeal is approved, automatically unblock user to ACTIVE!
+    // If appeal is approved, automatically unblock user to ACTIVE and restore security-blocked listings!
     if (decision === 'APPROVED') {
       await this.prisma.user.update({
         where: { id: appeal.userId },
         data: { status: UserStatus.ACTIVE },
       });
+      await this.moderationService?.restoreUserListingsFromSecurity([appeal.userId]);
     }
 
     return {
