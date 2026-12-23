@@ -1,8 +1,10 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
@@ -10,6 +12,12 @@ import * as dns from 'dns/promises';
 import * as net from 'net';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
+import {
+  ALLOWED_MEDIA_FOLDERS,
+  MEDIA_STORAGE_PROVIDER,
+  MediaFolder,
+  MediaStorageProvider,
+} from '../media/media-storage.interface';
 import { analyzeImageBuffer, hammingDistanceHex } from './image-forensics.util';
 
 export interface EvaluationOutcome {
@@ -32,6 +40,9 @@ export class ModerationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly adminNotifications: AdminNotificationsService,
+    @Optional()
+    @Inject(MEDIA_STORAGE_PROVIDER)
+    private readonly storageProvider?: MediaStorageProvider,
   ) {}
 
   async isIpBlocked(ipAddress: string): Promise<boolean> {
@@ -633,8 +644,41 @@ export class ModerationService {
     }
   }
 
+  private extractLocalMediaPath(
+    rawUrl: string,
+  ): { folder: MediaFolder; filename: string } | null {
+    try {
+      const parsed = rawUrl.startsWith('/')
+        ? new URL(rawUrl, 'http://localhost')
+        : new URL(rawUrl);
+      const match = parsed.pathname.match(
+        /^\/api\/v1\/media\/public\/([^/]+)\/([^/]+)$/,
+      );
+      if (!match) return null;
+      const folder = match[1] as MediaFolder;
+      const filename = match[2];
+      if (!folder || !filename || !ALLOWED_MEDIA_FOLDERS.includes(folder)) {
+        return null;
+      }
+      return { folder, filename };
+    } catch {
+      return null;
+    }
+  }
+
   private async fetchImageBuffer(url: string): Promise<Buffer | null> {
     try {
+      const localMedia = this.extractLocalMediaPath(url);
+      if (localMedia && this.storageProvider?.readPublicImage) {
+        const stored = await this.storageProvider.readPublicImage(
+          localMedia.folder,
+          localMedia.filename,
+        );
+        if (stored) {
+          return stored.buffer;
+        }
+      }
+
       const safeUrl = await this.validatePublicImageUrl(url);
       if (!safeUrl) return null;
       const res = await fetch(safeUrl.toString(), {

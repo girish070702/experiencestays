@@ -533,25 +533,26 @@ export default function HostListingsPage() {
       <PhoneConfirmationModal
         isOpen={isPhoneModalOpen}
         onClose={() => setIsPhoneModalOpen(false)}
-        onSuccess={async (phone) => {
-          setIsPhoneConfirmed(true);
-          try {
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-            const token = await getValidAccessToken({ allowRefreshWithoutHint: true });
-            if (token) {
-              await fetch(`${apiUrl}/users/profile/verify-phone`, {
-                method: 'PUT',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${token}`,
-                },
-                credentials: 'include',
-                body: JSON.stringify({ phone }),
-              });
-            }
-          } catch {
-            // Ignore network error; local state updated
+        onSuccess={async (phone, otp) => {
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+          const token = await getValidAccessToken({ allowRefreshWithoutHint: true });
+          if (!token) {
+            throw new Error('Please sign in again to verify your phone number.');
           }
+          const res = await fetch(`${apiUrl}/users/profile/verify-phone`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            credentials: 'include',
+            body: JSON.stringify({ phone, otp }),
+          });
+          if (!res.ok) {
+            const json = await res.json().catch(() => null);
+            throw new Error(json?.message || 'Invalid or expired verification code.');
+          }
+          setIsPhoneConfirmed(true);
           try {
             const userKey = currentUser?.id || currentUser?.email || currentUser?.phone;
             const phoneKey = userKey

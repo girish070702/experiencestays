@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, sharedStyles } from '../../theme/tokens';
-import { requestHostPhoneOtp, verifyHostPhoneOtp } from '../../services/host-api';
+import { requestHostPhoneOtp } from '../../services/host-api';
 
 const COUNTRIES = [
   { name: 'India', dialCode: '+91' },
@@ -28,7 +28,7 @@ interface StepsToPublishModalProps {
   listingTitle: string;
   isPhoneConfirmed: boolean;
   isIdentityVerified: boolean;
-  onConfirmPhoneSuccess: (fullPhone: string) => Promise<void> | void;
+  onConfirmPhoneSuccess: (fullPhone: string, otp: string) => Promise<void> | void;
   onStartIdentityVerification: () => void;
 }
 
@@ -86,8 +86,7 @@ export function StepsToPublishModal({
     setIsVerifying(true);
     setOtpError('');
     try {
-      await verifyHostPhoneOtp(fullPhone, trimmedOtp);
-      await onConfirmPhoneSuccess(`${selectedCountry.dialCode} ${phoneNumber.trim()}`);
+      await onConfirmPhoneSuccess(`${selectedCountry.dialCode} ${phoneNumber.trim()}`, trimmedOtp);
       setStep('steps');
       setOtp('');
       onClose();

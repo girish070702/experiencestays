@@ -1,46 +1,17 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
-import { MapPin, ArrowUpRight, BedDouble, Users } from 'lucide-react';
-import {
-  PublicExploreListing,
-  PublicListingDetailModal,
-} from '../explore/PublicListingDetailModal';
+import { MapPin, ArrowUpRight, BedDouble, Users, Sparkles } from 'lucide-react';
+import { PublicExploreListing } from '../explore/PublicListingDetailModal';
 import { Reveal } from './Reveal';
 
 const CATEGORIES = ['All', 'Villa', 'House', 'Apartment', 'Cabin', 'Hotel', 'Farm'];
-
-const CURATED_COLLECTIONS = [
-  {
-    title: 'Private Pool Villas',
-    subtitle: 'Sunlit decks, infinity pools & private gardens',
-    image: '/images/portfolio-pool-villa.jpg',
-    href: '/short-term-stays',
-    tint: 'bg-[#FFF5F6]',
-  },
-  {
-    title: 'Heritage Havelis',
-    subtitle: 'Carved sandstone courtyards & timeless hospitality',
-    image: '/images/portfolio-heritage-arch.jpg',
-    href: '/portfolio',
-    tint: 'bg-[#FDF4EC]',
-  },
-  {
-    title: 'Boutique Suites & Dining',
-    subtitle: 'Warm interiors & curated morning experiences',
-    image: '/images/portfolio-courtyard-dining.jpg',
-    href: '/portfolio',
-    tint: 'bg-[#F3F8F4]',
-  },
-];
 
 export const PropertyPortfolioSection: React.FC = () => {
   const [listings, setListings] = useState<PublicExploreListing[]>([]);
   const [category, setCategory] = useState('All');
   const [loading, setLoading] = useState(true);
-  const [activeListing, setActiveListing] = useState<PublicExploreListing | null>(null);
 
   const loadPortfolio = useCallback(async (selectedCategory: string) => {
     setLoading(true);
@@ -128,12 +99,14 @@ export const PropertyPortfolioSection: React.FC = () => {
                 listing.photos?.find((p) => p.isCover)?.url ||
                 listing.photos?.[0]?.url ||
                 '/images/portfolio-hero.jpg';
+              const priceRupees = Math.round(
+                listing.basePriceRupees || (listing.basePricePaise || 0) / 100,
+              );
               return (
-                <button
+                <Link
                   key={listing.id}
-                  type="button"
-                  onClick={() => setActiveListing(listing)}
-                  className="group text-left rounded-3xl border border-[#E6DEC8] bg-white overflow-hidden hover:shadow-xl transition-all duration-300"
+                  href={`/rooms/${listing.id}`}
+                  className="group text-left rounded-3xl border border-[#E6DEC8] bg-white overflow-hidden hover:shadow-xl transition-all duration-300 block"
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-neutral-100">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -152,7 +125,7 @@ export const PropertyPortfolioSection: React.FC = () => {
                         {listing.propertyTitle}
                       </h3>
                       <span className="text-sm font-bold text-[#1A1A1A] shrink-0">
-                        &#8377;{listing.basePriceRupees?.toLocaleString('en-IN')}
+                        &#8377;{priceRupees.toLocaleString('en-IN')}
                         <span className="text-xs font-normal text-[#717171]">/night</span>
                       </span>
                     </div>
@@ -173,43 +146,22 @@ export const PropertyPortfolioSection: React.FC = () => {
                       </span>
                     </div>
                   </div>
-                </button>
+                </Link>
               );
             })}
           </div>
         ) : (
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-7">
-            {CURATED_COLLECTIONS.map((col) => (
-              <Link
-                key={col.title}
-                href={col.href}
-                className={`group rounded-3xl overflow-hidden border border-[#E6DEC8] ${col.tint} hover:shadow-xl transition-all duration-300`}
-              >
-                <div className="relative aspect-[4/3] w-full overflow-hidden">
-                  <Image
-                    src={col.image}
-                    alt={col.title}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-6">
-                  <h3 className="text-lg font-bold text-[#1A1A1A] group-hover:text-[#FF385C] transition-colors">
-                    {col.title}
-                  </h3>
-                  <p className="mt-1 text-sm text-[#5E5E5E]">{col.subtitle}</p>
-                </div>
-              </Link>
-            ))}
+          <div className="mt-10 rounded-3xl border border-[#E6DEC8] bg-white p-10 text-center">
+            <Sparkles className="w-8 h-8 text-[#A94708] mx-auto" />
+            <h3 className="mt-3 text-lg font-bold text-[#1A1A1A]">
+              No approved stays found
+            </h3>
+            <p className="mt-1 text-sm text-[#5E5E5E]">
+              Approved properties from hosts will appear here immediately after admin approval.
+            </p>
           </div>
         )}
       </div>
-
-      <PublicListingDetailModal
-        listing={activeListing}
-        onClose={() => setActiveListing(null)}
-      />
     </section>
   );
 };

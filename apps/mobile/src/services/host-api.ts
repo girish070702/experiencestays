@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { API_BASE_URL } from '../config/api';
+import { API_BASE_URL, getWebBaseUrl } from '../config/api';
 import { getAccessToken } from './token-storage';
 
 export interface MobileCreatedListing {
@@ -144,10 +144,158 @@ export interface RemoteHostListing {
   weekendSurchargeRate?: number;
   discounts?: Record<string, number>;
   safetyDisclosures?: Record<string, boolean>;
+  preBookingMessage?: string | null;
+  photoTour?: Record<string, string[]> | null;
+  sleepingArrangements?: Record<string, any> | null;
   status: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | string;
   rejectionReason?: string | null;
   reviewedAt?: string | null;
   createdAt: string;
+}
+
+export function resolveMobileMediaUrl(rawUrl?: string | null): string | undefined {
+  if (!rawUrl || !rawUrl.trim()) return undefined;
+  const trimmed = rawUrl.trim();
+  const apiOrigin = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+  const webOrigin = getWebBaseUrl().replace(/\/+$/, '');
+
+  if (/^https?:\/\/(localhost|127\.0\.0\.1):3000(\/|$)/i.test(trimmed)) {
+    return trimmed.replace(/^https?:\/\/(localhost|127\.0\.0\.1):3000/i, webOrigin);
+  }
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(trimmed)) {
+    return trimmed.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, apiOrigin);
+  }
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/images/')) {
+    return `${webOrigin}${trimmed}`;
+  }
+  return trimmed.startsWith('/') ? `${apiOrigin}${trimmed}` : `${apiOrigin}/${trimmed}`;
+}
+
+export interface MobileHostEditorPayload {
+  title?: string;
+  category?: string;
+  placeType?: string;
+  photos?: Array<{ url: string; isCover?: boolean; orderIndex?: number }> | string[];
+  photoTour?: Record<string, string[]>;
+  sleepingArrangements?: Record<string, any>;
+  basePricePaise?: number;
+  hasWeekendSurcharge?: boolean;
+  weekendSurchargeRate?: number;
+  bookingType?: string;
+  preBookingMessage?: string;
+  discounts?: Record<string, number>;
+}
+
+export async function uploadMobileMediaImages(
+  assets: Array<{ uri: string; fileName?: string | null; mimeType?: string | null }>,
+): Promise<string[]> {
+  if (!assets.length) return [];
+  const token = await getAccessToken();
+  if (!token) {
+    throw new Error('Please sign in to upload photos.');
+  }
+  const formData = new FormData();
+  for (let i = 0; i < assets.length; i += 1) {
+    const asset = assets[i];
+    const rawMime = (asset.mimeType || '').toLowerCase();
+    const isPng = rawMime === 'image/png' || asset.uri.toLowerCase().endsWith('.png');
+    const isWebp = rawMime === 'image/webp' || asset.uri.toLowerCase().endsWith('.webp');
+    const type = isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg';
+    const ext = isPng ? 'png' : isWebp ? 'webp' : 'jpg';
+    const rawName = (asset.fileName || '').trim();
+    const name = /\.(jpe?g|png|webp)$/i.test(rawName)
+      ? rawName
+      : `photo-${Date.now()}-${i}.${ext}`;
+    if (Platform.OS === 'web') {
+      const resp = await fetch(asset.uri);
+      const blob = await resp.blob();
+      formData.append('files', new File([blob], name, { type: blob.type || type }));
+    } else {
+      formData.append('files', { uri: asset.uri, name, type } as any);
+    }
+  }
+  const uploadUrl = `${API_BASE_URL}/media/upload?folder=listings`;
+
+  if (Platform.OS === 'web') {
+    const res = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: {
+        'x-client-type': 'mobile',
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json?.success || !Array.isArray(json?.data?.items)) {
+      const msg = Array.isArray(json?.message) ? json.message[0] : json?.message;
+      throw new Error(msg || 'Failed to upload photos.');
+    }
+    return json.data.items.map((item: { url?: string }) => item.url).filter(Boolean) as string[];
+  }
+
+  // Native React Native (Android/iOS): use XMLHttpRequest for { uri, name, type } FormData parts
+  const json = await new Promise<any>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', uploadUrl);
+    xhr.setRequestHeader('x-client-type', 'mobile');
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.onload = () => {
+      try {
+        const parsed = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status >= 200 && xhr.status < 300 && parsed?.success && Array.isArray(parsed?.data?.items)) {
+          resolve(parsed);
+        } else {
+          const msg = Array.isArray(parsed?.message) ? parsed.message[0] : parsed?.message;
+          reject(new Error(msg || `Upload failed (${xhr.status})`));
+        }
+      } catch {
+        reject(new Error(`Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Network error while uploading photos.'));
+    xhr.send(formData);
+  });
+
+  return json.data.items.map((item: { url?: string }) => item.url).filter(Boolean) as string[];
+}
+
+export async function fetchMobilePlatformControls(): Promise<{ instantBookEnabled: boolean }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/host-applications/platform-controls`, {
+      headers: { 'x-client-type': 'mobile' },
+    });
+    if (!res.ok) return { instantBookEnabled: true };
+    const json = await res.json().catch(() => null);
+    return { instantBookEnabled: json?.data?.instantBookEnabled !== false };
+  } catch {
+    return { instantBookEnabled: true };
+  }
+}
+
+export async function updateMobileHostListingEditor(
+  listingId: string,
+  payload: MobileHostEditorPayload,
+): Promise<RemoteHostListing> {
+  const token = await getAccessToken();
+  if (!token) {
+    throw new Error('Please sign in to save listing changes.');
+  }
+  const res = await fetch(`${API_BASE_URL}/host-applications/${encodeURIComponent(listingId)}/editor`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-client-type': 'mobile',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = Array.isArray(json?.message) ? json.message[0] : json?.message;
+    throw new Error(msg || 'Failed to update listing.');
+  }
+  return (json?.data || {}) as RemoteHostListing;
 }
 
 export async function fetchMyMobileListings(): Promise<RemoteHostListing[]> {
@@ -208,17 +356,24 @@ export async function verifyHostPhoneOtp(phone: string, otp: string): Promise<vo
   }
 }
 
-export async function verifyHostPhoneOnBackend(phone: string): Promise<void> {
+export async function verifyHostPhoneOnBackend(phone: string, otp: string): Promise<void> {
   const token = await getAccessToken();
-  if (!token) return;
-  await fetch(`${API_BASE_URL}/users/profile/verify-phone`, {
+  if (!token) {
+    throw new Error('Authentication required to verify phone number.');
+  }
+  const cleanPhone = phone.replace(/[\s()-]/g, '').trim();
+  const res = await fetch(`${API_BASE_URL}/users/profile/verify-phone`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ phone }),
+    body: JSON.stringify({ phone: cleanPhone, otp: otp.trim() }),
   });
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    throw new Error(json?.message || 'Invalid or expired verification code.');
+  }
 }
 
 export interface SubmitIdentityVerificationDto {

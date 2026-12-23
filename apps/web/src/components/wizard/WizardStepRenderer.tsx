@@ -254,6 +254,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
   const [isWeekendModalOpen, setIsWeekendModalOpen] = useState<boolean>(false);
   const [isVideoReady, setIsVideoReady] = useState<boolean>(false);
 
+  const handleVideoLoadedData = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    setIsVideoReady(true);
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      e.currentTarget.pause();
+    }
+  };
+
   useEffect(() => {
     setIsVideoReady(false);
     const timer = setTimeout(() => setIsVideoReady(true), 2500);
@@ -306,12 +313,7 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               autoPlay={false}
               muted
               playsInline
-              onLoadedData={(e) => {
-                setIsVideoReady(true);
-                if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                  e.currentTarget.pause();
-                }
-              }}
+              onLoadedData={handleVideoLoadedData}
               onCanPlay={() => setIsVideoReady(true)}
               className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${isVideoReady ? 'opacity-100' : 'opacity-0'
                 }`}
@@ -794,10 +796,10 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
             <video
               ref={videoRef2}
               src="/animations/step-2-animation.mp4"
-              autoPlay
+              autoPlay={false}
               muted
               playsInline
-              onLoadedData={() => setIsVideoReady(true)}
+              onLoadedData={handleVideoLoadedData}
               onCanPlay={() => setIsVideoReady(true)}
               className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${isVideoReady ? 'opacity-100' : 'opacity-0'
                 }`}
@@ -1056,10 +1058,10 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
             <video
               ref={videoRef3}
               src="/animations/step-3-animation.mp4"
-              autoPlay
+              autoPlay={false}
               muted
               playsInline
-              onLoadedData={() => setIsVideoReady(true)}
+              onLoadedData={handleVideoLoadedData}
               onCanPlay={() => setIsVideoReady(true)}
               className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${isVideoReady ? 'opacity-100' : 'opacity-0'
                 }`}

@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { fetchPublicExploreListings, RemoteHostListing } from '../services/host-api';
+import { fetchPublicExploreListings, RemoteHostListing, resolveMobileMediaUrl } from '../services/host-api';
 import { ExperienceStaysLoader } from '../components/ExperienceStaysLoader';
 import { MobileListingDetailModal } from '../components/explore/MobileListingDetailModal';
 import { COLORS } from '../theme/tokens';
@@ -155,7 +155,9 @@ export const ExploreScreen: React.FC = () => {
             </View>
           ) : (
             listings.map((item) => {
-              const cover = item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url;
+              const cover = resolveMobileMediaUrl(
+                item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url,
+              );
               const priceRupees = Math.round(item.basePriceRupees || (item.basePricePaise || 0) / 100);
               return (
                 <TouchableOpacity

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ProfileService } from './profile.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { VerifyPhoneDto } from './dto/verify-phone.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '@experiencestays/types';
@@ -51,9 +52,9 @@ export class ProfileController {
   @HttpCode(HttpStatus.OK)
   async verifyMyPhone(
     @CurrentUser() user: AuthenticatedUser,
-    @Body('phone') phone?: string,
+    @Body() dto: VerifyPhoneDto,
   ) {
-    const data = await this.profileService.verifyMyPhone(user.id, typeof phone === 'string' ? phone : '');
+    const data = await this.profileService.verifyMyPhone(user.id, dto.phone, dto.otp);
     return {
       success: true,
       statusCode: HttpStatus.OK,

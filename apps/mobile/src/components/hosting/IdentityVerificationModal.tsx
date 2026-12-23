@@ -181,7 +181,12 @@ export function IdentityVerificationModal({
             <Text style={{ fontSize: 15, fontWeight: '700', color: COLORS.textPrimary }}>
               Verify your identity
             </Text>
-            <TouchableOpacity onPress={handleClose} style={{ padding: 6 }}>
+            <TouchableOpacity
+              onPress={handleClose}
+              style={{ padding: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            >
               <Ionicons name="close" size={20} color={COLORS.textPrimary} />
             </TouchableOpacity>
           </View>

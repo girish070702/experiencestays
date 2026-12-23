@@ -2,6 +2,7 @@ import {
   IsString,
   IsNotEmpty,
   IsOptional,
+  Matches,
   IsEmail,
   IsArray,
   ArrayMinSize,
@@ -85,11 +86,13 @@ export class SubmitHostApplicationDto {
   @IsOptional()
   highlights?: string[];
 
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  @Matches(/\S/, { each: true, message: 'Each SEO keyword must be non-empty' })
   @ArrayMinSize(1)
   @ArrayMaxSize(10)
-  seoKeywords!: string[];
+  seoKeywords?: string[];
 
   @IsString()
   @IsNotEmpty()
@@ -203,6 +206,11 @@ export class SubmitHostApplicationDto {
   @IsString()
   @IsOptional()
   applicantPhone?: string;
+
+  @IsString()
+  @IsOptional()
+  @Matches(/^\d{10}$/, { message: 'Alternate phone must be 10 digits' })
+  alternatePhone?: string;
 
   @IsString()
   @IsOptional()

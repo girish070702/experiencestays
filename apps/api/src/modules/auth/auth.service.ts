@@ -325,6 +325,18 @@ export class AuthService {
   }
 
   /**
+   * Verifies and consumes an issued OTP for an identifier without creating a login session.
+   */
+  consumeOtpForIdentifier(identifier: string, code: string): void {
+    const key = identifier.replace(/[\s()-]/g, '').trim().toLowerCase();
+    const stored = this.otpStore.get(key);
+    if (!stored || stored.code !== code.trim() || stored.expiresAt <= Date.now()) {
+      throw new UnauthorizedException('Invalid or expired verification code. Please try again.');
+    }
+    this.otpStore.delete(key);
+  }
+
+  /**
    * Phase 02.4: Verifies confirmation code. If user exists, completes login.
    */
   async verifyOtp(
@@ -710,23 +722,40 @@ export class AuthService {
     }
 
     // Legacy fallback for tokens issued prior to sessionId-prefixed format
-    const sessions = await this.prisma.userSession.findMany({
-      where: {
-        expiresAt: { gt: now },
-        ...(options.onlyActive ? { isRevoked: false } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 25,
-      ...(userInclude ? { include: userInclude } : {}),
-    });
+    const batchSize = 50;
+    let cursorId: string | undefined;
+    while (true) {
+      const sessions = await this.prisma.userSession.findMany({
+        where: {
+          expiresAt: { gt: now },
+          ...(options.onlyActive ? { isRevoked: false } : {}),
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: batchSize,
+        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+        ...(userInclude ? { include: userInclude } : {}),
+      });
 
-    for (const session of sessions) {
-      const isMatch = await this.passwordService.verify(session.refreshTokenHash, rawRefreshToken);
-      if (isMatch) {
-        return session;
+      if (sessions.length === 0) {
+        return null;
       }
+
+      for (const session of sessions) {
+        const isMatch = await this.passwordService.verify(session.refreshTokenHash, rawRefreshToken);
+        if (isMatch) {
+          return session;
+        }
+      }
+
+      if (sessions.length < batchSize) {
+        return null;
+      }
+      const nextCursorId = sessions[sessions.length - 1]?.id;
+      if (!nextCursorId) {
+        return null;
+      }
+      cursorId = nextCursorId;
     }
-    return null;
   }
 
   private async generateSessionAndTokens(

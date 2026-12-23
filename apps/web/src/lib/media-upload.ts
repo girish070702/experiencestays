@@ -12,6 +12,16 @@ export interface UploadedMediaItem {
   provider: 'local' | 's3';
 }
 
+export class PartialMediaUploadError extends Error {
+  readonly uploadedItems: UploadedMediaItem[];
+
+  constructor(message: string, uploadedItems: UploadedMediaItem[]) {
+    super(message);
+    this.name = 'PartialMediaUploadError';
+    this.uploadedItems = uploadedItems;
+  }
+}
+
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
 
@@ -63,7 +73,18 @@ export async function uploadMediaImages(
 
   for (let i = 0; i < files.length; i += MAX_FILES_PER_REQUEST) {
     const chunk = files.slice(i, i + MAX_FILES_PER_REQUEST);
-    let res = await sendUploadRequest(apiUrl, folder, chunk, token);
+    let res: Response;
+    try {
+      res = await sendUploadRequest(apiUrl, folder, chunk, token);
+    } catch {
+      if (uploadedItems.length > 0) {
+        throw new PartialMediaUploadError(
+          `${uploadedItems.length} photo(s) uploaded, but remaining photos failed to upload. Please retry only the remaining ones.`,
+          uploadedItems,
+        );
+      }
+      throw new Error('Failed to upload images. Please try again.');
+    }
 
     if (res.status === 401) {
       const freshToken = await refreshAccessToken({ force: true });
@@ -77,7 +98,14 @@ export async function uploadMediaImages(
 
     const payload = await res.json().catch(() => null);
     if (!res.ok || !payload?.success || !Array.isArray(payload?.data?.items)) {
-      throw new Error(payload?.message || 'Failed to upload images. Please try again.');
+      const msg = payload?.message || 'Failed to upload images. Please try again.';
+      if (uploadedItems.length > 0) {
+        throw new PartialMediaUploadError(
+          `${uploadedItems.length} photo(s) uploaded, but remaining photos failed: ${msg}`,
+          uploadedItems,
+        );
+      }
+      throw new Error(msg);
     }
 
     uploadedItems.push(...(payload.data.items as UploadedMediaItem[]));

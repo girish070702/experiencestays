@@ -16,11 +16,13 @@ import {
   MobileCreatedListing,
   MobileHostVerification,
   RemoteHostListing,
+  resolveMobileMediaUrl,
   saveHostVerification,
   verifyHostPhoneOnBackend,
   submitHostIdentityVerification,
 } from '../services/host-api';
 import { ExperienceStaysLoader } from '../components/ExperienceStaysLoader';
+import { HostListingEditorModal } from '../components/hosting/HostListingEditorModal';
 import { StepsToPublishModal } from '../components/hosting/StepsToPublishModal';
 import {
   IdentityVerificationModal,
@@ -51,6 +53,8 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
   const [showPhoneModal, setShowPhoneModal] = useState(false);
   const [phoneInput, setPhoneInput] = useState(user.phone || '');
   const [showIdentityModal, setShowIdentityModal] = useState(false);
+  const [selectedListing, setSelectedListing] = useState<RemoteHostListing | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [idNumber, setIdNumber] = useState('');
 
   const loadData = useCallback(async () => {
@@ -67,9 +71,10 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
     loadData();
   }, [loadData]);
 
-  const handleConfirmPhone = async (fullPhone: string) => {
+  const handleConfirmPhone = async (fullPhone: string, otp: string) => {
     const clean = fullPhone.replace(/[^0-9+ ]/g, '').trim();
     if (clean.length < 6) return;
+    await verifyHostPhoneOnBackend(clean, otp);
     const next: MobileHostVerification = {
       ...verification,
       phoneConfirmed: true,
@@ -77,7 +82,6 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
     };
     setVerification(next);
     await saveHostVerification(userKey, next);
-    await verifyHostPhoneOnBackend(clean);
     setShowPhoneModal(false);
   };
 
@@ -252,7 +256,8 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
               basePrice: Math.round(item.basePriceRupees || (item.basePricePaise || 0) / 100),
               status: item.status,
               rejectionReason: item.rejectionReason,
-              coverUrl: item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url,
+              coverUrl: resolveMobileMediaUrl(item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url),
+              rawItem: item as RemoteHostListing | null,
             }))
           : [
               {
@@ -264,6 +269,7 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
                 status: listing.status || 'PENDING_REVIEW',
                 rejectionReason: null as string | null,
                 coverUrl: undefined as string | undefined,
+                rawItem: null as RemoteHostListing | null,
               },
             ]
         ).map((card) => {
@@ -272,8 +278,17 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
           const badgeDot = isApproved ? '#10B981' : isRejected ? '#E11D48' : '#F59E0B';
           const badgeLabel = isApproved ? 'Approved • Live' : isRejected ? 'Rejected' : 'Pending review';
           return (
-            <View
+            <TouchableOpacity
               key={card.id}
+              activeOpacity={0.88}
+              disabled={!card.rawItem}
+              onPress={() => {
+                if (card.rawItem) {
+                  setSelectedListing(card.rawItem);
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${card.title}`}
               style={{
                 borderRadius: 24,
                 borderWidth: 1,
@@ -284,8 +299,15 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
               }}
             >
               <View style={{ height: 190, backgroundColor: '#FAFAFA', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                {card.coverUrl ? (
-                  <Image source={{ uri: card.coverUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                {card.coverUrl && !failedImages[card.id] ? (
+                  <Image
+                    source={{ uri: card.coverUrl }}
+                    style={{ width: '100%', height: '100%' }}
+                    resizeMode="cover"
+                    onError={() =>
+                      setFailedImages((prev) => ({ ...prev, [card.id]: true }))
+                    }
+                  />
                 ) : (
                   <Ionicons name="home-outline" size={56} color="#B84B12" />
                 )}
@@ -323,7 +345,7 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
                   </View>
                 )}
               </View>
-            </View>
+            </TouchableOpacity>
           );
         })}
       </ScrollView>
@@ -344,6 +366,17 @@ export const HostListingsScreen: React.FC<HostListingsScreenProps> = ({
         visible={showIdentityModal}
         onClose={() => setShowIdentityModal(false)}
         onSuccess={handleVerifyIdentity}
+      />
+
+      {/* Listing Editor Modal */}
+      <HostListingEditorModal
+        visible={Boolean(selectedListing)}
+        listing={selectedListing}
+        onClose={() => setSelectedListing(null)}
+        onSaved={() => {
+          setSelectedListing(null);
+          void loadData();
+        }}
       />
     </View>
   );
