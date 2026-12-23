@@ -22,6 +22,10 @@ import {
   ScenicViewKey,
 } from './location-editor.dto';
 import { HouseRulesPayload, IsValidHouseRules } from './house-rules-editor.dto';
+import {
+  IsValidSafetyDisclosures,
+  SafetyDisclosuresPayload,
+} from './guest-safety-editor.dto';
 
 export const ALLOWED_BED_KEYS = [
   'single',
@@ -115,6 +119,12 @@ export const ALLOWED_ACCESSIBILITY_FEATURES = [
 ] as const;
 
 export type AccessibilityFeatureKey = (typeof ALLOWED_ACCESSIBILITY_FEATURES)[number];
+
+export const ALLOWED_SHORT_TERM_POLICIES = ['FLEXIBLE', 'MODERATE', 'LIMITED', 'FIRM'] as const;
+export type ShortTermPolicyValue = (typeof ALLOWED_SHORT_TERM_POLICIES)[number];
+
+export const ALLOWED_LONG_TERM_POLICIES = ['FIRM_LONG_TERM', 'STRICT_LONG_TERM'] as const;
+export type LongTermPolicyValue = (typeof ALLOWED_LONG_TERM_POLICIES)[number];
 
 function IsValidCustomMinNightsByDay(options?: ValidationOptions) {
   return function (object: object, propertyName: string) {
@@ -468,4 +478,27 @@ export class UpdateHostEditorDto {
   @IsObject()
   @IsValidHouseRules()
   houseRules?: HouseRulesPayload;
+
+  @IsOptional()
+  @IsObject()
+  @IsValidSafetyDisclosures()
+  safetyDisclosures?: SafetyDisclosuresPayload;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(ALLOWED_SHORT_TERM_POLICIES, {
+    message: 'Short-term cancellation policy must be FLEXIBLE, MODERATE, LIMITED, or FIRM.',
+  })
+  shortTermCancellationPolicy?: ShortTermPolicyValue;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(ALLOWED_LONG_TERM_POLICIES, {
+    message: 'Long-term cancellation policy must be FIRM_LONG_TERM or STRICT_LONG_TERM.',
+  })
+  longTermCancellationPolicy?: LongTermPolicyValue;
+
+  @IsOptional()
+  @IsBoolean()
+  nonRefundableOption?: boolean;
 }

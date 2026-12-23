@@ -171,6 +171,11 @@ model HostApplication {
   scenicViews              Json?             @map("scenic_views")
   houseRules               Json?             @map("house_rules")
 
+  // Cancellation Policy
+  shortTermCancellationPolicy String         @default("MODERATE") @map("short_term_cancellation_policy") @db.VarChar(30)
+  longTermCancellationPolicy  String         @default("FIRM_LONG_TERM") @map("long_term_cancellation_policy") @db.VarChar(30)
+  nonRefundableOption         Boolean        @default(false) @map("non_refundable_option")
+
   // Regulatory & Residential Details (Phase 02.3 - Private Data)
   residentialAddress   Json?             @map("residential_address") // { country, flatHouse, streetAddress, landmark, locality, city, state, pinCode }
   isBusinessEntity     Boolean           @default(false) @map("is_business_entity")

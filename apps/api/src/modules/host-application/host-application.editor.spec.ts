@@ -85,6 +85,10 @@ async function runTests() {
             args.data.gettingAroundText !== undefined ? args.data.gettingAroundText : null,
           scenicViews: args.data.scenicViews ?? [],
           houseRules: args.data.houseRules ?? {},
+          safetyDisclosures: args.data.safetyDisclosures ?? {},
+          shortTermCancellationPolicy: args.data.shortTermCancellationPolicy ?? 'MODERATE',
+          longTermCancellationPolicy: args.data.longTermCancellationPolicy ?? 'FIRM_LONG_TERM',
+          nonRefundableOption: args.data.nonRefundableOption ?? false,
         };
       },
     },
@@ -379,7 +383,48 @@ async function runTests() {
   const hrErrors = await validate(badHrDto);
   assert.equal(hrErrors.length, 1);
 
-  console.log('host-application.editor.spec.ts: ALL 18 TESTS PASSED');
+  // 19. Owner updates safetyDisclosures (XSS stripped) and DTO rejects unknown keys
+  const gsRes = await service.updateEditorForHost('app-1', 'owner-1', {
+    safetyDisclosures: {
+      notGoodForChildren2To12: true,
+      hasExteriorCameras: true,
+      exteriorCameraDetails: '<b>Front</b> gate camera only.',
+      hasCarbonMonoxideAlarm: false,
+      hasSmokeAlarm: true,
+      mustClimbStairs: true,
+      hasWeaponsOnProperty: false,
+      specialConsiderations: 'Open terrace without railing.',
+    },
+  });
+  assert.equal(gsRes.status, 'APPROVED');
+  assert.equal(gsRes.safetyDisclosures.hasExteriorCameras, true);
+  assert.equal(gsRes.safetyDisclosures.exteriorCameraDetails, 'Front gate camera only.');
+  assert.equal(gsRes.safetyDisclosures.hasSmokeAlarm, true);
+
+  const badGsDto = plainToInstance(UpdateHostEditorDto, {
+    safetyDisclosures: { unknownFlag: true },
+  });
+  const gsErrors = await validate(badGsDto);
+  assert.equal(gsErrors.length, 1);
+
+  // 20. Owner updates cancellation policy & DTO rejects invalid enum values
+  const cpRes = await service.updateEditorForHost('app-1', 'owner-1', {
+    shortTermCancellationPolicy: 'FLEXIBLE',
+    longTermCancellationPolicy: 'STRICT_LONG_TERM',
+    nonRefundableOption: true,
+  });
+  assert.equal(cpRes.status, 'APPROVED');
+  assert.equal(cpRes.shortTermCancellationPolicy, 'FLEXIBLE');
+  assert.equal(cpRes.longTermCancellationPolicy, 'STRICT_LONG_TERM');
+  assert.equal(cpRes.nonRefundableOption, true);
+
+  const badCpDto = plainToInstance(UpdateHostEditorDto, {
+    shortTermCancellationPolicy: 'SUPER_FLEX',
+  });
+  const cpErrors = await validate(badCpDto);
+  assert.equal(cpErrors.length, 1);
+
+  console.log('host-application.editor.spec.ts: ALL 20 TESTS PASSED');
 }
 
 runTests().catch((err) => {

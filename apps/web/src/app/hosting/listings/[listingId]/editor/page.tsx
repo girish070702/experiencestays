@@ -61,6 +61,16 @@ import {
   HouseRulePanelId,
   normalizeHouseRules,
 } from '@/components/hosting/house-rules.types';
+import { GuestSafetyEditor } from '@/components/hosting/GuestSafetyEditor';
+import {
+  GuestSafetyCategoryId,
+  normalizeGuestSafety,
+} from '@/components/hosting/guest-safety.types';
+import { CancellationPolicyEditor } from '@/components/hosting/CancellationPolicyEditor';
+import {
+  CancellationPanelId,
+  normalizeCancellationPolicy,
+} from '@/components/hosting/cancellation-policy.types';
 import {
   fetchEditorListingById,
   fetchPlatformControls,
@@ -96,6 +106,10 @@ export default function HostListingEditorPage() {
     useState<LocationPanelId | null>(null);
   const [selectedHouseRulePanel, setSelectedHouseRulePanel] =
     useState<HouseRulePanelId | null>(null);
+  const [selectedGuestSafetyCategory, setSelectedGuestSafetyCategory] =
+    useState<GuestSafetyCategoryId | null>(null);
+  const [selectedCancellationPanel, setSelectedCancellationPanel] =
+    useState<CancellationPanelId | null>(null);
   const [isEditingPreBookingMessage, setIsEditingPreBookingMessage] = useState(false);
   const [instantBookEnabled, setInstantBookEnabled] = useState(true);
   const [allPhotos, setAllPhotos] = useState<string[]>([]);
@@ -190,6 +204,14 @@ export default function HostListingEditorPage() {
     () => normalizeHouseRules(listing?.houseRules),
     [listing?.houseRules],
   );
+  const guestSafety = useMemo(
+    () => normalizeGuestSafety(listing?.safetyDisclosures),
+    [listing?.safetyDisclosures],
+  );
+  const cancellationPolicy = useMemo(
+    () => normalizeCancellationPolicy(listing),
+    [listing],
+  );
 
   useEffect(() => {
     if (!showSleepingCard && activeSection === 'sleeping-arrangements') {
@@ -276,6 +298,14 @@ export default function HostListingEditorPage() {
     activeTab === 'space' && activeSection === 'location' && selectedLocationPanel !== null;
   const isFocusedHouseRulesSplit =
     activeTab === 'space' && activeSection === 'house-rules' && selectedHouseRulePanel !== null;
+  const isFocusedGuestSafetySplit =
+    activeTab === 'space' &&
+    activeSection === 'guest-safety' &&
+    selectedGuestSafetyCategory !== null;
+  const isFocusedCancellationSplit =
+    activeTab === 'space' &&
+    activeSection === 'cancellation-policy' &&
+    selectedCancellationPanel !== null;
   const isFocusedSplitView =
     isFocusedSleepingRoomSplit ||
     isFocusedPricingSplit ||
@@ -285,10 +315,12 @@ export default function HostListingEditorPage() {
     isFocusedAmenitiesSplit ||
     isFocusedAccessibilitySplit ||
     isFocusedLocationSplit ||
-    isFocusedHouseRulesSplit;
+    isFocusedHouseRulesSplit ||
+    isFocusedGuestSafetySplit ||
+    isFocusedCancellationSplit;
 
   return (
-    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-white flex flex-col lg:flex-row">
       {!isFocusedSplitView && (
         <ListingEditorSidebar
           activeTab={activeTab}
@@ -303,6 +335,8 @@ export default function HostListingEditorPage() {
             setSelectedAccessibilityId(null);
             setSelectedLocationPanel(null);
             setSelectedHouseRulePanel(null);
+            setSelectedGuestSafetyCategory(null);
+            setSelectedCancellationPanel(null);
             setIsEditingPreBookingMessage(false);
           }}
           activeSection={activeSection}
@@ -317,6 +351,8 @@ export default function HostListingEditorPage() {
             setSelectedAccessibilityId(null);
             setSelectedLocationPanel(null);
             setSelectedHouseRulePanel(null);
+            setSelectedGuestSafetyCategory(null);
+            setSelectedCancellationPanel(null);
             setIsEditingPreBookingMessage(false);
           }}
           saveState={saveState}
@@ -344,13 +380,42 @@ export default function HostListingEditorPage() {
           accessibilityFeatures={accessibilityFeatures}
           locationState={locationState}
           houseRules={houseRules}
+          guestSafety={guestSafety}
+          cancellationPolicy={cancellationPolicy}
           resolvePhotoUrl={resolvePhotoUrl}
         />
       )}
 
-      <main className={`flex-1 p-6 sm:p-10 lg:p-12 ${isFocusedSplitView ? 'max-w-7xl mx-auto w-full' : 'max-w-5xl'}`}>
+      <main className={`flex-1 lg:h-full lg:overflow-y-auto p-6 sm:p-10 lg:p-12 ${isFocusedSplitView ? 'max-w-7xl mx-auto w-full' : 'max-w-5xl'}`}>
         {activeTab === 'space' ? (
-          activeSection === 'house-rules' ? (
+          activeSection === 'cancellation-policy' ? (
+            <CancellationPolicyEditor
+              policy={cancellationPolicy}
+              selectedPanel={selectedCancellationPanel}
+              onSelectPanel={setSelectedCancellationPanel}
+              onSavePolicy={async (patch) => {
+                const ok = await patchEditor(patch as Record<string, unknown>);
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, ...patch } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'guest-safety' ? (
+            <GuestSafetyEditor
+              safety={guestSafety}
+              selectedCategory={selectedGuestSafetyCategory}
+              onSelectCategory={setSelectedGuestSafetyCategory}
+              onSaveSafety={async (patch) => {
+                const next = { ...guestSafety, ...patch };
+                const ok = await patchEditor({ safetyDisclosures: next });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, safetyDisclosures: next } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'house-rules' ? (
             <HouseRulesEditor
               rules={houseRules}
               guestCapacity={guestCapacity}

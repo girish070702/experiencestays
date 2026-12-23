@@ -19,6 +19,10 @@ import { LocationSummaryCard } from './LocationSummaryCard';
 import { LocationEditorState } from './location-editor.types';
 import { HouseRulesSummaryCard } from './HouseRulesSummaryCard';
 import { HouseRulesState } from './house-rules.types';
+import { GuestSafetySummaryCard } from './GuestSafetySummaryCard';
+import { GuestSafetyState } from './guest-safety.types';
+import { CancellationPolicySummaryCard } from './CancellationPolicySummaryCard';
+import { CancellationPolicyState } from './cancellation-policy.types';
 import { SleepingRoomArrangement } from './sleeping-arrangements.types';
 
 export type EditorSection =
@@ -34,7 +38,9 @@ export type EditorSection =
   | 'amenities'
   | 'accessibility'
   | 'location'
-  | 'house-rules';
+  | 'house-rules'
+  | 'guest-safety'
+  | 'cancellation-policy';
 
 interface ListingEditorSidebarProps {
   activeTab: 'space' | 'arrival';
@@ -66,6 +72,8 @@ interface ListingEditorSidebarProps {
   accessibilityFeatures: AccessibilityFeatureId[];
   locationState: LocationEditorState;
   houseRules: HouseRulesState;
+  guestSafety: GuestSafetyState;
+  cancellationPolicy: CancellationPolicyState;
   resolvePhotoUrl: (url: unknown) => string;
 }
 
@@ -99,11 +107,14 @@ export const ListingEditorSidebar: React.FC<ListingEditorSidebarProps> = ({
   accessibilityFeatures,
   locationState,
   houseRules,
+  guestSafety,
+  cancellationPolicy,
   resolvePhotoUrl,
 }) => {
   return (
-    <aside className="w-full lg:w-[340px] xl:w-[380px] border-b lg:border-b-0 lg:border-r border-neutral-200 p-5 pb-10 flex flex-col gap-3.5 shrink-0">
-      <div className="flex items-center justify-between">
+    <aside className="w-full lg:w-[340px] xl:w-[380px] lg:h-full border-b lg:border-b-0 lg:border-r border-neutral-200 flex flex-col shrink-0 bg-white">
+      <div className="p-5 pb-3.5 flex flex-col gap-3.5 shrink-0 bg-white">
+        <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link
             href="/hosting/listings"
@@ -159,9 +170,11 @@ export const ListingEditorSidebar: React.FC<ListingEditorSidebarProps> = ({
         >
           Arrival guide
         </button>
+        </div>
       </div>
 
-      {/* Photo tour summary card */}
+      <div className="px-5 pt-1 pb-10 flex flex-col gap-3.5 lg:flex-1 lg:overflow-y-auto">
+        {/* Photo tour summary card */}
       <div
         onClick={() => onSelectSection('photo-tour')}
         className={`rounded-2xl bg-white p-4 shadow-xs cursor-pointer transition-all ${
@@ -339,6 +352,21 @@ export const ListingEditorSidebar: React.FC<ListingEditorSidebarProps> = ({
         isActive={activeSection === 'house-rules'}
         onClick={() => onSelectSection('house-rules')}
       />
+
+      {/* Guest safety card directly below House rules */}
+      <GuestSafetySummaryCard
+        safety={guestSafety}
+        isActive={activeSection === 'guest-safety'}
+        onClick={() => onSelectSection('guest-safety')}
+      />
+
+      {/* Cancellation policy card directly below Guest safety */}
+      <CancellationPolicySummaryCard
+        policy={cancellationPolicy}
+        isActive={activeSection === 'cancellation-policy'}
+        onClick={() => onSelectSection('cancellation-policy')}
+      />
+      </div>
     </aside>
   );
 };
