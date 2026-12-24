@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { SafeImage } from '@/components/common/SafeImage';
 import {
   formatRoomBedSummary,
   SleepingRoomArrangement,
@@ -42,10 +43,11 @@ export const SleepingArrangementsCard: React.FC<SleepingArrangementsCardProps> =
           <div key={room.roomId} className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-lg overflow-hidden bg-neutral-100 shrink-0">
               {room.photoUrl ? (
-                <img
+                <SafeImage
                   src={resolvePhotoUrl(room.photoUrl)}
                   alt={room.label}
                   className="w-full h-full object-cover"
+                  iconClassName="w-4 h-4"
                 />
               ) : null}
             </div>

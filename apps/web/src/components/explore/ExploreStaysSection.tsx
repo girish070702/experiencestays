@@ -4,23 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Search, MapPin, Sparkles, RefreshCw } from 'lucide-react';
 import { PublicExploreListing, PublicListingDetailModal } from './PublicListingDetailModal';
-
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
-function resolveCover(photos: any[], photoTour?: Record<string, string[]> | null): string {
-  const list = Array.isArray(photos) ? photos : [];
-  const raw =
-    list.find((p) => typeof p === 'object' && p?.isCover)?.url ||
-    (typeof list[0] === 'string' ? list[0] : list[0]?.url) ||
-    Object.values(photoTour || {}).flat().find((u) => typeof u === 'string' && u.trim()) ||
-    '';
-  const s = typeof raw === 'string' ? raw.trim() : '';
-  if (!s) return '';
-  if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+):4000(\/|$)/i.test(s)) {
-    return s.replace(/^https?:\/\/[^/]+/i, API_ORIGIN);
-  }
-  if (/^https?:\/\//i.test(s) || s.startsWith('/images/')) return s;
-  return s.startsWith('/') ? `${API_ORIGIN}${s}` : `${API_ORIGIN}/${s}`;
-}
+import { resolveListingCoverUrl, SafeImage } from '@/components/common/SafeImage';
 
 const CATEGORIES = ['All', 'House', 'Apartment', 'Villa', 'Cabin', 'Hotel', 'Tent', 'Farm'];
 
@@ -135,7 +119,7 @@ export const ExploreStaysSection: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pt-8">
           {listings.map((item) => {
-            const cover = resolveCover(item.photos, item.photoTour);
+            const cover = resolveListingCoverUrl(item.photos, item.photoTour);
             const priceRupees = Math.round(item.basePriceRupees || (item.basePricePaise || 0) / 100);
             return (
               <Link
@@ -147,7 +131,7 @@ export const ExploreStaysSection: React.FC = () => {
               >
                 <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200/80">
                   {cover ? (
-                    <img
+                    <SafeImage
                       src={cover}
                       alt={item.propertyTitle}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

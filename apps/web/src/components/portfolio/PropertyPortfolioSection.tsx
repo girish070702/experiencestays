@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MapPin, ArrowUpRight, BedDouble, Users, Sparkles } from 'lucide-react';
 import { PublicExploreListing } from '../explore/PublicListingDetailModal';
+import { SafeImage } from '@/components/common/SafeImage';
 import { Reveal } from './Reveal';
 
 const CATEGORIES = ['All', 'Villa', 'House', 'Apartment', 'Cabin', 'Hotel', 'Farm'];
@@ -117,8 +118,7 @@ export const PropertyPortfolioSection: React.FC = () => {
                   className="group text-left rounded-3xl border border-[#E6DEC8] bg-white overflow-hidden hover:shadow-xl transition-all duration-300 block"
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-neutral-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <SafeImage
                       src={cover}
                       alt={listing.propertyTitle || 'Experience Stays property'}
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"

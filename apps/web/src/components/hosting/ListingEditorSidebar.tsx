@@ -24,6 +24,7 @@ import { GuestSafetyState } from './guest-safety.types';
 import { CancellationPolicySummaryCard } from './CancellationPolicySummaryCard';
 import { CancellationPolicyState } from './cancellation-policy.types';
 import { SleepingRoomArrangement } from './sleeping-arrangements.types';
+import { SafeImage } from '@/components/common/SafeImage';
 
 export type EditorSection =
   | 'photo-tour'
@@ -204,7 +205,7 @@ export const ListingEditorSidebar: React.FC<ListingEditorSidebarProps> = ({
                 zIndex: idx === 1 ? 10 : 1,
               }}
             >
-              <img src={resolvePhotoUrl(url)} alt="Preview" className="w-full h-full object-cover" />
+              <SafeImage src={resolvePhotoUrl(url)} alt="Preview" className="w-full h-full object-cover" />
             </div>
           ))}
           <span className="absolute top-1 bg-white/95 backdrop-blur-xs px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-neutral-900 shadow-xs z-20">

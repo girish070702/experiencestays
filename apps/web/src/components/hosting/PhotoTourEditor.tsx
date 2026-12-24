@@ -6,12 +6,9 @@ import { PartialMediaUploadError, uploadMediaImages } from '@/lib/media-upload';
 import { SessionExpiredError } from '@/lib/auth-session';
 import { showAppAlert } from '@/components/common/AppDialogProvider';
 import { ALL_SPACE_OPTIONS, getSpaceLabel } from './photo-tour-presets';
+import { resolveWebMediaUrl, SafeImage } from '@/components/common/SafeImage';
 
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
-const resolvePhotoUrl = (url: unknown) => {
-  const str = typeof url === 'string' ? url : (url as any)?.url || '';
-  return str.startsWith('/') ? `${API_ORIGIN}${str}` : str;
-};
+const resolvePhotoUrl = (url: unknown) => resolveWebMediaUrl(url);
 
 interface PhotoTourEditorProps {
   allPhotos: string[];
@@ -230,7 +227,7 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                 key={url}
                 className="group relative aspect-square rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-100"
               >
-                <img src={resolvePhotoUrl(url)} alt={getSpaceLabel(selectedSpace)} className="w-full h-full object-cover" />
+                <SafeImage src={resolvePhotoUrl(url)} alt={getSpaceLabel(selectedSpace)} className="w-full h-full object-cover" />
                 {isCover && (
                   <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-neutral-900 text-white text-[11px] font-semibold">
                     Cover
@@ -294,7 +291,7 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                   className="group relative aspect-square rounded-xl overflow-hidden border border-neutral-200 hover:border-neutral-900 transition-all cursor-pointer"
                   title={`Add to ${getSpaceLabel(selectedSpace)}`}
                 >
-                  <img src={resolvePhotoUrl(url)} alt="Unassigned" className="w-full h-full object-cover" />
+                  <SafeImage src={resolvePhotoUrl(url)} alt="Unassigned" className="w-full h-full object-cover" />
                   <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <span className="px-2 py-1 rounded-full bg-white text-neutral-900 text-xs font-semibold">
                       + Add
@@ -399,7 +396,7 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                   </button>
                 )}
                 {cover ? (
-                  <img
+                  <SafeImage
                     src={resolvePhotoUrl(cover)}
                     alt={getSpaceLabel(spaceId)}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -440,7 +437,7 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                 }}
                 className="relative w-20 h-20 rounded-xl overflow-hidden border border-neutral-200 cursor-grab active:cursor-grabbing hover:border-neutral-900 transition-colors"
               >
-                <img src={resolvePhotoUrl(url)} alt="Draggable" className="w-full h-full object-cover" />
+                <SafeImage src={resolvePhotoUrl(url)} alt="Draggable" className="w-full h-full object-cover" />
                 <div className="absolute top-1 left-1 bg-black/50 text-white rounded p-0.5">
                   <GripVertical className="w-3 h-3" />
                 </div>
@@ -519,7 +516,7 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 overflow-y-auto pr-1">
               {allPhotos.map((url) => (
                 <div key={url} className="group relative aspect-square rounded-xl overflow-hidden border border-neutral-200">
-                  <img src={resolvePhotoUrl(url)} alt="Listing photo" className="w-full h-full object-cover" />
+                  <SafeImage src={resolvePhotoUrl(url)} alt="Listing photo" className="w-full h-full object-cover" />
                   {allowUpload && (
                     <button
                       type="button"

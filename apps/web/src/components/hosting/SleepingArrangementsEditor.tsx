@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, BedDouble, Minus, Pencil, Plus, Sofa } from 'lucide-react';
+import { SafeImage } from '@/components/common/SafeImage';
 import {
   BED_TYPES,
   BedTypeKey,
@@ -119,10 +120,11 @@ export const SleepingArrangementsEditor: React.FC<SleepingArrangementsEditorProp
             >
               <div className="w-14 h-14 rounded-xl overflow-hidden bg-neutral-100 shrink-0">
                 {room.photoUrl ? (
-                  <img
+                  <SafeImage
                     src={resolvePhotoUrl(room.photoUrl)}
                     alt={room.label}
                     className="w-full h-full object-cover"
+                    iconClassName="w-5 h-5"
                   />
                 ) : null}
               </div>
@@ -183,10 +185,11 @@ export const SleepingArrangementsEditor: React.FC<SleepingArrangementsEditorProp
               >
                 <div className="w-14 h-14 rounded-xl overflow-hidden bg-neutral-100 shrink-0">
                   {room.photoUrl ? (
-                    <img
+                    <SafeImage
                       src={resolvePhotoUrl(room.photoUrl)}
                       alt={room.label}
                       className="w-full h-full object-cover"
+                      iconClassName="w-5 h-5"
                     />
                   ) : null}
                 </div>
@@ -212,7 +215,7 @@ export const SleepingArrangementsEditor: React.FC<SleepingArrangementsEditorProp
             <div className="relative w-28 h-28">
               <div className="w-28 h-28 rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200">
                 {draftPhotoUrl ? (
-                  <img
+                  <SafeImage
                     src={resolvePhotoUrl(draftPhotoUrl)}
                     alt={selectedRoom.label}
                     className="w-full h-full object-cover"
@@ -247,7 +250,7 @@ export const SleepingArrangementsEditor: React.FC<SleepingArrangementsEditorProp
                         draftPhotoUrl === url ? 'border-neutral-900' : 'border-transparent'
                       }`}
                     >
-                      <img
+                      <SafeImage
                         src={resolvePhotoUrl(url)}
                         alt="Room option"
                         className="w-full h-full object-cover"

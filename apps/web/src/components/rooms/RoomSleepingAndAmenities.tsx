@@ -5,18 +5,14 @@ import { Accessibility, BedDouble, X } from 'lucide-react';
 import { AmenityIcon } from '@/components/hosting/AmenitiesIcon';
 import { getAmenityById, getAmenityLabel } from '@/components/hosting/amenities-catalog';
 import { getAccessibilityFeatureLabel } from '@/components/hosting/accessibility-editor.types';
+import { resolveWebMediaUrl, SafeImage } from '@/components/common/SafeImage';
 import {
   deriveSleepingRooms,
   formatRoomBedSummary,
   SleepingArrangementsMap,
 } from '@/components/hosting/sleeping-arrangements.types';
 
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
-const resolveUrl = (u?: string | null) => {
-  if (!u) return '';
-  if (/^https?:\/\//i.test(u) || u.startsWith('/images/')) return u;
-  return u.startsWith('/') ? `${API_ORIGIN}${u}` : `${API_ORIGIN}/${u}`;
-};
+const resolveUrl = (u?: string | null) => resolveWebMediaUrl(u);
 
 interface RoomSleepingAndAmenitiesProps {
   bedrooms: number;
@@ -60,11 +56,11 @@ export const RoomSleepingAndAmenities: React.FC<RoomSleepingAndAmenitiesProps> =
                 className="rounded-2xl border border-neutral-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md transition-shadow"
               >
                 {room.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <SafeImage
                     src={resolveUrl(room.photoUrl)}
                     alt={room.label}
                     className="w-full h-32 object-cover bg-neutral-100"
+                    fallbackClassName="w-full h-32 flex items-center justify-center bg-neutral-100 text-neutral-400"
                   />
                 ) : (
                   <div className="w-full h-24 bg-neutral-50 flex items-center justify-center">
