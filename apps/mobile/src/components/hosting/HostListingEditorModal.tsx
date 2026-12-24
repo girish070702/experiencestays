@@ -32,8 +32,12 @@ import { MobileLocationEditor } from './MobileLocationEditor';
 import { LocationEditorState, normalizeLocationEditorData } from './mobile-location.types';
 import { MobileHouseRulesEditor } from './MobileHouseRulesEditor';
 import { getHouseRuleSummaryItems, HouseRulesState, normalizeHouseRules } from './mobile-house-rules.types';
+import { GuestSafetySummaryCard, MobileGuestSafetyEditor } from './MobileGuestSafetyEditor';
+import { GuestSafetyState, normalizeGuestSafety } from './mobile-guest-safety.types';
+import { CancellationPolicySummaryCard, MobileCancellationPolicyEditor } from './MobileCancellationPolicyEditor';
+import { CancellationPolicyState, normalizeCancellationPolicy } from './mobile-cancellation-policy.types';
 
-type EditorSection = 'hub' | 'photo-tour' | 'property-type' | 'sleeping-arrangements' | 'pricing' | 'discounts' | 'booking-settings' | 'availability' | 'max-guests' | 'description' | 'amenities' | 'accessibility' | 'location' | 'house-rules';
+type EditorSection = 'hub' | 'photo-tour' | 'property-type' | 'sleeping-arrangements' | 'pricing' | 'discounts' | 'booking-settings' | 'availability' | 'max-guests' | 'description' | 'amenities' | 'accessibility' | 'location' | 'house-rules' | 'guest-safety' | 'cancellation-policy';
 
 interface HostListingEditorModalProps { visible: boolean; listing: RemoteHostListing | null; onClose: () => void; onSaved: (updated: RemoteHostListing) => void; }
 
@@ -79,6 +83,8 @@ export const HostListingEditorModal: React.FC<HostListingEditorModalProps> = ({
   const [accessibilityFeatures, setAccessibilityFeatures] = useState<AccessibilityFeatureId[]>([]);
   const [locationState, setLocationState] = useState<LocationEditorState>(normalizeLocationEditorData(null));
   const [houseRules, setHouseRules] = useState<HouseRulesState>(normalizeHouseRules(null));
+  const [guestSafety, setGuestSafety] = useState<GuestSafetyState>(normalizeGuestSafety(null));
+  const [cancellationPolicy, setCancellationPolicy] = useState<CancellationPolicyState>(normalizeCancellationPolicy(null));
   const lastListingIdRef = useRef<string | null>(null);
   const subBackRef = useRef<(() => boolean) | null>(null);
 
@@ -162,6 +168,8 @@ export const HostListingEditorModal: React.FC<HostListingEditorModalProps> = ({
     setAccessibilityFeatures(normalizeAccessibilityFeatures(listing.accessibilityFeatures));
     setLocationState(normalizeLocationEditorData(listing));
     setHouseRules(normalizeHouseRules(listing.houseRules));
+    setGuestSafety(normalizeGuestSafety(listing.safetyDisclosures));
+    setCancellationPolicy(normalizeCancellationPolicy(listing));
   }, [listing, visible]);
 
   if (!listing) return null;
@@ -243,6 +251,16 @@ export const HostListingEditorModal: React.FC<HostListingEditorModalProps> = ({
             {errorMsg && <View style={styles.errorBanner}><Text style={styles.errorText}>{errorMsg}</Text></View>}
             <MobileAmenitiesEditor savedAmenityIds={amenityIds} readOnly={isRejected} onRegisterBack={(fn) => { subBackRef.current = fn; }} onSaveAmenityIds={async (next) => { const ok = await patchEditor({ amenityIds: next }, false); if (ok) setAmenityIds(next); return ok; }} />
           </View>
+        ) : section === 'guest-safety' ? (
+          <View style={{ flex: 1 }}>
+            {errorMsg && <View style={[styles.errorBanner, { marginHorizontal: 16 }]}><Text style={styles.errorText}>{errorMsg}</Text></View>}
+            <MobileGuestSafetyEditor safety={guestSafety} readOnly={isRejected} onRegisterBack={(fn) => { subBackRef.current = fn; }} onSaveSafety={async (patch) => { const next = { ...guestSafety, ...patch }; const ok = await patchEditor({ safetyDisclosures: next }, false); if (ok) setGuestSafety(next); return ok; }} />
+          </View>
+        ) : section === 'cancellation-policy' ? (
+          <View style={{ flex: 1 }}>
+            {errorMsg && <View style={[styles.errorBanner, { marginHorizontal: 16 }]}><Text style={styles.errorText}>{errorMsg}</Text></View>}
+            <MobileCancellationPolicyEditor policy={cancellationPolicy} readOnly={isRejected} onRegisterBack={(fn) => { subBackRef.current = fn; }} onSavePolicy={async (patch) => { const ok = await patchEditor(patch as MobileHostEditorPayload, false); if (ok) setCancellationPolicy((prev) => ({ ...prev, ...patch })); return ok; }} />
+          </View>
         ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {isRejected && (
@@ -285,6 +303,8 @@ export const HostListingEditorModal: React.FC<HostListingEditorModalProps> = ({
               <SimpleSummaryCard title="Accessibility features" subtitle={accessibilityFeatures.length === 0 ? 'Add details' : accessibilityFeatures.slice(0, 2).map(getAccessibilityFeatureLabel).join(' · ') + (accessibilityFeatures.length > 2 ? ` + ${accessibilityFeatures.length - 2} more` : '')} onPress={() => setSection('accessibility')} />
               <LocationSummaryCard formattedAddress={locationState.formattedAddress} city={locationState.city} state={locationState.state} isPreciseLocation={locationState.isPreciseLocation} onPress={() => setSection('location')} />
               <SimpleSummaryCard title="House rules" subtitle={getHouseRuleSummaryItems(houseRules, guestCapacity).slice(0, 3).map((i) => i.label).join(' · ')} onPress={() => setSection('house-rules')} />
+              <GuestSafetySummaryCard safety={guestSafety} onPress={() => setSection('guest-safety')} />
+              <CancellationPolicySummaryCard policy={cancellationPolicy} onPress={() => setSection('cancellation-policy')} />
             </>
           ) : section === 'photo-tour' ? (
             <>
@@ -319,7 +339,7 @@ export const HostListingEditorModal: React.FC<HostListingEditorModalProps> = ({
             </View>
           ) : section === 'sleeping-arrangements' ? (
             <View style={{ gap: 12 }}>
-              <MobileSleepingArrangementsSection arrangements={sleepingArrangements} bedroomCount={listing.bedrooms || 1} readOnly={isRejected} onChange={setSleepingArrangements} />
+              <MobileSleepingArrangementsSection arrangements={sleepingArrangements} bedroomCount={listing.bedrooms || 1} photoTour={photoTour} readOnly={isRejected} onChange={setSleepingArrangements} />
               {!isRejected && <TouchableOpacity onPress={() => void patchEditor({ sleepingArrangements }, true)} style={styles.primaryBtn}><Text style={styles.primaryBtnText}>Save sleeping arrangements</Text></TouchableOpacity>}
             </View>
           ) : section === 'pricing' ? (
@@ -331,47 +351,20 @@ export const HostListingEditorModal: React.FC<HostListingEditorModalProps> = ({
               }}
               readOnly={isRejected}
               onSave={async (nextPricing) => {
-                const ok = await patchEditor(
-                  {
-                    basePricePaise: Math.round(nextPricing.basePriceRupees * 100),
-                    hasWeekendSurcharge: nextPricing.hasWeekendSurcharge,
-                    weekendSurchargeRate: nextPricing.weekendSurchargeRate,
-                  },
-                  false,
-                );
-                if (ok) {
-                  setBasePriceRupees(String(nextPricing.basePriceRupees));
-                  setHasWeekendSurcharge(nextPricing.hasWeekendSurcharge);
-                  setWeekendRate(String(nextPricing.weekendSurchargeRate));
-                }
+                const ok = await patchEditor({ basePricePaise: Math.round(nextPricing.basePriceRupees * 100), hasWeekendSurcharge: nextPricing.hasWeekendSurcharge, weekendSurchargeRate: nextPricing.weekendSurchargeRate }, false);
+                if (ok) { setBasePriceRupees(String(nextPricing.basePriceRupees)); setHasWeekendSurcharge(nextPricing.hasWeekendSurcharge); setWeekendRate(String(nextPricing.weekendSurchargeRate)); }
                 return ok;
               }}
             />
           ) : section === 'discounts' ? (
             <MobileDiscountsEditor
-              initialDiscounts={{
-                weekly: Number(weeklyDiscount || '0'),
-                monthly: Number(monthlyDiscount || '0'),
-                topRated: Number(topRatedDiscount || '0'),
-                newListing: Number(newListingDiscount || '0'),
-                lastMinute: Number(lastMinuteDiscount || '0'),
-              }}
+              initialDiscounts={{ weekly: Number(weeklyDiscount || '0'), monthly: Number(monthlyDiscount || '0'), topRated: Number(topRatedDiscount || '0'), newListing: Number(newListingDiscount || '0'), lastMinute: Number(lastMinuteDiscount || '0') }}
               basePriceRupees={Math.max(0, Math.round(Number(basePriceRupees) || 0))}
-              weekendPriceRupees={
-                hasWeekendSurcharge && Number(weekendRate) > 0
-                  ? Math.round((Number(basePriceRupees) || 0) * (1 + (Number(weekendRate) || 0) / 100))
-                  : Math.max(0, Math.round(Number(basePriceRupees) || 0))
-              }
+              weekendPriceRupees={hasWeekendSurcharge && Number(weekendRate) > 0 ? Math.round((Number(basePriceRupees) || 0) * (1 + (Number(weekendRate) || 0) / 100)) : Math.max(0, Math.round(Number(basePriceRupees) || 0))}
               readOnly={isRejected}
               onSave={async (nextDiscounts) => {
                 const ok = await patchEditor({ discounts: nextDiscounts }, false);
-                if (ok) {
-                  setWeeklyDiscount(String(nextDiscounts.weekly));
-                  setMonthlyDiscount(String(nextDiscounts.monthly));
-                  setTopRatedDiscount(String(nextDiscounts.topRated));
-                  setNewListingDiscount(String(nextDiscounts.newListing));
-                  setLastMinuteDiscount(String(nextDiscounts.lastMinute));
-                }
+                if (ok) { setWeeklyDiscount(String(nextDiscounts.weekly)); setMonthlyDiscount(String(nextDiscounts.monthly)); setTopRatedDiscount(String(nextDiscounts.topRated)); setNewListingDiscount(String(nextDiscounts.newListing)); setLastMinuteDiscount(String(nextDiscounts.lastMinute)); }
                 return ok;
               }}
             />

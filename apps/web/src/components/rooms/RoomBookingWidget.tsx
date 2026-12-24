@@ -7,7 +7,7 @@ interface RoomBookingWidgetProps {
   basePriceRupees: number;
   hasWeekendSurcharge?: boolean;
   weekendSurchargeRate?: number;
-  discounts?: Record<string, number>;
+  discounts?: Record<string, number> | null;
   guestCapacity: number;
   minNights?: number;
   maxNights?: number;
@@ -74,14 +74,15 @@ export const RoomBookingWidget: React.FC<RoomBookingWidgetProps> = ({
         ? `Maximum stay is ${maxNights} nights.`
         : null;
 
+  const safeDiscounts = discounts || {};
   const subtotal = nights * basePriceRupees;
   const activeDiscountPct =
-    nights >= 28 && (discounts.monthly || 0) > 0
-      ? Number(discounts.monthly)
-      : nights >= 7 && (discounts.weekly || 0) > 0
-        ? Number(discounts.weekly)
-        : (discounts.newListing || 0) > 0
-          ? Number(discounts.newListing)
+    nights >= 28 && (safeDiscounts.monthly || 0) > 0
+      ? Number(safeDiscounts.monthly)
+      : nights >= 7 && (safeDiscounts.weekly || 0) > 0
+        ? Number(safeDiscounts.weekly)
+        : (safeDiscounts.newListing || 0) > 0
+          ? Number(safeDiscounts.newListing)
           : 0;
   const discountAmount = Math.round((subtotal * activeDiscountPct) / 100);
   const totalBeforeTaxes = Math.max(0, subtotal - discountAmount);

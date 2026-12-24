@@ -267,6 +267,10 @@ export interface MobileHostEditorPayload {
   gettingAroundText?: string;
   scenicViews?: string[];
   houseRules?: Record<string, unknown>;
+  safetyDisclosures?: Record<string, unknown>;
+  shortTermCancellationPolicy?: string;
+  longTermCancellationPolicy?: string;
+  nonRefundableOption?: boolean;
   preBookingMessage?: string;
   minNights?: number;
   maxNights?: number;
