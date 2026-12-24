@@ -317,7 +317,11 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<ApiResponse<{ id: string; status: string; deletedAt: Date }>> {
     const result = await this.authService.confirmDeleteAccount(userId, dto.code);
-    res.clearCookie('refresh_token', { path: '/' });
+    res.clearCookie(REFRESH_TOKEN_COOKIE, {
+      httpOnly: true,
+      sameSite: 'strict',
+      path: '/api/v1/auth',
+    });
     return {
       success: true,
       statusCode: HttpStatus.OK,

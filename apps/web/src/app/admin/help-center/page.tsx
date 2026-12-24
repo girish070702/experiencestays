@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AdminSidebar } from '../../../components/admin/AdminSidebar';
 import { ExperienceStaysLoader } from '../../../components/common/ExperienceStaysLoader';
+import { showAppAlert, showAppConfirm } from '../../../components/common/AppDialogProvider';
 import {
   BookOpen,
   Plus,
@@ -209,7 +210,13 @@ export default function AdminHelpCenterPage() {
 
   // Delete Article
   const handleDeleteArticle = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this guide? This action cannot be undone.')) {
+    const confirmed = await showAppConfirm({
+      title: 'Delete guide',
+      message: 'Are you sure you want to delete this guide? This action cannot be undone.',
+      confirmLabel: 'Delete guide',
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -228,7 +235,11 @@ export default function AdminHelpCenterPage() {
 
       fetchArticles();
     } catch {
-      alert('Error deleting article.');
+      await showAppAlert({
+        variant: 'error',
+        title: 'Delete failed',
+        message: 'Error deleting article.',
+      });
     }
   };
 

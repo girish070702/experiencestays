@@ -1,42 +1,87 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Check, Loader2, Pencil, Settings } from 'lucide-react';
 import { ExperienceStaysLoader } from '@/components/common/ExperienceStaysLoader';
 import { PhotoTourEditor } from '@/components/hosting/PhotoTourEditor';
 import { PropertyTypeEditor } from '@/components/hosting/PropertyTypeEditor';
 import { getDefaultSpacesForPropertyType } from '@/components/hosting/photo-tour-presets';
-import { refreshAccessToken } from '@/lib/auth-session';
+import {
+  EditorSection,
+  ListingEditorSidebar,
+} from '@/components/hosting/ListingEditorSidebar';
+import { SleepingArrangementsEditor } from '@/components/hosting/SleepingArrangementsEditor';
+import {
+  deriveSleepingRooms,
+  isSleepingArrangementsVisible,
+  SleepingArrangementsMap,
+} from '@/components/hosting/sleeping-arrangements.types';
+import { PricingEditor } from '@/components/hosting/PricingEditor';
+import {
+  computePricingSummary,
+  paiseToWholeRupees,
+  PricingConfigInput,
+  PricingPanelId,
+  syncCachedListingPrice,
+} from '@/components/hosting/pricing-editor.types';
+import { DiscountsEditor } from '@/components/hosting/DiscountsEditor';
+import {
+  DiscountKey,
+  getDiscountSidebarLines,
+  HostDiscountsMap,
+  normalizeDiscounts,
+} from '@/components/hosting/discounts-editor.types';
+import { BookingSettingsEditor } from '@/components/hosting/BookingSettingsEditor';
+import { normalizeBookingMode } from '@/components/hosting/booking-settings.types';
+import { AvailabilityEditor } from '@/components/hosting/AvailabilityEditor';
+import {
+  AvailabilityPanelId,
+  normalizeAvailabilitySettings,
+} from '@/components/hosting/availability-editor.types';
+import { MaximumGuestsEditor } from '@/components/hosting/MaximumGuestsEditor';
+import { DescriptionEditor } from '@/components/hosting/DescriptionEditor';
+import {
+  DescriptionSectionKey,
+  normalizeDescriptionFields,
+} from '@/components/hosting/description-editor.types';
+import { AmenitiesEditor } from '@/components/hosting/AmenitiesEditor';
+import { normalizeAmenityIds } from '@/components/hosting/amenities-catalog';
+import { AccessibilityEditor } from '@/components/hosting/AccessibilityEditor';
+import {
+  AccessibilityFeatureId,
+  normalizeAccessibilityFeatures,
+} from '@/components/hosting/accessibility-editor.types';
+import { LocationEditor } from '@/components/hosting/LocationEditor';
+import {
+  LocationPanelId,
+  normalizeLocationEditorData,
+} from '@/components/hosting/location-editor.types';
+import { HouseRulesEditor } from '@/components/hosting/HouseRulesEditor';
+import {
+  HouseRulePanelId,
+  normalizeHouseRules,
+} from '@/components/hosting/house-rules.types';
+import { GuestSafetyEditor } from '@/components/hosting/GuestSafetyEditor';
+import {
+  GuestSafetyCategoryId,
+  normalizeGuestSafety,
+} from '@/components/hosting/guest-safety.types';
+import { CancellationPolicyEditor } from '@/components/hosting/CancellationPolicyEditor';
+import {
+  CancellationPanelId,
+  normalizeCancellationPolicy,
+} from '@/components/hosting/cancellation-policy.types';
+import {
+  fetchEditorListingById,
+  fetchPlatformControls,
+  HostListingData,
+  normalizeEditorPhotos,
+  patchListingEditorFields,
+  resolveEditorPhotoUrl,
+} from '@/components/hosting/listing-editor.api';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 
-interface HostListingData {
-  id: string;
-  title?: string;
-  propertyTitle?: string;
-  propertyType?: string;
-  placeType?: string;
-  category?: string;
-  stayCategory?: string;
-  bedrooms?: number;
-  bedroomCount?: number;
-  beds?: number;
-  bedCount?: number;
-  bathrooms?: number;
-  bathroomCount?: number;
-  photos: string[];
-  payload?: {
-    photoTour?: Record<string, string[]>;
-    capacity?: { bedrooms?: number; beds?: number; bathrooms?: number };
-    [key: string]: unknown;
-  };
-}
-
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
-const resolvePhotoUrl = (url: unknown) => {
-  const str = typeof url === 'string' ? url : (url as any)?.url || '';
-  return str.startsWith('/') ? `${API_ORIGIN}${str}` : str;
-};
+const resolvePhotoUrl = resolveEditorPhotoUrl;
 
 export default function HostListingEditorPage() {
   const params = useParams();
@@ -46,9 +91,30 @@ export default function HostListingEditorPage() {
   const [listing, setListing] = useState<HostListingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'space' | 'arrival'>('space');
-  const [activeSection, setActiveSection] = useState<'photo-tour' | 'property-type'>('photo-tour');
+  const [activeSection, setActiveSection] = useState<EditorSection>('photo-tour');
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [selectedPricingPanel, setSelectedPricingPanel] = useState<PricingPanelId | null>(null);
+  const [selectedDiscountKey, setSelectedDiscountKey] = useState<DiscountKey | null>(null);
+  const [selectedAvailabilityPanel, setSelectedAvailabilityPanel] =
+    useState<AvailabilityPanelId | null>(null);
+  const [selectedDescriptionKey, setSelectedDescriptionKey] =
+    useState<DescriptionSectionKey | null>(null);
+  const [isAddingAmenities, setIsAddingAmenities] = useState(false);
+  const [selectedAccessibilityId, setSelectedAccessibilityId] =
+    useState<AccessibilityFeatureId | null>(null);
+  const [selectedLocationPanel, setSelectedLocationPanel] =
+    useState<LocationPanelId | null>(null);
+  const [selectedHouseRulePanel, setSelectedHouseRulePanel] =
+    useState<HouseRulePanelId | null>(null);
+  const [selectedGuestSafetyCategory, setSelectedGuestSafetyCategory] =
+    useState<GuestSafetyCategoryId | null>(null);
+  const [selectedCancellationPanel, setSelectedCancellationPanel] =
+    useState<CancellationPanelId | null>(null);
+  const [isEditingPreBookingMessage, setIsEditingPreBookingMessage] = useState(false);
+  const [instantBookEnabled, setInstantBookEnabled] = useState(true);
   const [allPhotos, setAllPhotos] = useState<string[]>([]);
   const [photoTour, setPhotoTour] = useState<Record<string, string[]>>({});
+  const [sleepingArrangements, setSleepingArrangements] = useState<SleepingArrangementsMap>({});
   const [activeSpaces, setActiveSpaces] = useState<string[]>([]);
   const [title, setTitle] = useState('');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -57,49 +123,49 @@ export default function HostListingEditorPage() {
   useEffect(() => {
     const fetchListing = async () => {
       try {
-        let token = localStorage.getItem('accessToken');
-        if (!token) {
-          token = await refreshAccessToken();
-        }
-        if (!token) {
-          router.replace('/login?redirect_url=/hosting/listings');
+        const [{ listing: found, authFailed }, controls] = await Promise.all([
+          fetchEditorListingById<HostListingData>(listingId),
+          fetchPlatformControls(),
+        ]);
+        setInstantBookEnabled(controls.instantBookEnabled);
+        if (authFailed) {
+          router.replace(`/login?redirect_url=${encodeURIComponent(`/hosting/listings/${listingId}/editor`)}`);
           return;
         }
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-        let res = await fetch(`${apiUrl}/host-applications/my-listings`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.status === 401) {
-          token = await refreshAccessToken();
-          if (token) {
-            res = await fetch(`${apiUrl}/host-applications/my-listings`, {
-              headers: { Authorization: `Bearer ${token}` },
-            });
-          }
-        }
-        if (!res.ok) return;
-        const json = await res.json();
-        const list: HostListingData[] = Array.isArray(json?.data) ? json.data : [];
-        const found = list.find((item) => item.id === listingId);
         if (!found) {
           router.replace('/hosting/listings');
           return;
         }
         setListing(found);
         setTitle(found.propertyTitle || found.title || '');
-        const normalizedPhotos = (Array.isArray(found.photos) ? found.photos : [])
-          .map((p: any) => (typeof p === 'string' ? p : p?.url || p?.path || p?.src || ''))
-          .filter(Boolean);
-        setAllPhotos(normalizedPhotos);
+        setAllPhotos(normalizeEditorPhotos(found.photos));
 
-        const savedTour = found.payload?.photoTour || {};
-        setPhotoTour(savedTour);
-        const savedKeys = Object.keys(savedTour);
-        setActiveSpaces(
-          savedKeys.length > 0
-            ? savedKeys
-            : getDefaultSpacesForPropertyType(found.placeType || found.propertyType || found.category),
+        const rawTour = found.photoTour || found.payload?.photoTour || {};
+        const savedTour: Record<string, string[]> = { ...rawTour };
+        const defaultSpaces = getDefaultSpacesForPropertyType(
+          found.placeType || found.propertyType || found.category,
+          found.bedroomCount ?? found.bedrooms ?? found.payload?.capacity?.bedrooms ?? 1,
+          found.bathroomCount ?? found.bathrooms ?? found.payload?.capacity?.bathrooms ?? 1,
         );
+        if (defaultSpaces.includes('bedroom-1') && savedTour['bedroom']?.length && !(savedTour['bedroom-1']?.length)) {
+          savedTour['bedroom-1'] = savedTour['bedroom'];
+          delete savedTour['bedroom'];
+        }
+        if (defaultSpaces.includes('bathroom-1') && savedTour['bathroom']?.length && !(savedTour['bathroom-1']?.length)) {
+          savedTour['bathroom-1'] = savedTour['bathroom'];
+          delete savedTour['bathroom'];
+        }
+        setPhotoTour(savedTour);
+        setSleepingArrangements(found.sleepingArrangements || {});
+        const savedKeys = Object.keys(savedTour).filter((k) => k !== 'additional');
+        const requiredRooms = defaultSpaces.filter((k) => /^bedroom(-\d+)?$|^bathroom(-\d+)?$/.test(k));
+        const baseSpaces = savedKeys.length > 0 ? Array.from(new Set([...savedKeys, ...requiredRooms])) : defaultSpaces;
+        const mergedSpaces = baseSpaces.filter((k) => {
+          if (k === 'bedroom' && defaultSpaces.includes('bedroom-1')) return false;
+          if (k === 'bathroom' && defaultSpaces.includes('bathroom-1')) return false;
+          return true;
+        });
+        setActiveSpaces(mergedSpaces);
       } finally {
         setLoading(false);
       }
@@ -108,52 +174,115 @@ export default function HostListingEditorPage() {
     fetchListing();
   }, [listingId, router]);
 
-  const persistEditorChanges = async (
-    nextTitle: string,
-    nextPhotos: string[],
-    nextTour: Record<string, string[]>,
-  ) => {
-    if (!listing) return;
+  const bedrooms = listing?.bedroomCount ?? listing?.bedrooms ?? listing?.payload?.capacity?.bedrooms ?? 1;
+  const guestCapacity = listing?.guestCapacity ?? 1;
+  const beds = listing?.bedCount ?? listing?.beds ?? listing?.payload?.capacity?.beds ?? 1;
+  const bathrooms = listing?.bathroomCount ?? listing?.bathrooms ?? listing?.payload?.capacity?.bathrooms ?? 1;
+
+  const showSleepingCard = useMemo(() => isSleepingArrangementsVisible(photoTour), [photoTour]);
+  const sleepingRooms = useMemo(
+    () => deriveSleepingRooms(photoTour, bedrooms, sleepingArrangements),
+    [photoTour, bedrooms, sleepingArrangements],
+  );
+  const pricingConfig = useMemo<PricingConfigInput>(
+    () => ({
+      basePriceRupees: paiseToWholeRupees(listing?.basePricePaise, listing?.basePriceRupees),
+      hasWeekendSurcharge: Boolean(listing?.hasWeekendSurcharge),
+      weekendSurchargeRate: Number(listing?.weekendSurchargeRate ?? 6),
+    }),
+    [listing?.basePricePaise, listing?.basePriceRupees, listing?.hasWeekendSurcharge, listing?.weekendSurchargeRate],
+  );
+  const pricingSummary = useMemo(() => computePricingSummary(pricingConfig), [pricingConfig]);
+  const discountsMap = useMemo(() => normalizeDiscounts(listing?.discounts), [listing?.discounts]);
+  const discountLines = useMemo(() => getDiscountSidebarLines(discountsMap), [discountsMap]);
+  const bookingMode = useMemo(() => normalizeBookingMode(listing?.bookingType), [listing?.bookingType]);
+  const savedPreBookingMessage = listing?.preBookingMessage || '';
+  const availabilitySettings = useMemo(
+    () => normalizeAvailabilitySettings(listing),
+    [listing],
+  );
+  const descriptionFields = useMemo(
+    () => normalizeDescriptionFields(listing),
+    [listing],
+  );
+  const amenityIds = useMemo(
+    () => normalizeAmenityIds(listing?.amenityIds),
+    [listing?.amenityIds],
+  );
+  const accessibilityFeatures = useMemo(
+    () => normalizeAccessibilityFeatures(listing?.accessibilityFeatures),
+    [listing?.accessibilityFeatures],
+  );
+  const locationState = useMemo(
+    () => normalizeLocationEditorData(listing),
+    [listing],
+  );
+  const houseRules = useMemo(
+    () => normalizeHouseRules(listing?.houseRules),
+    [listing?.houseRules],
+  );
+  const guestSafety = useMemo(
+    () => normalizeGuestSafety(listing?.safetyDisclosures),
+    [listing?.safetyDisclosures],
+  );
+  const cancellationPolicy = useMemo(
+    () => normalizeCancellationPolicy(listing),
+    [listing],
+  );
+
+  useEffect(() => {
+    if (!showSleepingCard && activeSection === 'sleeping-arrangements') {
+      setSelectedRoomId(null);
+      setActiveSection('photo-tour');
+    }
+  }, [showSleepingCard, activeSection]);
+
+  const patchEditor = async (payload: Record<string, unknown>): Promise<boolean> => {
+    if (!listing) return false;
     setSaveState('saving');
     try {
-      let token = localStorage.getItem('accessToken');
-      if (!token) token = await refreshAccessToken();
-      if (!token) return;
-
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      await fetch(`${apiUrl}/host-applications/${listing.id}/editor`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          title: nextTitle,
-          photos: nextPhotos,
-          photoTour: nextTour,
-        }),
-      });
+      const ok = await patchListingEditorFields(listing.id, payload);
+      if (!ok) {
+        setSaveState('idle');
+        return false;
+      }
       setSaveState('saved');
       setTimeout(() => setSaveState('idle'), 2000);
+      return true;
     } catch {
       setSaveState('idle');
+      await showAppAlert({
+        variant: 'error',
+        message: 'Network error while saving changes. Please try again.',
+      });
+      return false;
     }
   };
 
-  const handlePhotoTourUpdate = (
+  const handlePhotoTourUpdate = async (
     nextPhotos: string[],
     nextTour: Record<string, string[]>,
     nextSpaces: string[],
   ) => {
+    const prevPhotos = allPhotos;
+    const prevTour = photoTour;
+    const prevSpaces = activeSpaces;
+
     setAllPhotos(nextPhotos);
     setPhotoTour(nextTour);
     setActiveSpaces(nextSpaces);
-    persistEditorChanges(title, nextPhotos, nextTour);
+
+    const ok = await patchEditor({ title, photos: nextPhotos, photoTour: nextTour });
+    if (!ok) {
+      setAllPhotos(prevPhotos);
+      setPhotoTour(prevTour);
+      setActiveSpaces(prevSpaces);
+    }
   };
 
   const handleTitleSave = () => {
     setIsEditingTitle(false);
-    persistEditorChanges(title, allPhotos, photoTour);
+    void patchEditor({ title, photos: allPhotos, photoTour });
   };
 
   if (loading) {
@@ -166,194 +295,343 @@ export default function HostListingEditorPage() {
 
   if (!listing) return null;
 
-  const bedrooms = listing.bedroomCount ?? listing.bedrooms ?? listing.payload?.capacity?.bedrooms ?? 1;
-  const beds = listing.bedCount ?? listing.beds ?? listing.payload?.capacity?.beds ?? 1;
-  const bathrooms = listing.bathroomCount ?? listing.bathrooms ?? listing.payload?.capacity?.bathrooms ?? 1;
+  const isFocusedSleepingRoomSplit =
+    activeTab === 'space' && activeSection === 'sleeping-arrangements' && selectedRoomId !== null;
+  const isFocusedPricingSplit =
+    activeTab === 'space' && activeSection === 'pricing' && selectedPricingPanel !== null;
+  const isFocusedDiscountsSplit =
+    activeTab === 'space' && activeSection === 'discounts' && selectedDiscountKey !== null;
+  const isFocusedBookingSplit =
+    activeTab === 'space' && activeSection === 'booking-settings' && isEditingPreBookingMessage;
+  const isFocusedDescriptionSplit =
+    activeTab === 'space' && activeSection === 'description' && selectedDescriptionKey !== null;
+  const isFocusedAmenitiesSplit =
+    activeTab === 'space' && activeSection === 'amenities' && isAddingAmenities;
+  const isFocusedAccessibilitySplit =
+    activeTab === 'space' &&
+    activeSection === 'accessibility' &&
+    selectedAccessibilityId !== null;
+  const isFocusedLocationSplit =
+    activeTab === 'space' && activeSection === 'location' && selectedLocationPanel !== null;
+  const isFocusedHouseRulesSplit =
+    activeTab === 'space' && activeSection === 'house-rules' && selectedHouseRulePanel !== null;
+  const isFocusedGuestSafetySplit =
+    activeTab === 'space' &&
+    activeSection === 'guest-safety' &&
+    selectedGuestSafetyCategory !== null;
+  const isFocusedCancellationSplit =
+    activeTab === 'space' &&
+    activeSection === 'cancellation-policy' &&
+    selectedCancellationPanel !== null;
+  const isFocusedSplitView =
+    isFocusedSleepingRoomSplit ||
+    isFocusedPricingSplit ||
+    isFocusedDiscountsSplit ||
+    isFocusedBookingSplit ||
+    isFocusedDescriptionSplit ||
+    isFocusedAmenitiesSplit ||
+    isFocusedAccessibilitySplit ||
+    isFocusedLocationSplit ||
+    isFocusedHouseRulesSplit ||
+    isFocusedGuestSafetySplit ||
+    isFocusedCancellationSplit;
 
   return (
-    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
-      {/* Left Sidebar (Reference Image 1 Parity) */}
-      <aside className="w-full lg:w-[340px] xl:w-[380px] border-b lg:border-b-0 lg:border-r border-neutral-200 p-6 flex flex-col gap-5 shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/hosting/listings"
-              className="w-9 h-9 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-800 transition-colors"
-              aria-label="Back to listings"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <h1 className="text-xl font-semibold text-neutral-900">Listing editor</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            {saveState === 'saving' && (
-              <span className="text-xs text-neutral-500 flex items-center gap-1">
-                <Loader2 className="w-3 h-3 animate-spin" /> Saving
-              </span>
-            )}
-            {saveState === 'saved' && (
-              <span className="text-xs text-emerald-600 flex items-center gap-1 font-medium">
-                <Check className="w-3 h-3" /> Saved
-              </span>
-            )}
-            <button
-              type="button"
-              className="w-9 h-9 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-700 cursor-pointer"
-              aria-label="Listing settings"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-white flex flex-col lg:flex-row">
+      {!isFocusedSplitView && (
+        <ListingEditorSidebar
+          activeTab={activeTab}
+          onTabChange={(tab) => {
+            setActiveTab(tab);
+            setSelectedRoomId(null);
+            setSelectedPricingPanel(null);
+            setSelectedDiscountKey(null);
+            setSelectedAvailabilityPanel(null);
+            setSelectedDescriptionKey(null);
+            setIsAddingAmenities(false);
+            setSelectedAccessibilityId(null);
+            setSelectedLocationPanel(null);
+            setSelectedHouseRulePanel(null);
+            setSelectedGuestSafetyCategory(null);
+            setSelectedCancellationPanel(null);
+            setIsEditingPreBookingMessage(false);
+          }}
+          activeSection={activeSection}
+          onSelectSection={(sec) => {
+            setActiveSection(sec);
+            setSelectedRoomId(null);
+            setSelectedPricingPanel(null);
+            setSelectedDiscountKey(null);
+            setSelectedAvailabilityPanel(null);
+            setSelectedDescriptionKey(null);
+            setIsAddingAmenities(false);
+            setSelectedAccessibilityId(null);
+            setSelectedLocationPanel(null);
+            setSelectedHouseRulePanel(null);
+            setSelectedGuestSafetyCategory(null);
+            setSelectedCancellationPanel(null);
+            setIsEditingPreBookingMessage(false);
+          }}
+          saveState={saveState}
+          bedrooms={bedrooms}
+          beds={beds}
+          bathrooms={bathrooms}
+          allPhotos={allPhotos}
+          title={title}
+          onTitleChange={setTitle}
+          isEditingTitle={isEditingTitle}
+          onToggleEditTitle={() => setIsEditingTitle((prev) => !prev)}
+          onSaveTitle={handleTitleSave}
+          placeType={listing.placeType || listing.stayCategory}
+          category={listing.category || listing.propertyType}
+          showSleepingCard={showSleepingCard}
+          sleepingRooms={sleepingRooms}
+          pricingSubtitle={pricingSummary.sidebarSubtitle}
+          discountLines={discountLines}
+          bookingMode={instantBookEnabled ? bookingMode : 'MANUAL_REVIEW'}
+          hasPreBookingMessage={Boolean(savedPreBookingMessage.trim())}
+          availabilitySettings={availabilitySettings}
+          guestCapacity={guestCapacity}
+          propertyDescription={descriptionFields.propertyDescription}
+          amenityIds={amenityIds}
+          accessibilityFeatures={accessibilityFeatures}
+          locationState={locationState}
+          houseRules={houseRules}
+          guestSafety={guestSafety}
+          cancellationPolicy={cancellationPolicy}
+          resolvePhotoUrl={resolvePhotoUrl}
+        />
+      )}
 
-        {/* Tabs: Your space / Arrival guide */}
-        <div className="bg-neutral-100 p-1 rounded-full grid grid-cols-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('space')}
-            className={`py-2 text-sm font-medium rounded-full transition-all cursor-pointer ${
-              activeTab === 'space'
-                ? 'bg-white text-neutral-900 shadow-xs'
-                : 'text-neutral-600 hover:text-neutral-900'
-            }`}
-          >
-            Your space
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('arrival')}
-            className={`py-2 text-sm font-medium rounded-full transition-all cursor-pointer ${
-              activeTab === 'arrival'
-                ? 'bg-white text-neutral-900 shadow-xs'
-                : 'text-neutral-600 hover:text-neutral-900'
-            }`}
-          >
-            Arrival guide
-          </button>
-        </div>
-
-        {/* Photo tour summary card */}
-        <div
-          onClick={() => setActiveSection('photo-tour')}
-          className={`rounded-2xl bg-white p-4 shadow-xs cursor-pointer transition-all ${
-            activeSection === 'photo-tour'
-              ? 'border-2 border-neutral-900'
-              : 'border border-neutral-200 hover:border-neutral-400'
-          }`}
-        >
-          <p className="text-sm font-semibold text-neutral-900">Photo tour</p>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            {bedrooms} {bedrooms === 1 ? 'bedroom' : 'bedrooms'} · {beds}{' '}
-            {beds === 1 ? 'bed' : 'beds'} · {bathrooms}{' '}
-            {bathrooms === 1 ? 'bath' : 'baths'}
-          </p>
-          <div className="mt-4 flex items-center justify-center relative h-24">
-            {allPhotos.slice(0, 3).map((url, idx) => (
-              <div
-                key={url}
-                className="w-20 h-20 rounded-xl overflow-hidden border-2 border-white shadow-md bg-neutral-100"
-                style={{
-                  transform:
-                    idx === 0
-                      ? 'rotate(-6deg) translateX(12px)'
-                      : idx === 1
-                      ? 'scale(1.08) z-10'
-                      : 'rotate(6deg) translateX(-12px)',
-                  zIndex: idx === 1 ? 10 : 1,
-                }}
-              >
-                <img src={resolvePhotoUrl(url)} alt="Preview" className="w-full h-full object-cover" />
-              </div>
-            ))}
-            <span className="absolute top-1 bg-white/95 backdrop-blur-xs px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-neutral-900 shadow-xs z-20">
-              {allPhotos.length} photos
-            </span>
-          </div>
-        </div>
-
-        {/* Title card */}
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-neutral-900">Title</p>
-            <button
-              type="button"
-              onClick={() => setIsEditingTitle((prev) => !prev)}
-              className="p-1 text-neutral-500 hover:text-neutral-900 cursor-pointer"
-              aria-label="Edit title"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          {isEditingTitle ? (
-            <div className="mt-2 space-y-2">
-              <input
-                type="text"
-                maxLength={100}
-                value={title}
-                onChange={(e) => setTitle(e.target.value.slice(0, 100))}
-                className="w-full px-3 py-1.5 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900"
-              />
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={handleTitleSave}
-                  className="px-3 py-1 rounded-lg bg-neutral-900 text-white text-xs font-medium cursor-pointer"
-                >
-                  Save title
-                </button>
-                <span className="text-xs text-neutral-500">{title.length}/100</span>
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-neutral-600 mt-1 line-clamp-2">{title}</p>
-          )}
-        </div>
-
-        {/* Property type card */}
-        <div
-          onClick={() => setActiveSection('property-type')}
-          className={`rounded-2xl bg-white p-4 cursor-pointer transition-all ${
-            activeSection === 'property-type'
-              ? 'border-2 border-neutral-900'
-              : 'border border-neutral-200 hover:border-neutral-400'
-          }`}
-        >
-          <p className="text-sm font-semibold text-neutral-900">Property type</p>
-          <p className="text-sm text-neutral-500 mt-1 capitalize">
-            {(listing.placeType || listing.stayCategory || '').replace('_', ' ')}
-            {(listing.placeType || listing.stayCategory) && (listing.category || listing.propertyType) ? ' · ' : ''}
-            {listing.category || listing.propertyType || 'Stay'}
-          </p>
-        </div>
-      </aside>
-
-      {/* Right Main Panel */}
-      <main className="flex-1 p-6 sm:p-10 lg:p-12 max-w-5xl">
+      <main className={`flex-1 lg:h-full lg:overflow-y-auto p-6 sm:p-10 lg:p-12 ${isFocusedSplitView ? 'max-w-7xl mx-auto w-full' : 'max-w-5xl'}`}>
         {activeTab === 'space' ? (
-          activeSection === 'property-type' ? (
+          activeSection === 'cancellation-policy' ? (
+            <CancellationPolicyEditor
+              policy={cancellationPolicy}
+              selectedPanel={selectedCancellationPanel}
+              onSelectPanel={setSelectedCancellationPanel}
+              onSavePolicy={async (patch) => {
+                const ok = await patchEditor(patch as Record<string, unknown>);
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, ...patch } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'guest-safety' ? (
+            <GuestSafetyEditor
+              safety={guestSafety}
+              selectedCategory={selectedGuestSafetyCategory}
+              onSelectCategory={setSelectedGuestSafetyCategory}
+              onSaveSafety={async (patch) => {
+                const next = { ...guestSafety, ...patch };
+                const ok = await patchEditor({ safetyDisclosures: next });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, safetyDisclosures: next } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'house-rules' ? (
+            <HouseRulesEditor
+              rules={houseRules}
+              guestCapacity={guestCapacity}
+              selectedPanel={selectedHouseRulePanel}
+              onSelectPanel={setSelectedHouseRulePanel}
+              onSaveHouseRules={async (patch) => {
+                const next = { ...houseRules, ...patch };
+                const ok = await patchEditor({ houseRules: next });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, houseRules: next } : prev));
+                }
+                return ok;
+              }}
+              onSaveGuestCapacity={async (nextCapacity) => {
+                const ok = await patchEditor({ guestCapacity: nextCapacity });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, guestCapacity: nextCapacity } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'location' ? (
+            <LocationEditor
+              location={locationState}
+              amenityIds={amenityIds}
+              selectedPanel={selectedLocationPanel}
+              onSelectPanel={setSelectedLocationPanel}
+              onSaveLocation={async (patch) => {
+                const ok = await patchEditor(patch);
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, ...patch } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'accessibility' ? (
+            <AccessibilityEditor
+              savedFeatures={accessibilityFeatures}
+              selectedFeatureId={selectedAccessibilityId}
+              onSelectFeature={setSelectedAccessibilityId}
+              onSaveFeatures={async (nextFeatures) => {
+                const ok = await patchEditor({ accessibilityFeatures: nextFeatures });
+                if (ok) {
+                  setListing((prev) =>
+                    prev ? { ...prev, accessibilityFeatures: nextFeatures } : prev,
+                  );
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'amenities' ? (
+            <AmenitiesEditor
+              savedAmenityIds={amenityIds}
+              isAddingMode={isAddingAmenities}
+              onToggleAddingMode={setIsAddingAmenities}
+              onSaveAmenityIds={async (nextIds) => {
+                const ok = await patchEditor({ amenityIds: nextIds });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, amenityIds: nextIds } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'description' ? (
+            <DescriptionEditor
+              fields={descriptionFields}
+              selectedKey={selectedDescriptionKey}
+              onSelectKey={setSelectedDescriptionKey}
+              onSaveDescription={async (patch) => {
+                const ok = await patchEditor(patch as Record<string, unknown>);
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, ...patch } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'max-guests' ? (
+            <MaximumGuestsEditor
+              savedGuestCapacity={guestCapacity}
+              onSaveGuestCapacity={async (nextCapacity) => {
+                const ok = await patchEditor({ guestCapacity: nextCapacity });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, guestCapacity: nextCapacity } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'availability' ? (
+            <AvailabilityEditor
+              settings={availabilitySettings}
+              selectedPanel={selectedAvailabilityPanel}
+              onSelectPanel={setSelectedAvailabilityPanel}
+              onSaveAvailability={async (patch) => {
+                const ok = await patchEditor(patch as Record<string, unknown>);
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, ...patch } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'booking-settings' ? (
+            <BookingSettingsEditor
+              savedMode={bookingMode}
+              savedPreBookingMessage={savedPreBookingMessage}
+              instantBookEnabled={instantBookEnabled}
+              isEditingMessage={isEditingPreBookingMessage}
+              onToggleEditMessage={setIsEditingPreBookingMessage}
+              onSaveBookingSettings={async (payload) => {
+                const ok = await patchEditor(payload);
+                if (ok) {
+                  setListing((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          ...(payload.bookingType !== undefined ? { bookingType: payload.bookingType } : {}),
+                          ...(payload.preBookingMessage !== undefined
+                            ? { preBookingMessage: payload.preBookingMessage.trim() }
+                            : {}),
+                        }
+                      : prev,
+                  );
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'discounts' ? (
+            <DiscountsEditor
+              initialDiscounts={discountsMap}
+              pricingSummary={pricingSummary}
+              selectedKey={selectedDiscountKey}
+              onSelectKey={setSelectedDiscountKey}
+              onSave={async (nextDiscounts) => {
+                const ok = await patchEditor({ discounts: nextDiscounts });
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, discounts: nextDiscounts } : prev));
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'pricing' ? (
+            <PricingEditor
+              initialPricing={pricingConfig}
+              selectedPanel={selectedPricingPanel}
+              onSelectPanel={setSelectedPricingPanel}
+              onSave={async (nextPricing) => {
+                const nextPaise = Math.round(nextPricing.basePriceRupees) * 100;
+                const ok = await patchEditor({
+                  basePricePaise: nextPaise,
+                  hasWeekendSurcharge: nextPricing.hasWeekendSurcharge,
+                  weekendSurchargeRate: nextPricing.weekendSurchargeRate,
+                });
+                if (ok) {
+                  setListing((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          basePricePaise: nextPaise,
+                          basePriceRupees: nextPricing.basePriceRupees,
+                          hasWeekendSurcharge: nextPricing.hasWeekendSurcharge,
+                          weekendSurchargeRate: nextPricing.weekendSurchargeRate,
+                        }
+                      : prev,
+                  );
+                  syncCachedListingPrice(listing.id, nextPricing.basePriceRupees);
+                }
+                return ok;
+              }}
+            />
+          ) : activeSection === 'sleeping-arrangements' && showSleepingCard ? (
+            <SleepingArrangementsEditor
+              rooms={sleepingRooms}
+              photoTour={photoTour}
+              selectedRoomId={selectedRoomId}
+              onSelectRoom={setSelectedRoomId}
+              onNavigateToPhotoTour={() => {
+                setSelectedRoomId(null);
+                setActiveSection('photo-tour');
+              }}
+              onSave={async (nextArrangements) => {
+                const ok = await patchEditor({ sleepingArrangements: nextArrangements });
+                if (ok) {
+                  setSleepingArrangements(nextArrangements);
+                }
+              }}
+              resolvePhotoUrl={resolvePhotoUrl}
+            />
+          ) : activeSection === 'property-type' ? (
             <PropertyTypeEditor
               initialCategory={listing.category || listing.propertyType}
               initialPlaceType={listing.placeType || listing.stayCategory}
-              onSave={async ({ category, placeType }) => {
-                setSaveState('saving');
-                try {
-                  let token = localStorage.getItem('accessToken');
-                  if (!token) token = await refreshAccessToken();
-                  if (!token) return;
-                  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-                  await fetch(`${apiUrl}/host-applications/${listing.id}/editor`, {
-                    method: 'PATCH',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify({ category, placeType }),
-                  });
-                  setListing((prev) => (prev ? { ...prev, category, placeType } : prev));
-                  setSaveState('saved');
-                  setTimeout(() => setSaveState('idle'), 2000);
-                } catch {
-                  setSaveState('idle');
+              initialTotalFloors={listing.totalFloors ?? null}
+              initialListingFloor={listing.listingFloor ?? null}
+              initialYearBuilt={listing.yearBuilt ?? null}
+              initialPropertySize={listing.propertySize ?? null}
+              initialSizeUnit={listing.sizeUnit ?? 'sq ft'}
+              onSave={async (data) => {
+                const ok = await patchEditor(data);
+                if (ok) {
+                  setListing((prev) => (prev ? { ...prev, ...data } : prev));
                 }
               }}
             />
@@ -362,6 +640,11 @@ export default function HostListingEditorPage() {
               allPhotos={allPhotos}
               photoTour={photoTour}
               activeSpaces={activeSpaces}
+              allowUpload={
+                String(listing.status || '').toUpperCase() !== 'APPROVED' &&
+                String(listing.status || '').toUpperCase() !== 'REJECTED'
+              }
+              listingStatus={String(listing.status || '')}
               onUpdate={handlePhotoTourUpdate}
             />
           )

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, HelpCircle } from 'lucide-react';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 
 interface WeekendAdjustmentModalProps {
   isOpen: boolean;
@@ -43,9 +44,12 @@ export const WeekendAdjustmentModal: React.FC<WeekendAdjustmentModalProps> = ({
           <button
             type="button"
             onClick={() =>
-              alert(
-                'Weekend adjustment increases your nightly rate for Friday and Saturday reservations.'
-              )
+              void showAppAlert({
+                variant: 'info',
+                title: 'Weekend adjustment',
+                message:
+                  'Weekend adjustment increases your nightly rate for Friday and Saturday reservations.',
+              })
             }
             aria-label="Weekend rate help"
             className="w-8 h-8 rounded-full border border-neutral-300 flex items-center justify-center text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer"

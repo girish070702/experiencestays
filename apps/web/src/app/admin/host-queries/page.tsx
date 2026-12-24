@@ -12,6 +12,7 @@ import {
 import { Check, Trash2, X } from 'lucide-react';
 import { AdminSidebar } from '../../../components/admin/AdminSidebar';
 import { ExperienceStaysLoader } from '../../../components/common/ExperienceStaysLoader';
+import { showAppAlert, showAppPrompt } from '../../../components/common/AppDialogProvider';
 import {
   Search,
   Eye,
@@ -633,7 +634,11 @@ export default function RequestedHostQueriesPage() {
                                         }
                                         if (!res.ok) {
                                           const err = await res.json().catch(() => ({}));
-                                          alert(err?.message || `Failed to approve (${res.status})`);
+                                          await showAppAlert({
+                                            variant: 'error',
+                                            title: 'Approval failed',
+                                            message: err?.message || `Failed to approve (${res.status})`,
+                                          });
                                           return;
                                         }
                                         window.location.reload();
@@ -647,7 +652,12 @@ export default function RequestedHostQueriesPage() {
                                       title="Sub-Admin Reject"
                                       aria-label="Sub-Admin Reject"
                                       onClick={async () => {
-                                        const reason = window.prompt('Enter rejection reason for Super Admin:');
+                                        const reason = await showAppPrompt({
+                                          title: 'Sub-Admin Rejection',
+                                          message: 'Enter rejection reason for Super Admin:',
+                                          placeholder: 'Reason for rejection...',
+                                          confirmLabel: 'Submit rejection',
+                                        });
                                         if (!reason || !reason.trim()) return;
                                         let token = getAdminToken();
                                         if (!token) return;
@@ -676,7 +686,11 @@ export default function RequestedHostQueriesPage() {
                                         }
                                         if (!res.ok) {
                                           const err = await res.json().catch(() => ({}));
-                                          alert(err?.message || `Failed to reject (${res.status})`);
+                                          await showAppAlert({
+                                            variant: 'error',
+                                            title: 'Rejection failed',
+                                            message: err?.message || `Failed to reject (${res.status})`,
+                                          });
                                           return;
                                         }
                                         window.location.reload();

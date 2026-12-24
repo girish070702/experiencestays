@@ -1,0 +1,76 @@
+/* Isolated Multi-Page Portfolio Theme & Motion Primitives
+ * Preserves Experience Stays brand palette with light, warm, colourful surfaces.
+ * Never mutates global SaaS tokens.
+ */
+
+.es-portfolio-root {
+  --es-navy: #1A1A1A;
+  --es-terracotta: #a94708;
+  --es-rose: #ff385c;
+  --es-rose-deep: #e00b41;
+  --es-ink: #1a1a1a;
+  --es-muted: #5e5e5e;
+  --es-sand: #faf7f2;
+  --es-blush: #fff5f6;
+  --es-apricot: #fdf4ec;
+  --es-mist: #F3F8F4;
+  --es-sage: #f3f8f4;
+  scroll-behavior: smooth;
+}
+
+.es-reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.es-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.es-image-clip {
+  clip-path: inset(6% 0% 6% 0% round 24px);
+  transition:
+    clip-path 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.es-reveal.is-visible .es-image-clip,
+.es-image-clip.is-visible {
+  clip-path: inset(0% 0% 0% 0% round 24px);
+}
+
+@keyframes esScrollPulse {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateY(6px);
+    opacity: 1;
+  }
+}
+
+.es-scroll-cue {
+  animation: esScrollPulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-portfolio-root {
+    scroll-behavior: auto;
+  }
+  .es-reveal,
+  .es-image-clip {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+    transition: none;
+  }
+  .es-scroll-cue {
+    animation: none;
+  }
+}

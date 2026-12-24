@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, ChevronDown, ChevronUp, Pencil, HelpCircle } from 'lucide-react';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 
 interface BasePriceModalProps {
   isOpen: boolean;
@@ -52,9 +53,12 @@ export const BasePriceModal: React.FC<BasePriceModalProps> = ({
           <button
             type="button"
             onClick={() =>
-              alert(
-                'Base price is the nightly rate guests pay before taxes. You can change it anytime.'
-              )
+              void showAppAlert({
+                variant: 'info',
+                title: 'Base price',
+                message:
+                  'Base price is the nightly rate guests pay before taxes. You can change it anytime.',
+              })
             }
             aria-label="Price help"
             className="w-8 h-8 rounded-full border border-neutral-300 flex items-center justify-center text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer"

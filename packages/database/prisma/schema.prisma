@@ -58,6 +58,7 @@ model User {
   appeals          UserAppeal[]
   helpQueries      HelpQuery[]
   verifications    UserVerification[]
+  wishlistItems    WishlistItem[]
 
   @@map("users")
 }
@@ -136,14 +137,52 @@ model HostApplication {
 
   // Media
   photos               Json              // Array of { url: string, isCover: boolean, orderIndex: number }
+  photoTour            Json?             @map("photo_tour") // Record<spaceId, string[]>
+  sleepingArrangements Json?             @map("sleeping_arrangements") // Record<roomId, { roomId, label, photoUrl?, beds }>
 
   // Commercial, Pricing & Booking Settings
-  bookingType          String            @default("MANUAL_REVIEW") @map("booking_type") @db.VarChar(50) // MANUAL_REVIEW, INSTANT_BOOK
+  bookingType          String            @default("MANUAL_REVIEW") @map("booking_type") @db.VarChar(50) // MANUAL_REVIEW, INSTANT_BOOK, INSTANT_TRACK_RECORD
+  preBookingMessage    String?           @map("pre_booking_message") @db.VarChar(400)
   basePricePaise       BigInt            @default(0) @map("base_price_paise") // stored in integer paise (e.g. ₹2,201 = 220100)
   hasWeekendSurcharge  Boolean           @default(false) @map("has_weekend_surcharge")
   weekendSurchargeRate Int               @default(6) @map("weekend_surcharge_rate")
   discounts            Json?             // { topRatedPercent, newListingPercent, weeklyPercent, lastMinutePercent }
   safetyDisclosures    Json?             @map("safety_disclosures") // { hasExteriorCameras, hasNoiseMonitors, hasWeaponsOnProperty }
+
+  // Availability Settings
+  minNights            Int               @default(1) @map("min_nights")
+  maxNights            Int               @default(365) @map("max_nights")
+  allowLongerStays     Boolean           @default(false) @map("allow_longer_stays")
+  advanceNotice        String            @default("SAME_DAY") @map("advance_notice") @db.VarChar(20)
+  allowSameDayRequests Boolean           @default(false) @map("allow_same_day_requests")
+  sameDayCutoffTime    String            @default("12:00 am") @map("same_day_cutoff_time") @db.VarChar(20)
+  customMinNightsByDay Json?             @map("custom_min_nights_by_day")
+
+  // Extended Property Type Details
+  totalFloors          Int?              @map("total_floors")
+  listingFloor         Int?              @map("listing_floor")
+  yearBuilt            Int?              @map("year_built")
+  propertySize         Int?              @map("property_size")
+  sizeUnit             String?           @map("size_unit") @db.VarChar(10)
+
+  // Extended Listing Description Sections
+  propertyDetailsText  String?           @map("property_details_text") @db.Text
+  guestAccessText      String?           @map("guest_access_text") @db.Text
+  guestInteractionText String?           @map("guest_interaction_text") @db.Text
+  otherDetailsText     String?           @map("other_details_text") @db.Text
+  accessibilityFeatures Json?            @map("accessibility_features")
+
+  // Extended Location Editor Fields
+  publicAddressParts       Json?             @map("public_address_parts")
+  neighbourhoodDescription String?           @map("neighbourhood_description") @db.Text
+  gettingAroundText        String?           @map("getting_around_text") @db.Text
+  scenicViews              Json?             @map("scenic_views")
+  houseRules               Json?             @map("house_rules")
+
+  // Cancellation Policy
+  shortTermCancellationPolicy String         @default("MODERATE") @map("short_term_cancellation_policy") @db.VarChar(30)
+  longTermCancellationPolicy  String         @default("FIRM_LONG_TERM") @map("long_term_cancellation_policy") @db.VarChar(30)
+  nonRefundableOption         Boolean        @default(false) @map("non_refundable_option")
 
   // Regulatory & Residential Details (Phase 02.3 - Private Data)
   residentialAddress   Json?             @map("residential_address") // { country, flatHouse, streetAddress, landmark, locality, city, state, pinCode }
@@ -157,6 +196,7 @@ model HostApplication {
 
   // Status & Governance
   status               ApplicationStatus @default(PENDING_REVIEW)
+  preBlockStatus       ApplicationStatus? @map("pre_block_status")
   systemStatus         String?           @map("system_status") @db.VarChar(40)
   systemCheckedAt      DateTime?         @map("system_checked_at") @db.Timestamptz
   subAdminStatus       String?           @map("sub_admin_status") @db.VarChar(40)
@@ -178,6 +218,7 @@ model HostApplication {
   updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz
 
   user                 User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  wishlistItems        WishlistItem[]
 
   @@index([status])
   @@index([applicantEmail])
@@ -410,4 +451,27 @@ model UserVerification {
   @@index([userId, status])
   @@index([status, createdAt(sort: Desc)])
   @@map("user_verifications")
+}
+
+model PlatformSetting {
+  key       String   @id @db.VarChar(80)
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("platform_settings")
+}
+
+model WishlistItem {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  listingId String   @map("listing_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing HostApplication @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@index([userId])
+  @@map("wishlist_items")
 }

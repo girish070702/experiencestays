@@ -5,6 +5,23 @@ import Link from 'next/link';
 import { Search, MapPin, Sparkles, RefreshCw } from 'lucide-react';
 import { PublicExploreListing, PublicListingDetailModal } from './PublicListingDetailModal';
 
+const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
+function resolveCover(photos: any[], photoTour?: Record<string, string[]> | null): string {
+  const list = Array.isArray(photos) ? photos : [];
+  const raw =
+    list.find((p) => typeof p === 'object' && p?.isCover)?.url ||
+    (typeof list[0] === 'string' ? list[0] : list[0]?.url) ||
+    Object.values(photoTour || {}).flat().find((u) => typeof u === 'string' && u.trim()) ||
+    '';
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!s) return '';
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+):4000(\/|$)/i.test(s)) {
+    return s.replace(/^https?:\/\/[^/]+/i, API_ORIGIN);
+  }
+  if (/^https?:\/\//i.test(s) || s.startsWith('/images/')) return s;
+  return s.startsWith('/') ? `${API_ORIGIN}${s}` : `${API_ORIGIN}/${s}`;
+}
+
 const CATEGORIES = ['All', 'House', 'Apartment', 'Villa', 'Cabin', 'Hotel', 'Tent', 'Farm'];
 
 export const ExploreStaysSection: React.FC = () => {
@@ -46,7 +63,7 @@ export const ExploreStaysSection: React.FC = () => {
   }, [fetchListings]);
 
   return (
-    <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-8 flex-1">
+    <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-8">
       {/* Search & Category Filter Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200">
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -118,7 +135,7 @@ export const ExploreStaysSection: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pt-8">
           {listings.map((item) => {
-            const cover = item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url;
+            const cover = resolveCover(item.photos, item.photoTour);
             const priceRupees = Math.round(item.basePriceRupees || (item.basePricePaise || 0) / 100);
             return (
               <Link

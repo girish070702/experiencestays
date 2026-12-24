@@ -5,11 +5,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuthService } from '../auth/auth.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class ProfileService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly authService: AuthService,
+  ) {}
 
   async getMyProfile(userId: string) {
     return this.prisma.userProfile.upsert({
@@ -89,10 +93,13 @@ export class ProfileService {
     return updated;
   }
 
-  async verifyMyPhone(userId: string, phone: string) {
+  async verifyMyPhone(userId: string, phone: string, otp: string) {
     const cleanPhone = (phone || '').replace(/[\s()-]/g, '').trim();
     if (!cleanPhone || !/^\+?[1-9]\d{7,14}$/.test(cleanPhone)) {
       throw new BadRequestException('A valid phone number is required.');
+    }
+    if (!otp || !/^\d{6}$/.test(otp.trim())) {
+      throw new BadRequestException('A valid 6-digit verification code is required.');
     }
 
     const existingOwner = await this.prisma.user.findFirst({
@@ -105,6 +112,8 @@ export class ProfileService {
     if (existingOwner) {
       throw new BadRequestException('This phone number is already associated with another account.');
     }
+
+    this.authService.consumeOtpForIdentifier(cleanPhone, otp);
 
     return this.prisma.user.update({
       where: { id: userId },
