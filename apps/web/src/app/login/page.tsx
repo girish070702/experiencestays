@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSafeRedirectUrl } from '@/lib/safe-redirect';
+import { persistClientSession } from '@/lib/auth-session';
 import {
   X,
   Check,
@@ -139,6 +140,7 @@ function LoginFormContent() {
     try {
       const res = await fetch(`${apiUrl}/auth/verify-otp`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           identifier: identifier.trim(),
@@ -164,8 +166,7 @@ function LoginFormContent() {
 
       if (data.data.exists && data.data.accessToken) {
         // User exists and is logged in!
-        localStorage.setItem('accessToken', data.data.accessToken);
-        localStorage.setItem('currentUser', JSON.stringify(data.data.user));
+        persistClientSession(data.data.accessToken, data.data.user);
         router.push(redirectUrl);
       } else {
         // Advance to account creation
@@ -232,6 +233,7 @@ function LoginFormContent() {
     try {
       const res = await fetch(`${apiUrl}/auth/login`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           identifier: identifier.trim(),
@@ -256,8 +258,7 @@ function LoginFormContent() {
       }
 
       if (data.data?.accessToken) {
-        localStorage.setItem('accessToken', data.data.accessToken);
-        localStorage.setItem('currentUser', JSON.stringify(data.data.user));
+        persistClientSession(data.data.accessToken, data.data.user);
         router.push(redirectUrl);
       } else {
         throw new Error('Authentication succeeded but session token is missing.');
@@ -334,6 +335,7 @@ function LoginFormContent() {
     try {
       const res = await fetch(`${apiUrl}/auth/register-guest`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email.toLowerCase(),
@@ -357,8 +359,7 @@ function LoginFormContent() {
         throw new Error(data.message || 'Registration failed.');
       }
 
-      localStorage.setItem('accessToken', data.data.accessToken);
-      localStorage.setItem('currentUser', JSON.stringify(data.data.user));
+      persistClientSession(data.data.accessToken, data.data.user);
       const alId = Math.floor(1000000000 + Math.random() * 9000000000);
       router.push(`/airlock?al_id=${alId}&redirect_url=${encodeURIComponent(redirectUrl)}`);
     } catch (err: any) {

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { AdminSidebar } from '../../../../components/admin/AdminSidebar';
 import { ExperienceStaysLoader } from '../../../../components/common/ExperienceStaysLoader';
+import { showAppAlert } from '../../../../components/common/AppDialogProvider';
 import {
   Inbox,
   Search,
@@ -165,7 +166,11 @@ export default function AdminQueriesDeskPage() {
           : prev
       );
     } catch (err: any) {
-      alert(err.message || 'Failed to update status.');
+      await showAppAlert({
+        variant: 'error',
+        title: 'Status update failed',
+        message: err.message || 'Failed to update status.',
+      });
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -203,7 +208,11 @@ export default function AdminQueriesDeskPage() {
       setNoteSuccess(true);
       setTimeout(() => setNoteSuccess(false), 3000);
     } catch (err: any) {
-      alert(err.message || 'Failed to save note.');
+      await showAppAlert({
+        variant: 'error',
+        title: 'Save failed',
+        message: err.message || 'Failed to save note.',
+      });
     } finally {
       setIsSavingNote(false);
     }

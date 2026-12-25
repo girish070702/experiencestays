@@ -21,6 +21,7 @@ import { PasswordLoginScreen } from './src/screens/PasswordLoginScreen';
 import { SignupScreen } from './src/screens/SignupScreen';
 import { GuestHomeScreen } from './src/screens/GuestHomeScreen';
 import { ExploreScreen } from './src/screens/ExploreScreen';
+import { WishlistsScreen } from './src/screens/WishlistsScreen';
 import { COLORS, sharedStyles } from './src/theme/tokens';
 
 type AppTab = 'EXPLORE' | 'WISHLISTS' | 'TRIPS' | 'MESSAGES' | 'PROFILE';
@@ -166,6 +167,12 @@ export default function App() {
         <View style={{ flex: 1 }}>
           {activeTab === 'EXPLORE' ? (
             <ExploreScreen />
+          ) : activeTab === 'WISHLISTS' ? (
+            <WishlistsScreen
+              user={user}
+              onRequireAuth={() => setAuthStep('IDENTIFIER')}
+              onGoExplore={() => setActiveTab('EXPLORE')}
+            />
           ) : activeTab === 'PROFILE' && user ? (
             <GuestHomeScreen
               user={user}
@@ -176,7 +183,6 @@ export default function App() {
             <View style={{ flex: 1, padding: 24, justifyContent: 'center' }}>
               <Text style={sharedStyles.brandPill}>Experience Stays • Mobile</Text>
               <Text style={sharedStyles.title}>
-                {activeTab === 'WISHLISTS' && 'Your wishlists'}
                 {activeTab === 'TRIPS' && 'Your trips'}
                 {activeTab === 'MESSAGES' && 'Messages'}
                 {activeTab === 'PROFILE' && 'Log in to your profile'}

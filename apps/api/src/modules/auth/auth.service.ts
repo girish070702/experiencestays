@@ -1,5 +1,8 @@
 import {
   Injectable,
+  Inject,
+  Optional,
+  forwardRef,
   ConflictException,
   UnauthorizedException,
   ForbiddenException,
@@ -13,6 +16,7 @@ import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
+import { ModerationService } from '../moderation/moderation.service';
 import { PasswordService } from './password.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -41,6 +45,9 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService?: ConfigService,
     private readonly adminNotifications?: AdminNotificationsService,
+    @Optional()
+    @Inject(forwardRef(() => ModerationService))
+    private readonly moderationService?: ModerationService,
   ) {
     const secret =
       this.configService?.get<string>('JWT_ACCESS_SECRET') ||
@@ -197,7 +204,7 @@ export class AuthService {
   }
 
   /**
-   * Rotates a refresh token and issues a new dual-token pair
+   * Rotates a refresh token and issues a new dual-token pair (rolling 7-day inactivity window)
    */
   async refreshToken(
     rawRefreshToken: string,
@@ -207,28 +214,9 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token is required');
     }
 
-    // Find all unrevoked sessions not yet expired
-    const activeSessions = await this.prisma.userSession.findMany({
-      where: {
-        expiresAt: { gt: new Date() },
-      },
-      include: {
-        user: {
-          include: {
-            roles: { include: { role: true } },
-          },
-        },
-      },
+    const matchedSession = await this.findSessionByRefreshToken(rawRefreshToken, {
+      includeUser: true,
     });
-
-    let matchedSession = null;
-    for (const session of activeSessions) {
-      const isMatch = await this.passwordService.verify(session.refreshTokenHash, rawRefreshToken);
-      if (isMatch) {
-        matchedSession = session;
-        break;
-      }
-    }
 
     if (!matchedSession) {
       throw new UnauthorizedException('Invalid or expired refresh token');
@@ -243,7 +231,15 @@ export class AuthService {
       throw new UnauthorizedException('Token reuse detected. All sessions revoked for security.');
     }
 
-    // Invalidate old session
+    if (
+      !matchedSession.user ||
+      matchedSession.user.status !== UserStatus.ACTIVE ||
+      matchedSession.user.deletedAt
+    ) {
+      throw new UnauthorizedException('User account is inactive or revoked');
+    }
+
+    // Invalidate old session before issuing rotated rolling 7-day session
     await this.prisma.userSession.update({
       where: { id: matchedSession.id },
       data: { isRevoked: true },
@@ -265,19 +261,16 @@ export class AuthService {
   async logout(rawRefreshToken?: string): Promise<boolean> {
     if (!rawRefreshToken) return true;
 
-    const sessions = await this.prisma.userSession.findMany({
-      where: { isRevoked: false },
+    const matchedSession = await this.findSessionByRefreshToken(rawRefreshToken, {
+      includeUser: false,
+      onlyActive: true,
     });
 
-    for (const session of sessions) {
-      const isMatch = await this.passwordService.verify(session.refreshTokenHash, rawRefreshToken);
-      if (isMatch) {
-        await this.prisma.userSession.update({
-          where: { id: session.id },
-          data: { isRevoked: true },
-        });
-        return true;
-      }
+    if (matchedSession) {
+      await this.prisma.userSession.update({
+        where: { id: matchedSession.id },
+        data: { isRevoked: true },
+      });
     }
 
     return true;
@@ -329,6 +322,18 @@ export class AuthService {
       message: `Confirmation code sent to ${rawIdentifier}`,
       ...(isProduction ? {} : { devOtp: code }),
     };
+  }
+
+  /**
+   * Verifies and consumes an issued OTP for an identifier without creating a login session.
+   */
+  consumeOtpForIdentifier(identifier: string, code: string): void {
+    const key = identifier.replace(/[\s()-]/g, '').trim().toLowerCase();
+    const stored = this.otpStore.get(key);
+    if (!stored || stored.code !== code.trim() || stored.expiresAt <= Date.now()) {
+      throw new UnauthorizedException('Invalid or expired verification code. Please try again.');
+    }
+    this.otpStore.delete(key);
   }
 
   /**
@@ -637,6 +642,16 @@ export class AuthService {
       data: { status: status as any },
     });
 
+    if (status === 'SUSPENDED') {
+      await this.prisma.userSession?.updateMany({
+        where: { userId, isRevoked: false },
+        data: { isRevoked: true },
+      });
+      await this.moderationService?.blockUserListingsForSecurity([userId]);
+    } else if (status === 'ACTIVE') {
+      await this.moderationService?.restoreUserListingsFromSecurity([userId]);
+    }
+
     return {
       id: updated.id,
       email: updated.email,
@@ -675,11 +690,79 @@ export class AuthService {
   // PRIVATE HELPERS
   // --------------------------------------------------------------------------
 
+  private async findSessionByRefreshToken(
+    rawRefreshToken: string,
+    options: { includeUser: boolean; onlyActive?: boolean },
+  ): Promise<any | null> {
+    const now = new Date();
+    const userInclude = options.includeUser
+      ? { user: { include: { roles: { include: { role: true } } } } }
+      : undefined;
+
+    const dotIdx = rawRefreshToken.indexOf('.');
+    if (dotIdx > 0) {
+      const sessionId = rawRefreshToken.slice(0, dotIdx);
+      const secret = rawRefreshToken.slice(dotIdx + 1);
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRe.test(sessionId) || !secret) {
+        return null;
+      }
+      const session = await this.prisma.userSession.findUnique({
+        where: { id: sessionId },
+        ...(userInclude ? { include: userInclude } : {}),
+      });
+      if (!session || session.expiresAt <= now) {
+        return null;
+      }
+      if (options.onlyActive && session.isRevoked) {
+        return null;
+      }
+      const isMatch = await this.passwordService.verify(session.refreshTokenHash, secret);
+      return isMatch ? session : null;
+    }
+
+    // Legacy fallback for tokens issued prior to sessionId-prefixed format
+    const batchSize = 50;
+    let cursorId: string | undefined;
+    while (true) {
+      const sessions = await this.prisma.userSession.findMany({
+        where: {
+          expiresAt: { gt: now },
+          ...(options.onlyActive ? { isRevoked: false } : {}),
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: batchSize,
+        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+        ...(userInclude ? { include: userInclude } : {}),
+      });
+
+      if (sessions.length === 0) {
+        return null;
+      }
+
+      for (const session of sessions) {
+        const isMatch = await this.passwordService.verify(session.refreshTokenHash, rawRefreshToken);
+        if (isMatch) {
+          return session;
+        }
+      }
+
+      if (sessions.length < batchSize) {
+        return null;
+      }
+      const nextCursorId = sessions[sessions.length - 1]?.id;
+      if (!nextCursorId) {
+        return null;
+      }
+      cursorId = nextCursorId;
+    }
+  }
+
   private async generateSessionAndTokens(
     user: AuthenticatedUser,
     meta: { userAgent?: string; ip?: string },
   ): Promise<{ accessToken: string; refreshToken: string }> {
-    // 1. Generate JWT Access Token
+    // 1. Generate JWT Access Token (15m)
     const payload = {
       sub: user.id,
       email: user.email,
@@ -691,16 +774,18 @@ export class AuthService {
       expiresIn: this.jwtExpiresIn,
     });
 
-    // 2. Generate CSPRNG 256-bit Refresh Token string
-    const rawRefreshToken = crypto.randomBytes(32).toString('hex');
-    const refreshTokenHash = await this.passwordService.hash(rawRefreshToken);
+    // 2. Generate O(1)-indexed composite refresh token (<sessionId>.<256-bit secret>)
+    const sessionId = crypto.randomUUID();
+    const rawSecret = crypto.randomBytes(32).toString('hex');
+    const refreshTokenHash = await this.passwordService.hash(rawSecret);
 
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + this.refreshExpiresInDays);
 
-    // 3. Persist session
+    // 3. Persist session with rolling 7-day inactivity expiry
     await this.prisma.userSession.create({
       data: {
+        id: sessionId,
         userId: user.id,
         refreshTokenHash,
         userAgent: meta.userAgent?.slice(0, 500) || null,
@@ -709,7 +794,7 @@ export class AuthService {
       },
     });
 
-    return { accessToken, refreshToken: rawRefreshToken };
+    return { accessToken, refreshToken: `${sessionId}.${rawSecret}` };
   }
 
   private consumeOtp(identifier: string, code: string, label: string): void {
@@ -988,12 +1073,13 @@ export class AuthService {
       },
     });
 
-    // If appeal is approved, automatically unblock user to ACTIVE!
+    // If appeal is approved, automatically unblock user to ACTIVE and restore security-blocked listings!
     if (decision === 'APPROVED') {
       await this.prisma.user.update({
         where: { id: appeal.userId },
         data: { status: UserStatus.ACTIVE },
       });
+      await this.moderationService?.restoreUserListingsFromSecurity([appeal.userId]);
     }
 
     return {

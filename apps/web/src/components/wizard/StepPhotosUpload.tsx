@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import { ImagePlus, Plus, Trash2, Upload, AlertCircle } from 'lucide-react';
-import { uploadMediaImages } from '@/lib/media-upload';
+import { PartialMediaUploadError, uploadMediaImages } from '@/lib/media-upload';
 import { ExperienceStaysLoader } from '../common/ExperienceStaysLoader';
 import { HostListingDraft } from './wizard-types';
 
@@ -58,6 +58,17 @@ export const StepPhotosUpload: React.FC<StepPhotosUploadProps> = ({
       ]);
       onChange(nextPhotos);
     } catch (err) {
+      if (err instanceof PartialMediaUploadError && err.uploadedItems.length > 0) {
+        const nextPhotos = normalizePhotoOrder([
+          ...photos,
+          ...err.uploadedItems.slice(0, remainingSlots).map((item, idx) => ({
+            url: item.url,
+            isCover: photos.length === 0 && idx === 0,
+            orderIndex: photos.length + idx,
+          })),
+        ]);
+        onChange(nextPhotos);
+      }
       setUploadError(err instanceof Error ? err.message : 'Unable to upload selected photos.');
     } finally {
       setIsUploading(false);

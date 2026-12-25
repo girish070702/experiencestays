@@ -19,6 +19,7 @@ import { CountryOption, DEFAULT_COUNTRY } from '@/lib/countries';
 import { ExperienceStaysLoader } from '../common/ExperienceStaysLoader';
 import { BasePriceModal } from './BasePriceModal';
 import { WeekendAdjustmentModal } from './WeekendAdjustmentModal';
+import { showAppAlert } from '../common/AppDialogProvider';
 import {
   HouseIcon,
   ApartmentIcon,
@@ -114,6 +115,7 @@ const AirbnbMapPinIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h
 interface WizardStepRendererProps {
   currentStep: number;
   draft: HostListingDraft;
+  instantBookEnabled?: boolean;
   updateDraft: (updates: Partial<HostListingDraft>) => void;
   onOpenAddressModal: () => void;
   onOpenSimilarModal: () => void;
@@ -122,6 +124,7 @@ interface WizardStepRendererProps {
 export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
   currentStep,
   draft,
+  instantBookEnabled = true,
   updateDraft,
   onOpenAddressModal,
   onOpenSimilarModal,
@@ -251,6 +254,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
   const [isWeekendModalOpen, setIsWeekendModalOpen] = useState<boolean>(false);
   const [isVideoReady, setIsVideoReady] = useState<boolean>(false);
 
+  const handleVideoLoadedData = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    setIsVideoReady(true);
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      e.currentTarget.pause();
+    }
+  };
+
   useEffect(() => {
     setIsVideoReady(false);
     const timer = setTimeout(() => setIsVideoReady(true), 2500);
@@ -303,12 +313,7 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               autoPlay={false}
               muted
               playsInline
-              onLoadedData={(e) => {
-                setIsVideoReady(true);
-                if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                  e.currentTarget.pause();
-                }
-              }}
+              onLoadedData={handleVideoLoadedData}
               onCanPlay={() => setIsVideoReady(true)}
               className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${isVideoReady ? 'opacity-100' : 'opacity-0'
                 }`}
@@ -791,10 +796,10 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
             <video
               ref={videoRef2}
               src="/animations/step-2-animation.mp4"
-              autoPlay
+              autoPlay={false}
               muted
               playsInline
-              onLoadedData={() => setIsVideoReady(true)}
+              onLoadedData={handleVideoLoadedData}
               onCanPlay={() => setIsVideoReady(true)}
               className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${isVideoReady ? 'opacity-100' : 'opacity-0'
                 }`}
@@ -846,8 +851,8 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
                   type="button"
                   onClick={() => toggleAmenity(item.id)}
                   className={`min-h-[72px] sm:min-h-[80px] px-5 py-4 rounded-2xl border text-left flex items-center justify-between transition-all duration-150 cursor-pointer ${isSelected
-                      ? 'border-2 border-neutral-900 bg-neutral-50/40 ring-1 ring-neutral-900 shadow-sm'
-                      : 'border-neutral-200 hover:border-neutral-900 bg-white'
+                    ? 'border-2 border-neutral-900 bg-neutral-50/40 ring-1 ring-neutral-900 shadow-sm'
+                    : 'border-neutral-200 hover:border-neutral-900 bg-white'
                     }`}
                 >
                   <span className="text-sm sm:text-[15px] font-semibold text-neutral-900 leading-snug pr-3">
@@ -932,8 +937,8 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
                   type="button"
                   onClick={() => toggleHighlight(h.id)}
                   className={`px-5 py-3 sm:px-6 sm:py-3.5 rounded-full text-sm font-medium border flex items-center gap-2.5 sm:gap-3 transition-all duration-150 cursor-pointer ${isSelected
-                      ? 'border-2 border-neutral-900 bg-neutral-100 ring-1 ring-neutral-900 font-semibold text-neutral-900 shadow-sm'
-                      : 'border-neutral-300 hover:border-neutral-900 bg-white text-neutral-800'
+                    ? 'border-2 border-neutral-900 bg-neutral-100 ring-1 ring-neutral-900 font-semibold text-neutral-900 shadow-sm'
+                    : 'border-neutral-300 hover:border-neutral-900 bg-white text-neutral-800'
                     }`}
                 >
                   <Icon className="w-5 h-5 text-neutral-900 stroke-[1.8] shrink-0" />
@@ -1053,10 +1058,10 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
             <video
               ref={videoRef3}
               src="/animations/step-3-animation.mp4"
-              autoPlay
+              autoPlay={false}
               muted
               playsInline
-              onLoadedData={() => setIsVideoReady(true)}
+              onLoadedData={handleVideoLoadedData}
               onCanPlay={() => setIsVideoReady(true)}
               className={`w-full max-w-[660px] lg:max-w-[760px] xl:max-w-[840px] 2xl:max-w-[900px] h-auto object-contain select-none pointer-events-none transition-opacity duration-300 ${isVideoReady ? 'opacity-100' : 'opacity-0'
                 }`}
@@ -1090,8 +1095,8 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               type="button"
               onClick={() => updateDraft({ bookingType: 'REQUEST' })}
               className={`w-full p-5 sm:p-6 rounded-2xl border text-left flex items-start justify-between gap-4 transition-all duration-150 cursor-pointer ${draft.bookingType === 'REQUEST'
-                  ? 'border-2 border-neutral-900 bg-neutral-50/70 ring-1 ring-neutral-900 shadow-sm'
-                  : 'border-neutral-200 hover:border-neutral-900 bg-white'
+                ? 'border-2 border-neutral-900 bg-neutral-50/70 ring-1 ring-neutral-900 shadow-sm'
+                : 'border-neutral-200 hover:border-neutral-900 bg-white'
                 }`}
             >
               <div className="flex flex-col pr-2">
@@ -1108,24 +1113,26 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               <CalendarCheck className="w-7 h-7 sm:w-8 sm:h-8 text-neutral-900 stroke-[1.8] shrink-0 mt-0.5" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => updateDraft({ bookingType: 'INSTANT' })}
-              className={`w-full p-5 sm:p-6 rounded-2xl border text-left flex items-start justify-between gap-4 transition-all duration-150 cursor-pointer ${draft.bookingType === 'INSTANT'
+            {instantBookEnabled && (
+              <button
+                type="button"
+                onClick={() => updateDraft({ bookingType: 'INSTANT' })}
+                className={`w-full p-5 sm:p-6 rounded-2xl border text-left flex items-start justify-between gap-4 transition-all duration-150 cursor-pointer ${draft.bookingType === 'INSTANT'
                   ? 'border-2 border-neutral-900 bg-neutral-50/70 ring-1 ring-neutral-900 shadow-sm'
                   : 'border-neutral-200 hover:border-neutral-900 bg-white'
-                }`}
-            >
-              <div className="flex flex-col pr-2">
-                <h4 className="text-base sm:text-lg font-semibold text-neutral-900">
-                  Use Instant Book
-                </h4>
-                <p className="text-xs sm:text-sm text-neutral-500 mt-1.5 leading-relaxed">
-                  Let guests book automatically.
-                </p>
-              </div>
-              <Zap className="w-7 h-7 sm:w-8 sm:h-8 text-neutral-900 stroke-[1.8] shrink-0 mt-0.5" />
-            </button>
+                  }`}
+              >
+                <div className="flex flex-col pr-2">
+                  <h4 className="text-base sm:text-lg font-semibold text-neutral-900">
+                    Use Instant Book
+                  </h4>
+                  <p className="text-xs sm:text-sm text-neutral-500 mt-1.5 leading-relaxed">
+                    Let guests book automatically.
+                  </p>
+                </div>
+                <Zap className="w-7 h-7 sm:w-8 sm:h-8 text-neutral-900 stroke-[1.8] shrink-0 mt-0.5" />
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -1263,8 +1270,8 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
 
                 <div
                   className={`w-6 h-6 rounded-md border flex items-center justify-center transition-all shrink-0 ${draft.discounts.topRated
-                      ? 'bg-neutral-900 border-neutral-900 text-white'
-                      : 'border-neutral-300 bg-white'
+                    ? 'bg-neutral-900 border-neutral-900 text-white'
+                    : 'border-neutral-300 bg-white'
                     }`}
                   onClick={() =>
                     updateDraft({
@@ -1283,7 +1290,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
 
               <button
                 type="button"
-                onClick={() => alert('Top-rated discount stacks with other promotional discounts.')}
+                onClick={() =>
+                  void showAppAlert({
+                    variant: 'info',
+                    title: 'Discount stacking',
+                    message: 'Top-rated discount stacks with other promotional discounts.',
+                  })
+                }
                 className="text-xs text-neutral-500 underline text-center mt-3 cursor-pointer hover:text-black"
               >
                 Combines with other discounts
@@ -1349,8 +1362,8 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
 
                     <div
                       className={`w-6 h-6 rounded-md border flex items-center justify-center transition-all shrink-0 ${isChecked
-                          ? 'bg-neutral-900 border-neutral-900 text-white'
-                          : 'border-neutral-300 bg-white'
+                        ? 'bg-neutral-900 border-neutral-900 text-white'
+                        : 'border-neutral-300 bg-white'
                         }`}
                     >
                       {isChecked && <Check className="w-4 h-4 text-white stroke-[3]" />}
@@ -1362,7 +1375,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
 
             <button
               type="button"
-              onClick={() => alert('Discounts help your listing rank higher in search results.')}
+              onClick={() =>
+                void showAppAlert({
+                  variant: 'info',
+                  title: 'About discounts',
+                  message: 'Discounts help your listing rank higher in search results.',
+                })
+              }
               className="text-xs text-neutral-600 underline text-center mt-6 cursor-pointer hover:text-black block mx-auto"
             >
               Learn more about discounts
@@ -1383,7 +1402,13 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
               <span>Does your place have any of these?</span>
               <button
                 type="button"
-                onClick={() => alert('Guests must be notified about security devices on the premises.')}
+                onClick={() =>
+                  void showAppAlert({
+                    variant: 'info',
+                    title: 'Security devices disclosure',
+                    message: 'Guests must be notified about security devices on the premises.',
+                  })
+                }
                 className="w-4 h-4 rounded-full border border-neutral-400 flex items-center justify-center text-[10px] text-neutral-600 hover:bg-neutral-100"
               >
                 i
@@ -1422,8 +1447,8 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
                     <span className="text-base text-neutral-900 font-normal">{item.label}</span>
                     <div
                       className={`w-6 h-6 rounded-md border flex items-center justify-center transition-all ${isChecked
-                          ? 'bg-neutral-900 border-neutral-900 text-white'
-                          : 'border-neutral-300 group-hover:border-neutral-500 bg-white'
+                        ? 'bg-neutral-900 border-neutral-900 text-white'
+                        : 'border-neutral-300 group-hover:border-neutral-500 bg-white'
                         }`}
                     >
                       {isChecked && <Check className="w-4 h-4 text-white stroke-[3]" />}
@@ -1591,8 +1616,8 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
                 type="button"
                 onClick={() => updateDraft({ isBusinessEntity: true })}
                 className={`py-3.5 px-4 rounded-2xl border text-center text-sm font-semibold transition-all cursor-pointer ${draft.isBusinessEntity
-                    ? 'border-2 border-neutral-900 bg-neutral-50/70 ring-1 ring-neutral-900 text-neutral-900 shadow-sm'
-                    : 'border-neutral-300 bg-white text-neutral-800 hover:border-neutral-900'
+                  ? 'border-2 border-neutral-900 bg-neutral-50/70 ring-1 ring-neutral-900 text-neutral-900 shadow-sm'
+                  : 'border-neutral-300 bg-white text-neutral-800 hover:border-neutral-900'
                   }`}
               >
                 Yes
@@ -1601,8 +1626,8 @@ export const WizardStepRenderer: React.FC<WizardStepRendererProps> = ({
                 type="button"
                 onClick={() => updateDraft({ isBusinessEntity: false })}
                 className={`py-3.5 px-4 rounded-2xl border text-center text-sm font-semibold transition-all cursor-pointer ${!draft.isBusinessEntity
-                    ? 'border-2 border-neutral-900 bg-neutral-50/70 ring-1 ring-neutral-900 text-neutral-900 shadow-sm'
-                    : 'border-neutral-300 bg-white text-neutral-800 hover:border-neutral-900'
+                  ? 'border-2 border-neutral-900 bg-neutral-50/70 ring-1 ring-neutral-900 text-neutral-900 shadow-sm'
+                  : 'border-neutral-300 bg-white text-neutral-800 hover:border-neutral-900'
                   }`}
               >
                 No

@@ -152,14 +152,14 @@ export default function AdminBlockedIpsPage() {
               <tbody className="divide-y divide-neutral-200/80">
                 {isLoading && (
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-neutral-400">
+                    <td colSpan={7} className="py-12 text-center text-neutral-400">
                       <ExperienceStaysLoader size="sm" text="Loading blocked IPs..." />
                     </td>
                   </tr>
                 )}
                 {!isLoading && ips.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-neutral-400">
+                    <td colSpan={7} className="py-12 text-center text-neutral-400">
                       <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-emerald-500" />
                       <span>No blocked IP addresses right now.</span>
                     </td>

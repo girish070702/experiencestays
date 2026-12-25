@@ -3,6 +3,8 @@
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { getValidAccessToken, refreshAccessToken } from '@/lib/auth-session';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 import {
   X,
   ChevronDown,
@@ -114,12 +116,12 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
     frontImage?: string | null;
     backImage?: string | null;
   }) => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('accessToken')
-        : null;
+    const token = await getValidAccessToken({ allowRefreshWithoutHint: true });
     if (!token) {
-      alert('Please sign in to submit identity verification.');
+      await showAppAlert({
+        variant: 'session_expired',
+        message: 'Your session has expired. Please sign in again to submit identity verification.',
+      });
       return;
     }
 
@@ -127,23 +129,45 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
     try {
       const apiUrl =
         process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-      const res = await fetch(`${apiUrl}/user-verifications`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
+      const sendReq = (bearer: string) =>
+        fetch(`${apiUrl}/user-verifications`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${bearer}`,
+          },
+          body: JSON.stringify(payload),
+        });
+      let res = await sendReq(token);
+      if (res.status === 401) {
+        const fresh = await refreshAccessToken({ force: true });
+        if (fresh) {
+          res = await sendReq(fresh);
+        } else {
+          await showAppAlert({
+            variant: 'session_expired',
+            message: 'Your session has expired. Please sign in again to submit identity verification.',
+          });
+          return;
+        }
+      }
       if (!res.ok) {
         const err = await res.json().catch(() => null);
-        alert(err?.message || 'Failed to submit verification.');
+        await showAppAlert({
+          variant: 'error',
+          title: 'Verification failed',
+          message: err?.message || 'Failed to submit verification.',
+        });
         return;
       }
       onSuccess();
       onClose();
     } catch {
-      alert('Network error while submitting verification.');
+      await showAppAlert({
+        variant: 'error',
+        title: 'Network error',
+        message: 'Network error while submitting verification.',
+      });
     } finally {
       setIsLoading(false);
     }
@@ -152,7 +176,11 @@ export const IdentityVerificationModal: React.FC<IdentityVerificationModalProps>
   const handleDigiLockerVerify = async () => {
     const cleaned = aadhaarNumber.replace(/\s+/g, '');
     if (!/^\d{12}$/.test(cleaned)) {
-      alert('Please enter a valid 12-digit Aadhaar card number.');
+      await showAppAlert({
+        variant: 'error',
+        title: 'Invalid Aadhaar number',
+        message: 'Please enter a valid 12-digit Aadhaar card number.',
+      });
       return;
     }
     await submitVerificationToApi({

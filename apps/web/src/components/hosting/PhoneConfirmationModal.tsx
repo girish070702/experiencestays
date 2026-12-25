@@ -3,15 +3,16 @@
 import React, { useState } from 'react';
 import { X, ChevronDown, Check } from 'lucide-react';
 import { COUNTRIES } from '@/lib/countries';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 
 interface PhoneConfirmationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (confirmedPhone: string) => void;
+  onSuccess: (confirmedPhone: string, otp: string) => Promise<void> | void;
 }
 
 /**
- * Phone Number Confirmation Modal (Image 2 Parity + OTP Flow)
+ * Phone Number Confirmation Modal (Image 2 Parity + Real Server OTP Flow)
  */
 export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
   isOpen,
@@ -23,34 +24,63 @@ export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
   const [countryName, setCountryName] = useState<string>('India');
   const [phoneNumber, setPhoneNumber] = useState<string>('');
   const [otp, setOtp] = useState<string>('');
-  const [devOtp, setDevOtp] = useState<string>('');
+  const [isSending, setIsSending] = useState<boolean>(false);
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [otpError, setOtpError] = useState<string>('');
 
   if (!isOpen) return null;
 
-  const handleContinue = () => {
-    if (phoneNumber.trim().length >= 10) {
-      const code = String(Math.floor(100000 + Math.random() * 900000));
-      setDevOtp(code);
-      console.log('[Dev] Phone Confirmation OTP:', code);
-      setStep('otp');
-      setOtpError('');
+  const cleanFullPhone = () => `${countryCode}${phoneNumber.trim()}`.replace(/[\s()-]/g, '');
+
+  const requestServerOtp = async () => {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+    const res = await fetch(`${apiUrl}/auth/otp-request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: cleanFullPhone() }),
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => null);
+      throw new Error(json?.message || 'Could not send verification code.');
     }
   };
 
-  const handleVerifyOtp = () => {
-    if (otp.trim().length < 4) {
+  const handleContinue = async () => {
+    if (phoneNumber.trim().length < 10) return;
+    setIsSending(true);
+    setOtpError('');
+    try {
+      await requestServerOtp();
+      setStep('otp');
+    } catch (err: any) {
+      void showAppAlert({
+        variant: 'error',
+        title: 'OTP Error',
+        message: err?.message || 'Could not send verification code.',
+      });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    const trimmedOtp = otp.trim();
+    if (!/^\d{6}$/.test(trimmedOtp)) {
       setOtpError('Please enter the 6-digit verification code.');
       return;
     }
     setIsVerifying(true);
-    setTimeout(() => {
-      setIsVerifying(false);
-      onSuccess(`${countryCode} ${phoneNumber}`);
+    setOtpError('');
+    try {
+      await onSuccess(`${countryCode} ${phoneNumber.trim()}`, trimmedOtp);
       setStep('input');
+      setOtp('');
       onClose();
-    }, 800);
+    } catch (err: any) {
+      setOtpError(err?.message || 'Invalid or expired verification code.');
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   return (
@@ -152,14 +182,6 @@ export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
               <span className="font-semibold text-neutral-900">{countryCode} {phoneNumber}</span>.
             </p>
 
-            {devOtp && (
-              <div className="mb-4 rounded-xl bg-blue-50 border border-blue-200 px-3 py-2 text-center">
-                <span className="text-xs font-semibold text-blue-700">
-                  [Dev Mode] OTP Code: {devOtp}
-                </span>
-              </div>
-            )}
-
             <div className="mb-6">
               <label className="text-xs font-semibold text-neutral-600 block mb-2">
                 6-digit OTP code
@@ -181,8 +203,20 @@ export const PhoneConfirmationModal: React.FC<PhoneConfirmationModalProps> = ({
               <span>Didn&apos;t receive code?</span>
               <button
                 type="button"
-                onClick={() => alert('New OTP code sent!')}
-                className="font-semibold text-neutral-900 underline hover:text-black cursor-pointer"
+                disabled={isSending}
+                onClick={async () => {
+                  try {
+                    await requestServerOtp();
+                    void showAppAlert({
+                      variant: 'success',
+                      title: 'Code resent',
+                      message: 'A new 6-digit verification code has been sent.',
+                    });
+                  } catch (err: any) {
+                    setOtpError(err?.message || 'Could not resend code.');
+                  }
+                }}
+                className="font-semibold text-neutral-900 underline hover:text-black cursor-pointer disabled:opacity-50"
               >
                 Resend code
               </button>

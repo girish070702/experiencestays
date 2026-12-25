@@ -108,12 +108,14 @@ export function isWizardStepValid(params: {
   title: string;
   highlights: string[];
   description: string;
+  seoKeywords: string[];
   bookingType: BookingType;
   basePrice: number;
   resParts: string[];
   applicantName: string;
   applicantEmail: string;
   applicantPhone: string;
+  alternatePhone: string;
 }): boolean {
   switch (params.step) {
     case 1:
@@ -134,12 +136,18 @@ export function isWizardStepValid(params: {
     case 12:
       return params.highlights.length >= 1;
     case 13:
-      return params.description.trim().length >= 10;
+      return (
+        params.description.trim().length >= 10 &&
+        params.seoKeywords.length >= 1 &&
+        params.seoKeywords.length <= 10
+      );
     case 15:
       return Boolean(params.bookingType);
     case 16:
       return params.basePrice > 0;
-    case 19:
+    case 19: {
+      const primary = params.applicantPhone.replace(/\D/g, '');
+      const alt = params.alternatePhone.replace(/\D/g, '');
       return (
         params.resParts[1].trim().length > 0 &&
         params.resParts[4].trim().length > 0 &&
@@ -147,8 +155,11 @@ export function isWizardStepValid(params: {
         params.resParts[6].trim().length > 0 &&
         params.applicantName.trim().length > 0 &&
         params.applicantEmail.trim().length > 0 &&
-        params.applicantPhone.replace(/\D/g, '').length === 10
+        primary.length === 10 &&
+        alt.length === 10 &&
+        alt !== primary
       );
+    }
     default:
       return true;
   }

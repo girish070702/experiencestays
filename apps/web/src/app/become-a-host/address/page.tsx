@@ -6,6 +6,8 @@ import { WizardHeader } from '../../../components/wizard/WizardHeader';
 import { AddressModal } from '../../../components/wizard/AddressModal';
 import { ExperienceStaysLoader } from '../../../components/common/ExperienceStaysLoader';
 import { BecomeAHostHeroShowcase } from '../../../components/host/BecomeAHostHeroShowcase';
+import { getValidAccessToken, refreshAccessToken } from '@/lib/auth-session';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 import { Search } from 'lucide-react';
 import {
   generateListingId,
@@ -24,8 +26,8 @@ export default function BecomeAHostAddressPage() {
   useEffect(() => {
     let isCurrent = true;
     const checkHostStatus = async () => {
+      let token = await getValidAccessToken({ allowRefreshWithoutHint: true });
       const storedUser = localStorage.getItem('currentUser');
-      const token = localStorage.getItem('accessToken');
       if (!storedUser || !token) {
         router.replace('/login?redirect_url=/become-a-host/address');
         return;
@@ -38,9 +40,18 @@ export default function BecomeAHostAddressPage() {
       if (!isAddingNew) {
         try {
           const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-          const res = await fetch(`${apiUrl}/host-applications/my-listings`, {
+          let res = await fetch(`${apiUrl}/host-applications/my-listings`, {
             headers: { Authorization: `Bearer ${token}` },
           });
+          if (res.status === 401) {
+            const freshToken = await refreshAccessToken({ force: true });
+            if (freshToken) {
+              token = freshToken;
+              res = await fetch(`${apiUrl}/host-applications/my-listings`, {
+                headers: { Authorization: `Bearer ${freshToken}` },
+              });
+            }
+          }
           if (res.ok) {
             const json = await res.json().catch(() => ({}));
             if (Array.isArray(json?.data) && json.data.length > 0) {
@@ -90,11 +101,19 @@ export default function BecomeAHostAddressPage() {
     try {
       const persisted = localStorage.getItem(getDraftStorageKey(newListingId));
       if (!persisted) {
-        alert('Unable to save your listing draft. Please enable browser storage and try again.');
+        void showAppAlert({
+          variant: 'error',
+          title: 'Storage unavailable',
+          message: 'Unable to save your listing draft. Please enable browser storage and try again.',
+        });
         return;
       }
     } catch {
-      alert('Unable to save your listing draft. Please enable browser storage and try again.');
+      void showAppAlert({
+        variant: 'error',
+        title: 'Storage unavailable',
+        message: 'Unable to save your listing draft. Please enable browser storage and try again.',
+      });
       return;
     }
 

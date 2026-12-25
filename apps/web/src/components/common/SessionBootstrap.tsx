@@ -1,18 +1,39 @@
 'use client';
 
 import { useEffect } from 'react';
-import { isAccessTokenExpiring, refreshAccessToken } from '@/lib/auth-session';
+import { usePathname } from 'next/navigation';
+import {
+  hasSessionHint,
+  isAccessTokenExpiring,
+  isExplicitlyLoggedOut,
+  refreshAccessToken,
+} from '@/lib/auth-session';
+
+const PROTECTED_PREFIXES = ['/hosting', '/become-a-host', '/users/profile', '/airlock'];
 
 /**
- * Keeps the user's 7-day HttpOnly refresh session alive across browser restarts
- * and silently rotates the 15-minute accessToken before it expires.
+ * Keeps the user's 7-day rolling HttpOnly refresh session alive across browser restarts,
+ * direct URL opens, and tab switches by silently rotating the 15-minute accessToken.
  */
 export function SessionBootstrap() {
+  const pathname = usePathname() || '';
+
   useEffect(() => {
+    // Super Admin portal manages its own isolated admin session token
+    if (pathname.startsWith('/admin')) {
+      return;
+    }
+
+    const isProtectedRoute = PROTECTED_PREFIXES.some((prefix) =>
+      pathname.startsWith(prefix),
+    );
+
     const syncSession = async () => {
-      const hasUser = Boolean(localStorage.getItem('currentUser'));
+      if (isExplicitlyLoggedOut()) return;
+
       const token = localStorage.getItem('accessToken');
-      if (!hasUser && !token) return;
+      const shouldAttemptRestore = hasSessionHint() || isProtectedRoute;
+      if (!shouldAttemptRestore) return;
 
       if (isAccessTokenExpiring(token)) {
         await refreshAccessToken();
@@ -35,7 +56,7 @@ export function SessionBootstrap() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', syncSession);
     };
-  }, []);
+  }, [pathname]);
 
   return null;
 }

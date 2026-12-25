@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -375,7 +376,13 @@ export const MobileProfileHub: React.FC<MobileProfileHubProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => alert('Photo upload requires Cloudflare R2 bucket credentials.')}
+                  onClick={() =>
+                    void showAppAlert({
+                      variant: 'info',
+                      title: 'Profile photo upload',
+                      message: 'Photo upload requires Cloudflare R2 bucket credentials.',
+                    })
+                  }
                   className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-white border border-neutral-200 shadow-md text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Camera className="w-3.5 h-3.5" />
@@ -595,7 +602,7 @@ export const MobileProfileHub: React.FC<MobileProfileHubProps> = ({
         <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-neutral-200 px-2 py-2 flex items-center justify-around z-30">
           {[
             { label: 'Explore', icon: <Search className="w-5 h-5" />, active: false, onClick: () => router.push('/explore') },
-            { label: 'Wishlists', icon: <Heart className="w-5 h-5" />, active: false, onClick: () => openUnderDev('Wishlists') },
+            { label: 'Wishlists', icon: <Heart className="w-5 h-5" />, active: false, onClick: () => { window.location.href = '/wishlists'; } },
             { label: 'Trips', icon: <Plane className="w-5 h-5" />, active: false, onClick: () => openUnderDev('Trips') },
             { label: 'Messages', icon: <MessageSquare className="w-5 h-5" />, active: false, onClick: () => openUnderDev('Messages') },
             { label: 'Profile', icon: <User className="w-5 h-5" />, active: true, onClick: () => setViewMode('HUB') },

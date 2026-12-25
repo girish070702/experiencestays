@@ -43,28 +43,26 @@ export function verifyAddressMatch(
   // 1. PIN Code
   const propPin = normalize(property.postalCode);
   const resPin = normalize(residential.pinCode);
-  if (propPin || resPin) {
-    checks.push(Boolean(propPin && resPin && propPin === resPin));
-  }
+  checks.push(Boolean(propPin && resPin && propPin === resPin));
 
   // 2. State
-  checks.push(normalize(property.state) === normalize(residential.state));
+  const propState = normalize(property.state);
+  const resState = normalize(residential.state);
+  checks.push(Boolean(propState && resState && propState === resState));
 
   // 3. City
-  checks.push(normalize(property.city) === normalize(residential.city));
+  const propCity = normalize(property.city);
+  const resCity = normalize(residential.city);
+  checks.push(Boolean(propCity && resCity && propCity === resCity));
 
-  // 4. District / Locality
+  // 4. District / Locality (always included in denominator so omitting it cannot inflate score)
   const resLocality = normalize(residential.districtLocality ?? residential.locality);
-  if (resLocality) {
-    checks.push(normalize(property.formattedAddress).includes(resLocality));
-  }
+  checks.push(Boolean(resLocality && normalize(property.formattedAddress).includes(resLocality)));
 
-  // 5. Flat / House Number (only numbers compared if provided)
+  // 5. Flat / House Number (always included in denominator so omitting it cannot inflate score)
   const resNums = extractNumbers(residential.flatHouse);
-  if (resNums.length > 0) {
-    const propNums = extractNumbers(property.formattedAddress);
-    checks.push(resNums.some((num) => propNums.includes(num)));
-  }
+  const propNums = extractNumbers(property.formattedAddress);
+  checks.push(resNums.length > 0 && resNums.some((num) => propNums.includes(num)));
 
   const passed = checks.filter(Boolean).length;
   const score = checks.length > 0 ? passed / checks.length : 0;

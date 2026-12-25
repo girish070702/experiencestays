@@ -20,6 +20,7 @@ import {
   Terminal,
   Activity,
   FileCheck2,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 export const AdminSidebar: React.FC = () => {
@@ -138,6 +139,12 @@ export const AdminSidebar: React.FC = () => {
       description: 'Review property onboarding submissions',
     },
     {
+      label: 'Listing Control',
+      href: '/admin/listing-control',
+      icon: SlidersHorizontal,
+      description: 'Manage global listing features like Instant Book',
+    },
+    {
       label: 'Users',
       href: '/admin/users',
       icon: Users,
@@ -166,6 +173,12 @@ export const AdminSidebar: React.FC = () => {
       href: '/admin/blocked-ips',
       icon: ShieldAlert,
       description: 'View and unblock blocked network IP addresses',
+    },
+    {
+      label: 'Rules',
+      href: '/admin/rules',
+      icon: ShieldCheck,
+      description: 'Platform security rules and enforcement examples',
     },
     {
       label: 'Backend Logs',

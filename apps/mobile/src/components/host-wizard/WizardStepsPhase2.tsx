@@ -1,9 +1,11 @@
-import React from 'react';
-import { Image, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Image, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { COLORS } from '../../theme/tokens';
-import { AMENITY_ITEMS, DEFAULT_PHOTOS, HIGHLIGHT_ITEMS } from './wizard-constants';
+import { AMENITY_ITEMS, HIGHLIGHT_ITEMS } from './wizard-constants';
 import { WizardStepVideo } from './WizardStepVideo';
+import { resolveMobileMediaUrl, uploadMobileMediaImages } from '../../services/host-api';
 
 interface WizardStepsPhase2Props {
   step: number;
@@ -40,6 +42,48 @@ export const WizardStepsPhase2: React.FC<WizardStepsPhase2Props> = ({
   setSeoKeywords,
   onVideoReady,
 }) => {
+  const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
+  const [seoInput, setSeoInput] = useState('');
+
+  const handleUploadPhotos = async () => {
+    const remaining = Math.max(0, 20 - photos.length);
+    if (remaining === 0) return;
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setPhotoUploadError('Photo library permission is required to upload listing photos.');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        quality: 0.85,
+      });
+      if (res.canceled || !res.assets?.length) return;
+      setPhotoUploadError(null);
+      setIsUploadingPhotos(true);
+      const uploaded = await uploadMobileMediaImages(res.assets.slice(0, remaining));
+      if (uploaded.length > 0) {
+        setPhotos(Array.from(new Set([...photos, ...uploaded])).slice(0, 20));
+      }
+    } catch (err: any) {
+      setPhotoUploadError(err?.message || 'Unable to upload photos. Please try again.');
+    } finally {
+      setIsUploadingPhotos(false);
+    }
+  };
+
+  const addSeoKeyword = () => {
+    if (!setSeoKeywords) return;
+    const val = seoInput.replace(/,/g, '').trim();
+    if (!val || seoKeywords.length >= 10) return;
+    if (!seoKeywords.some((k) => k.toLowerCase() === val.toLowerCase())) {
+      setSeoKeywords([...seoKeywords, val]);
+    }
+    setSeoInput('');
+  };
+
   return (
     <>
       {/* STEP 8: OVERVIEW - MAKE YOUR PLACE STAND OUT */}
@@ -106,9 +150,15 @@ export const WizardStepsPhase2: React.FC<WizardStepsPhase2Props> = ({
             You&apos;ll need at least 5 photos to get started. ({photos.length} added)
           </Text>
 
+          {photoUploadError && (
+            <View style={{ padding: 12, borderRadius: 12, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', marginBottom: 12 }}>
+              <Text style={{ fontSize: 12, color: '#991B1B', fontWeight: '600' }}>{photoUploadError}</Text>
+            </View>
+          )}
+
           {photos[0] && (
             <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 2, borderColor: '#171717', marginBottom: 12, position: 'relative' }}>
-              <Image source={{ uri: photos[0] }} style={{ width: '100%', height: 190 }} />
+              <Image source={{ uri: resolveMobileMediaUrl(photos[0]) || photos[0] }} style={{ width: '100%', height: 190 }} />
               <View style={{ position: 'absolute', top: 12, left: 12, backgroundColor: '#FFFFFF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                 <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.textPrimary }}>Cover Photo</Text>
               </View>
@@ -123,8 +173,14 @@ export const WizardStepsPhase2: React.FC<WizardStepsPhase2Props> = ({
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {photos.slice(1).map((url, idx) => (
-              <View key={idx} style={{ width: '48%', height: 110, borderRadius: 14, overflow: 'hidden', position: 'relative' }}>
-                <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} />
+              <View key={`${url}-${idx}`} style={{ width: '48%', height: 110, borderRadius: 14, overflow: 'hidden', position: 'relative' }}>
+                <Image source={{ uri: resolveMobileMediaUrl(url) || url }} style={{ width: '100%', height: '100%' }} />
+                <TouchableOpacity
+                  onPress={() => setPhotos([url, ...photos.filter((_, i) => i !== idx + 1)])}
+                  style={{ position: 'absolute', bottom: 6, left: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.65)' }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '600', color: '#FFFFFF' }}>Set cover</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setPhotos(photos.filter((_, i) => i !== idx + 1))}
                   style={{ position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}
@@ -134,7 +190,8 @@ export const WizardStepsPhase2: React.FC<WizardStepsPhase2Props> = ({
               </View>
             ))}
             <TouchableOpacity
-              onPress={() => setPhotos([...photos, DEFAULT_PHOTOS[photos.length % DEFAULT_PHOTOS.length]])}
+              onPress={() => void handleUploadPhotos()}
+              disabled={isUploadingPhotos || photos.length >= 20}
               style={{
                 width: '48%',
                 height: 110,
@@ -144,10 +201,19 @@ export const WizardStepsPhase2: React.FC<WizardStepsPhase2Props> = ({
                 borderColor: '#D4D4D4',
                 alignItems: 'center',
                 justifyContent: 'center',
+                opacity: isUploadingPhotos ? 0.6 : 1,
               }}
             >
-              <Ionicons name="add" size={24} color="#717171" />
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#717171', marginTop: 4 }}>Add more</Text>
+              {isUploadingPhotos ? (
+                <ActivityIndicator size="small" color="#171717" />
+              ) : (
+                <>
+                  <Ionicons name="cloud-upload-outline" size={24} color="#717171" />
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: '#717171', marginTop: 4 }}>
+                    {photos.length === 0 ? 'Upload photos' : 'Add more'}
+                  </Text>
+                </>
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -271,26 +337,30 @@ export const WizardStepsPhase2: React.FC<WizardStepsPhase2Props> = ({
               <Text style={{ fontSize: 12, color: '#717171', marginTop: 4, marginBottom: 10 }}>
                 Add keywords so guests can discover your place when searching.
               </Text>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
               <TextInput
-                style={{
-                  borderWidth: 1,
-                  borderColor: '#D4D4D4',
-                  borderRadius: 12,
-                  paddingHorizontal: 14,
-                  paddingVertical: 10,
-                  fontSize: 14,
-                  color: COLORS.textPrimary,
-                }}
+                style={{ flex: 1, borderWidth: 1, borderColor: '#D4D4D4', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14, color: COLORS.textPrimary }}
+                value={seoInput}
+                onChangeText={setSeoInput}
                 editable={seoKeywords.length < 10}
-                placeholder="e.g. beachfront, pool, mountain view (press Enter)"
+                placeholder="e.g. beachfront, pool, mountain view"
                 placeholderTextColor={COLORS.textMuted}
-                onSubmitEditing={(e) => {
-                  const val = e.nativeEvent.text.trim();
-                  if (val && seoKeywords.length < 10 && !seoKeywords.some((k) => k.toLowerCase() === val.toLowerCase())) {
-                    setSeoKeywords([...seoKeywords, val]);
-                  }
-                }}
+                onSubmitEditing={addSeoKeyword}
               />
+                <TouchableOpacity
+                  onPress={addSeoKeyword}
+                  disabled={seoKeywords.length >= 10 || !seoInput.trim()}
+                  style={{
+                    backgroundColor: '#111827',
+                    paddingHorizontal: 16,
+                    paddingVertical: 11,
+                    borderRadius: 12,
+                    opacity: seoKeywords.length >= 10 || !seoInput.trim() ? 0.4 : 1,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>Add</Text>
+                </TouchableOpacity>
+              </View>
               {seoKeywords.length > 0 && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                   {seoKeywords.map((kw) => (

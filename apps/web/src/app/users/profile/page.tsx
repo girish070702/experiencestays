@@ -5,6 +5,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  getValidAccessToken,
+  logoutSession,
+  refreshAccessToken,
+} from '@/lib/auth-session';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
+import {
   X,
   ArrowLeft,
   Home,
@@ -239,51 +245,72 @@ function ProfileContent() {
   const [tempStamps, setTempStamps] = useState<string[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Load User & Profile
+  // Load User & Profile (supports 7-day rolling cookie restoration seamlessly)
   useEffect(() => {
-    const fromAdmin = searchParams.get('from') === 'admin';
-    let token: string | null = null;
-    let user: any = null;
+    let isCancelled = false;
 
-    if (fromAdmin) {
-      token = localStorage.getItem('adminAccessToken') || localStorage.getItem('accessToken');
-      const adminStored = localStorage.getItem('adminUser') || localStorage.getItem('currentUser');
-      if (adminStored) {
-        try {
-          user = JSON.parse(adminStored);
-        } catch {}
+    const initProfile = async () => {
+      const fromAdmin = searchParams.get('from') === 'admin';
+      let token: string | null = null;
+      let user: any = null;
+
+      if (fromAdmin) {
+        token = localStorage.getItem('adminAccessToken') || localStorage.getItem('accessToken');
+        const adminStored = localStorage.getItem('adminUser') || localStorage.getItem('currentUser');
+        if (adminStored) {
+          try {
+            user = JSON.parse(adminStored);
+          } catch {}
+        }
+      } else {
+        token = await getValidAccessToken({ allowRefreshWithoutHint: true });
+        if (isCancelled) return;
+        const stored = localStorage.getItem('currentUser');
+        if (stored) {
+          try {
+            const parsed = JSON.parse(stored);
+            if (!parsed.roles?.includes('SUPER_ADMIN')) {
+              user = parsed;
+            }
+          } catch {}
+        }
       }
-    } else {
-      token = localStorage.getItem('accessToken');
-      const stored = localStorage.getItem('currentUser');
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          if (!parsed.roles?.includes('SUPER_ADMIN')) {
-            user = parsed;
-          }
-        } catch {}
+
+      if (!user || !token) {
+        router.push('/login?redirect_url=/users/profile');
+        return;
       }
-    }
+      setCurrentUser(user);
 
-    if (!user || !token) {
-      router.push('/login?redirect_url=/users/profile');
-      return;
-    }
-    setCurrentUser(user);
+      fetchProfile(token, fromAdmin);
+    };
 
-    fetchProfile(token);
+    initProfile();
+    return () => {
+      isCancelled = true;
+    };
   }, [router, searchParams]);
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
-  const fetchProfile = async (token: string) => {
+  const fetchProfile = async (token: string, fromAdmin = false) => {
     setIsLoading(true);
     setSaveError(null);
     try {
-      const res = await fetch(`${apiUrl}/users/profile/me`, {
+      let res = await fetch(`${apiUrl}/users/profile/me`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (res.status === 401 && !fromAdmin) {
+        const fresh = await refreshAccessToken({ force: true });
+        if (fresh) {
+          res = await fetch(`${apiUrl}/users/profile/me`, {
+            headers: { Authorization: `Bearer ${fresh}` },
+          });
+        } else {
+          router.push('/login?redirect_url=/users/profile');
+          return;
+        }
+      }
       const json = await res.json();
       if (res.ok && json.success && json.data) {
         setProfile(json.data);
@@ -306,27 +333,39 @@ function ProfileContent() {
     setIsSaving(true);
     setSaveError(null);
     const isAdminContext = typeof window !== 'undefined' && window.location.search.includes('from=admin');
-    const token =
+    let token =
       typeof window !== 'undefined'
         ? isAdminContext
           ? localStorage.getItem('adminAccessToken') || localStorage.getItem('accessToken')
-          : localStorage.getItem('accessToken') || localStorage.getItem('adminAccessToken')
+          : await getValidAccessToken({ allowRefreshWithoutHint: true })
         : null;
     if (!token) {
-      setSaveError('Your session has expired. Please sign in again.');
       setIsSaving(false);
+      await showAppAlert({
+        variant: 'session_expired',
+        message: 'Your session has expired. Please sign in again.',
+      });
       return false;
     }
 
     try {
-      const res = await fetch(`${apiUrl}/users/profile/me`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(partial),
-      });
+      const sendPut = (bearer: string) =>
+        fetch(`${apiUrl}/users/profile/me`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${bearer}`,
+          },
+          body: JSON.stringify(partial),
+        });
+      let res = await sendPut(token);
+      if (res.status === 401 && !isAdminContext) {
+        const fresh = await refreshAccessToken({ force: true });
+        if (fresh) {
+          token = fresh;
+          res = await sendPut(fresh);
+        }
+      }
       const json = await res.json();
       if (!res.ok || !json.success || !json.data) {
         setSaveError(json.message || 'Failed to save profile changes.');
@@ -422,20 +461,8 @@ function ProfileContent() {
   };
 
   const handleLogout = async () => {
-    try {
-      await fetch(`${apiUrl}/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-    } catch {
-      // Ignore network errors on logout
-    } finally {
-      try {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('currentUser');
-      } catch {}
-      router.push('/explore');
-    }
+    await logoutSession();
+    router.push('/explore');
   };
 
   const userInitial = currentUser?.firstName?.charAt(0)?.toUpperCase() || 'B';
@@ -559,7 +586,13 @@ function ProfileContent() {
               </div>
               <button
                 type="button"
-                onClick={() => alert('Photo upload requires Cloudflare R2 bucket credentials.')}
+                onClick={() =>
+                  void showAppAlert({
+                    variant: 'info',
+                    title: 'Profile photo upload',
+                    message: 'Photo upload requires Cloudflare R2 bucket credentials.',
+                  })
+                }
                 className="absolute bottom-2 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-white border border-neutral-300 text-neutral-800 hover:bg-neutral-50 shadow-md text-xs font-semibold flex items-center gap-1.5 transition-transform hover:scale-105 active:scale-95 touch-target"
               >
                 <Camera className="w-3.5 h-3.5 text-neutral-600" />

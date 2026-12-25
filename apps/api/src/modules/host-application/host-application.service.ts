@@ -9,10 +9,22 @@ import {
 import { FAKE_ADDRESS_REASON, verifyAddressMatch } from './address-verification.helper';
 import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
+import { Prisma } from '@experiencestays/database';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service';
 import { ModerationService } from '../moderation/moderation.service';
 import { SubmitHostApplicationDto } from './dto/submit-host-application.dto';
+import {
+  SAFETY_DISCLOSURE_BOOL_KEYS,
+  SAFETY_DISCLOSURE_TEXT_KEYS,
+} from './dto/guest-safety-editor.dto';
+import {
+  ALLOWED_BED_KEYS,
+  ALLOWED_DISCOUNT_KEYS,
+  HostDiscountsPayload,
+  SleepingRoomPayload,
+  UpdateHostEditorDto,
+} from './dto/update-host-editor.dto';
 
 const MAX_APPLICATION_NUMBER_RETRIES = 10;
 
@@ -22,7 +34,12 @@ export class HostApplicationService {
     private readonly prisma: PrismaService,
     private readonly adminNotifications: AdminNotificationsService,
     private readonly moderationService: ModerationService,
-  ) {}
+  ) { }
+
+  private async blockUserListingsForSecurity(userIds: string[]) {
+    if (userIds.length === 0) return;
+    await this.moderationService.blockUserListingsForSecurity(userIds);
+  }
 
   private generateApplicationNumber(): string {
     const today = new Date();
@@ -31,18 +48,302 @@ export class HostApplicationService {
     return `EXP-${dateStr}-${randomSuffix}`;
   }
 
+  async getListingControls(): Promise<{ instantBookEnabled: boolean; updatedAt: Date | null }> {
+    const record = await this.prisma.platformSetting?.findUnique({
+      where: { key: 'listing_controls' },
+    });
+    const valueObj =
+      record?.value && typeof record.value === 'object' && !Array.isArray(record.value)
+        ? (record.value as Record<string, unknown>)
+        : {};
+    const instantBookEnabled =
+      typeof valueObj.instantBookEnabled === 'boolean' ? valueObj.instantBookEnabled : true;
+    return {
+      instantBookEnabled,
+      updatedAt: record?.updatedAt ?? null,
+    };
+  }
+
+  async updateListingControls(
+    adminUserId: string,
+    instantBookEnabled: boolean,
+  ): Promise<{ instantBookEnabled: boolean; updatedAt: Date }> {
+    const updated = await this.prisma.platformSetting.upsert({
+      where: { key: 'listing_controls' },
+      create: {
+        key: 'listing_controls',
+        value: { instantBookEnabled } as unknown as Prisma.InputJsonValue,
+        updatedBy: adminUserId,
+      },
+      update: {
+        value: { instantBookEnabled } as unknown as Prisma.InputJsonValue,
+        updatedBy: adminUserId,
+      },
+    });
+    return {
+      instantBookEnabled,
+      updatedAt: updated.updatedAt,
+    };
+  }
+
+  private normalizeBookingType(
+    value?: string | null,
+  ): 'INSTANT_BOOK' | 'INSTANT_TRACK_RECORD' | 'MANUAL_REVIEW' {
+    if (value === 'INSTANT' || value === 'INSTANT_BOOK') return 'INSTANT_BOOK';
+    if (value === 'INSTANT_TRACK_RECORD') return 'INSTANT_TRACK_RECORD';
+    return 'MANUAL_REVIEW';
+  }
+
+  private sanitizePreBookingMessage(raw: string): string | null {
+    return this.sanitizeTextField(raw, 400);
+  }
+
+  private sanitizeTextField(raw: string, maxLen: number): string | null {
+    const clean = raw.replace(/<[^>]*>/g, '').trim().slice(0, maxLen);
+    return clean.length > 0 ? clean : null;
+  }
+
+  private sanitizeAmenityIds(raw: string[]): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const clean = item
+        .replace(/<[^>]*>/g, '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 64);
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+      if (out.length >= 200) break;
+    }
+    return out;
+  }
+
+  private sanitizeAccessibilityFeatures(raw: string[]): string[] {
+    const allowed = new Set<string>([
+      'disabled_parking_spot',
+      'lit_path_to_entrance',
+      'step_free_access',
+      'wide_entrance_32in',
+      'pool_or_hot_tub_hoist',
+      'ceiling_or_mobile_hoist',
+    ]);
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const clean = item.trim();
+      if (!allowed.has(clean) || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+    }
+    return out;
+  }
+
+  private sanitizeScenicViews(raw: string[]): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const clean = item.trim();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+      if (out.length >= 21) break;
+    }
+    return out;
+  }
+
+  private sanitizePublicAddressParts(raw: Record<string, unknown>): Record<string, string> {
+    const keys = [
+      'flatHouse',
+      'streetAddress',
+      'landmark',
+      'locality',
+      'city',
+      'state',
+      'postalCode',
+    ];
+    const clean: Record<string, string> = {};
+    for (const k of keys) {
+      const val = raw[k];
+      if (typeof val === 'string') {
+        const trimmed = val.replace(/<[^>]*>/g, '').trim().slice(0, 200);
+        if (trimmed) clean[k] = trimmed;
+      }
+    }
+    return clean;
+  }
+
+  private normalizeAdvanceNotice(value?: string | null): string {
+    const allowed = new Set(['SAME_DAY', '1_DAY', '2_DAYS', '3_DAYS', '7_DAYS']);
+    return value && allowed.has(value) ? value : 'SAME_DAY';
+  }
+
+  private sanitizeCustomMinNightsByDay(
+    raw: Record<string, number | null> | undefined,
+    maxNights: number,
+  ): Record<string, number> {
+    if (!raw || typeof raw !== 'object') return {};
+    const allowed = new Set([
+      'sunday',
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+    ]);
+    const clean: Record<string, number> = {};
+    for (const [day, nights] of Object.entries(raw)) {
+      if (!allowed.has(day) || nights === null || nights === undefined) continue;
+      if (!Number.isInteger(nights) || nights < 1 || nights > 365) {
+        throw new BadRequestException(`Invalid minimum nights for ${day}.`);
+      }
+      if (nights > maxNights) {
+        throw new BadRequestException(
+          `Minimum nights for ${day} (${nights}) cannot exceed maximum nights (${maxNights}).`,
+        );
+      }
+      clean[day] = nights;
+    }
+    return clean;
+  }
+
+  private sanitizeHouseRules(raw: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    const boolKeys = [
+      'petsAllowed',
+      'eventsAllowed',
+      'commercialPhotographyAllowed',
+      'lockUpRequired',
+    ];
+    for (const k of boolKeys) {
+      if (raw[k] === null || typeof raw[k] === 'boolean') out[k] = raw[k];
+    }
+    if (
+      raw.smokingPolicy === null ||
+      raw.smokingPolicy === 'NOT_ALLOWED' ||
+      raw.smokingPolicy === 'ALLOWED' ||
+      raw.smokingPolicy === 'OUTDOORS_ONLY'
+    ) {
+      out.smokingPolicy = raw.smokingPolicy;
+    }
+    for (const tk of ['quietHoursStart', 'quietHoursEnd'] as const) {
+      if (raw[tk] === null) out[tk] = null;
+      else if (typeof raw[tk] === 'string' && raw[tk].trim()) {
+        out[tk] = raw[tk].trim().slice(0, 20);
+      }
+    }
+    for (const sk of ['lockUpInstructions', 'duringStay', 'beforeCheckout', 'finesDetails'] as const) {
+      if (raw[sk] === null) out[sk] = null;
+      else if (typeof raw[sk] === 'string') {
+        out[sk] = this.sanitizeTextField(raw[sk], 500);
+      }
+    }
+    return out;
+  }
+
+  private normalizePhotos(raw: unknown): Array<{ url: string; isCover: boolean; orderIndex: number }> {
+    if (!Array.isArray(raw)) return [];
+    const items = raw
+      .map((entry, idx) => {
+        if (typeof entry === 'string') {
+          const url = entry.trim();
+          return url ? { url, isCover: idx === 0, orderIndex: idx } : null;
+        }
+        if (entry && typeof entry === 'object' && typeof (entry as any).url === 'string') {
+          const url = (entry as any).url.trim();
+          return url
+            ? {
+                url,
+                isCover: Boolean((entry as any).isCover),
+                orderIndex: Number.isFinite(Number((entry as any).orderIndex))
+                  ? Number((entry as any).orderIndex)
+                  : idx,
+              }
+            : null;
+        }
+        return null;
+      })
+      .filter((x): x is { url: string; isCover: boolean; orderIndex: number } => x !== null);
+    if (items[0] && !items.some((p) => p.isCover)) {
+      items[0].isCover = true;
+    }
+    return items;
+  }
+
+  private sanitizeSafetyDisclosures(raw: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const k of SAFETY_DISCLOSURE_BOOL_KEYS) {
+      if (raw[k] === null || typeof raw[k] === 'boolean') {
+        out[k] = raw[k];
+      }
+    }
+    for (const tk of SAFETY_DISCLOSURE_TEXT_KEYS) {
+      if (raw[tk] === null) out[tk] = null;
+      else if (typeof raw[tk] === 'string') {
+        out[tk] = this.sanitizeTextField(raw[tk], 500);
+      }
+    }
+    return out;
+  }
+
   private serializeApplication(app: any) {
     if (!app) return null;
     return {
       ...app,
+      photos: this.normalizePhotos(app.photos),
+      bookingType: this.normalizeBookingType(app.bookingType),
+      preBookingMessage: app.preBookingMessage ?? '',
+      minNights: app.minNights ?? 1,
+      maxNights: app.maxNights ?? 365,
+      allowLongerStays: Boolean(app.allowLongerStays),
+      advanceNotice: this.normalizeAdvanceNotice(app.advanceNotice),
+      allowSameDayRequests: Boolean(app.allowSameDayRequests),
+      sameDayCutoffTime: app.sameDayCutoffTime || '12:00 am',
+      customMinNightsByDay: app.customMinNightsByDay ?? {},
+      guestCapacity: app.guestCapacity ?? 1,
+      propertyDescription: app.propertyDescription ?? '',
+      propertyDetailsText: app.propertyDetailsText ?? '',
+      guestAccessText: app.guestAccessText ?? '',
+      guestInteractionText: app.guestInteractionText ?? '',
+      otherDetailsText: app.otherDetailsText ?? '',
+      amenityIds: Array.isArray(app.amenityIds) ? app.amenityIds : [],
+      accessibilityFeatures: Array.isArray(app.accessibilityFeatures)
+        ? app.accessibilityFeatures
+        : [],
+      publicAddressParts: app.publicAddressParts ?? {},
+      neighbourhoodDescription: app.neighbourhoodDescription ?? '',
+      gettingAroundText: app.gettingAroundText ?? '',
+      scenicViews: Array.isArray(app.scenicViews) ? app.scenicViews : [],
+      houseRules: app.houseRules ?? {},
+      totalFloors: app.totalFloors ?? null,
+      listingFloor: app.listingFloor ?? null,
+      yearBuilt: app.yearBuilt ?? null,
+      propertySize: app.propertySize ?? null,
+      sizeUnit: app.sizeUnit || 'sq ft',
+      safetyDisclosures: app.safetyDisclosures ?? {},
+      shortTermCancellationPolicy: app.shortTermCancellationPolicy || 'MODERATE',
+      longTermCancellationPolicy: app.longTermCancellationPolicy || 'FIRM_LONG_TERM',
+      nonRefundableOption: Boolean(app.nonRefundableOption),
+      photoTour: app.photoTour ?? {},
+      sleepingArrangements: app.sleepingArrangements ?? {},
       basePricePaise: app.basePricePaise ? Number(app.basePricePaise) : 0,
       basePriceRupees: app.basePricePaise ? Number(app.basePricePaise) / 100 : 0,
     };
   }
 
-  private serializePublicListing(app: any) {
+  private serializePublicListing(app: any, instantBookEnabled = true) {
     if (!app) return null;
     const basePricePaise = app.basePricePaise ? Number(app.basePricePaise) : 0;
+    const effectiveBookingType = instantBookEnabled
+      ? this.normalizeBookingType(app.bookingType)
+      : 'MANUAL_REVIEW';
     return {
       id: app.id,
       applicationNumber: app.applicationNumber,
@@ -65,14 +366,51 @@ export class HostApplicationService {
       bathrooms: app.bathrooms,
       hasBedroomLock: Boolean(app.hasBedroomLock),
       amenityIds: Array.isArray(app.amenityIds) ? app.amenityIds : [],
-      photos: Array.isArray(app.photos) ? app.photos : [],
-      bookingType: app.bookingType,
+      photos: this.normalizePhotos(app.photos),
+      photoTour: app.photoTour ?? {},
+      sleepingArrangements: app.sleepingArrangements ?? {},
+      bookingType: effectiveBookingType,
+      preBookingMessage: app.preBookingMessage ?? '',
+      minNights: app.minNights ?? 1,
+      maxNights: app.maxNights ?? 365,
+      allowLongerStays: Boolean(app.allowLongerStays),
+      advanceNotice: this.normalizeAdvanceNotice(app.advanceNotice),
+      allowSameDayRequests: Boolean(app.allowSameDayRequests),
+      sameDayCutoffTime: app.sameDayCutoffTime || '12:00 am',
+      customMinNightsByDay: app.customMinNightsByDay ?? {},
+      propertyDetailsText: app.propertyDetailsText ?? '',
+      guestAccessText: app.guestAccessText ?? '',
+      guestInteractionText: app.guestInteractionText ?? '',
+      otherDetailsText: app.otherDetailsText ?? '',
+      accessibilityFeatures: Array.isArray(app.accessibilityFeatures)
+        ? app.accessibilityFeatures
+        : [],
+      neighbourhoodDescription: app.neighbourhoodDescription ?? '',
+      gettingAroundText: app.gettingAroundText ?? '',
+      scenicViews: Array.isArray(app.scenicViews) ? app.scenicViews : [],
+      houseRules: app.houseRules ?? {},
+      totalFloors: app.totalFloors ?? null,
+      listingFloor: app.listingFloor ?? null,
+      yearBuilt: app.yearBuilt ?? null,
+      propertySize: app.propertySize ?? null,
+      sizeUnit: app.sizeUnit || 'sq ft',
+      shortTermCancellationPolicy: app.shortTermCancellationPolicy || 'MODERATE',
+      longTermCancellationPolicy: app.longTermCancellationPolicy || 'FIRM_LONG_TERM',
+      nonRefundableOption: Boolean(app.nonRefundableOption),
       basePricePaise,
       basePriceRupees: basePricePaise / 100,
       hasWeekendSurcharge: Boolean(app.hasWeekendSurcharge),
       weekendSurchargeRate: app.weekendSurchargeRate ?? 0,
       discounts: app.discounts || {},
       safetyDisclosures: app.safetyDisclosures || {},
+      host: app.user
+        ? {
+            firstName: app.user.firstName,
+            avatarUrl: app.user.avatarUrl ?? null,
+            isIdentityVerified: Boolean(app.user.isIdentityVerified),
+            memberSince: app.user.createdAt,
+          }
+        : null,
       createdAt: app.createdAt,
     };
   }
@@ -91,6 +429,36 @@ export class HostApplicationService {
       },
       dto.residentialAddress,
     );
+
+    const controls = await this.getListingControls();
+    const effectiveSubmitBookingType = controls.instantBookEnabled
+      ? this.normalizeBookingType(dto.bookingType)
+      : 'MANUAL_REVIEW';
+
+    const bedroomCount = Math.max(1, Math.min(20, Math.round(dto.bedrooms ?? 1)));
+    const bathroomCount = Math.max(1, Math.min(20, Math.round(Number(dto.bathrooms ?? 1))));
+    const initialPhotoTour: Record<string, string[]> = {
+      'living-room': [],
+      kitchen: [],
+      ...(bedroomCount === 1
+        ? { bedroom: [] }
+        : Object.fromEntries(Array.from({ length: bedroomCount }, (_, i) => [`bedroom-${i + 1}`, []]))),
+      ...(bathroomCount === 1
+        ? { bathroom: [] }
+        : Object.fromEntries(Array.from({ length: bathroomCount }, (_, i) => [`bathroom-${i + 1}`, []]))),
+      balcony: [],
+    };
+    const initialSleepingArrangements: Record<string, SleepingRoomPayload> = {
+      'living-room': { roomId: 'living-room', label: 'Living room', beds: {} },
+      ...(bedroomCount === 1
+        ? { 'bedroom-1': { roomId: 'bedroom-1', label: 'Bedroom', beds: {} } }
+        : Object.fromEntries(
+            Array.from({ length: bedroomCount }, (_, i) => [
+              `bedroom-${i + 1}`,
+              { roomId: `bedroom-${i + 1}`, label: `Bedroom ${i + 1}`, beds: {} },
+            ]),
+          )),
+    };
 
     const commonData = {
       userId: userId || null,
@@ -117,7 +485,9 @@ export class HostApplicationService {
       hasBedroomLock: dto.hasBedroomLock !== undefined ? dto.hasBedroomLock : false,
       amenityIds: dto.amenityIds ? dto.amenityIds : [],
       photos: dto.photos as any,
-      bookingType: dto.bookingType || 'MANUAL_REVIEW',
+      photoTour: initialPhotoTour as any,
+      sleepingArrangements: initialSleepingArrangements as any,
+      bookingType: effectiveSubmitBookingType,
       basePricePaise: BigInt(Math.round(dto.basePricePaise ?? 0)),
       hasWeekendSurcharge: dto.hasWeekendSurcharge ?? false,
       weekendSurchargeRate: dto.weekendSurchargeRate ?? 6,
@@ -128,7 +498,9 @@ export class HostApplicationService {
       applicantName: dto.applicantName,
       applicantEmail: dto.applicantEmail,
       applicantPhone: dto.applicantPhone || null,
-      queryNotes: dto.queryNotes || null,
+      queryNotes: [dto.queryNotes?.trim(), dto.alternatePhone?.trim() ? `Alternate Phone: ${dto.alternatePhone.trim()}` : '']
+        .filter(Boolean)
+        .join('\n') || null,
     };
 
     for (let attempt = 0; attempt < MAX_APPLICATION_NUMBER_RETRIES; attempt++) {
@@ -143,8 +515,8 @@ export class HostApplicationService {
             ...(addressCheck.isMatch
               ? {}
               : {
-                  rejectionReason: FAKE_ADDRESS_REASON,
-                }),
+                rejectionReason: FAKE_ADDRESS_REASON,
+              }),
           },
         });
 
@@ -171,17 +543,7 @@ export class HostApplicationService {
                 where: { id: userId, roles: { none: { role: { name: 'SUPER_ADMIN' } } } },
                 data: { status: 'SUSPENDED' },
               });
-              await this.prisma.hostApplication.updateMany({
-                where: {
-                  userId,
-                  status: { in: ['APPROVED', 'PENDING_REVIEW'] },
-                },
-                data: {
-                  status: 'REJECTED',
-                  rejectionReason: 'Listing removed due to account/IP security block',
-                  reviewedAt: new Date(),
-                },
-              });
+              await this.blockUserListingsForSecurity([userId]);
             }
           }
 
@@ -229,17 +591,7 @@ export class HostApplicationService {
                   where: { id: { in: userIdsToBlock }, roles: { none: { role: { name: 'SUPER_ADMIN' } } } },
                   data: { status: 'SUSPENDED' },
                 });
-                await this.prisma.hostApplication.updateMany({
-                  where: {
-                    userId: { in: userIdsToBlock },
-                    status: { in: ['APPROVED', 'PENDING_REVIEW'] },
-                  },
-                  data: {
-                    status: 'REJECTED',
-                    rejectionReason: 'Listing removed due to account/IP security block',
-                    reviewedAt: new Date(),
-                  },
-                });
+                await this.blockUserListingsForSecurity(userIdsToBlock);
               }
             }
           }
@@ -319,17 +671,30 @@ export class HostApplicationService {
 
   async getAllForAdmin() {
     await this.applyTwoHourEscalations();
-    await this.prisma.hostApplication.updateMany({
-      where: {
-        status: { in: ['APPROVED', 'PENDING_REVIEW'] },
-        user: { status: 'SUSPENDED' },
-      },
-      data: {
-        status: 'REJECTED',
-        rejectionReason: 'Listing removed due to account/IP security block',
-        reviewedAt: new Date(),
-      },
+    const suspendedUsers = await this.prisma.user.findMany({
+      where: { status: 'SUSPENDED' },
+      select: { id: true },
     });
+    if (suspendedUsers.length > 0) {
+      await this.blockUserListingsForSecurity(suspendedUsers.map((u) => u.id));
+    }
+    const activeUsersWithBlockedListings = await this.prisma.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        hostApplications: {
+          some: {
+            status: 'REJECTED',
+            rejectionReason: 'Listing removed due to account/IP security block',
+          },
+        },
+      },
+      select: { id: true },
+    });
+    if (activeUsersWithBlockedListings.length > 0) {
+      await this.moderationService.restoreUserListingsFromSecurity(
+        activeUsersWithBlockedListings.map((u) => u.id),
+      );
+    }
     const list = await this.prisma.hostApplication.findMany({
       orderBy: { createdAt: 'desc' },
     });
@@ -485,7 +850,7 @@ export class HostApplicationService {
     if (!existing) {
       throw new NotFoundException(`Host application with ID ${id} not found.`);
     }
-    if (!existing.systemStatus || !existing.subAdminStatus) {
+    if (existing.systemStatus && !existing.subAdminStatus) {
       throw new BadRequestException(
         'Both System Security Check and Sub-Admin Review must be completed before Super Admin final approval.',
       );
@@ -558,8 +923,26 @@ export class HostApplicationService {
   }
 
   async getMyListings(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, status: true },
+    });
+
+    if (user?.status === 'ACTIVE') {
+      await this.moderationService.restoreUserListingsFromSecurity([userId]);
+    } else if (user?.status === 'SUSPENDED') {
+      await this.moderationService.blockUserListingsForSecurity([userId]);
+    }
+
     const list = await this.prisma.hostApplication.findMany({
-      where: { userId },
+      where: {
+        OR: [
+          { userId },
+          ...(user?.email
+            ? [{ userId: null, applicantEmail: { equals: user.email, mode: 'insensitive' as const } }]
+            : []),
+        ],
+      },
       orderBy: { createdAt: 'desc' },
     });
     return list.map((item) => this.serializeApplication(item));
@@ -583,30 +966,46 @@ export class HostApplicationService {
     const filtered =
       search && search.trim()
         ? list.filter((item) => {
-            const q = search.trim().toLowerCase();
-            const titleMatch = (item.propertyTitle || '').toLowerCase().includes(q);
-            const descMatch = (item.propertyDescription || '').toLowerCase().includes(q);
-            const cityMatch = (item.city || '').toLowerCase().includes(q);
-            const stateMatch = (item.state || '').toLowerCase().includes(q);
-            const categoryMatch = (item.category || '').toLowerCase().includes(q);
-            const keywordMatch = Array.isArray(item.seoKeywords)
-              ? item.seoKeywords.some((kw: string) => kw.toLowerCase().includes(q))
-              : false;
-            return titleMatch || descMatch || keywordMatch || cityMatch || stateMatch || categoryMatch;
-          })
+          const q = search.trim().toLowerCase();
+          const titleMatch = (item.propertyTitle || '').toLowerCase().includes(q);
+          const descMatch = (item.propertyDescription || '').toLowerCase().includes(q);
+          const cityMatch = (item.city || '').toLowerCase().includes(q);
+          const stateMatch = (item.state || '').toLowerCase().includes(q);
+          const categoryMatch = (item.category || '').toLowerCase().includes(q);
+          const keywordMatch = Array.isArray(item.seoKeywords)
+            ? item.seoKeywords.some((kw: string) => kw.toLowerCase().includes(q))
+            : false;
+          return titleMatch || descMatch || keywordMatch || cityMatch || stateMatch || categoryMatch;
+        })
         : list;
 
-    return filtered.map((item) => this.serializePublicListing(item));
+    const controls = await this.getListingControls();
+    return filtered.map((item) => this.serializePublicListing(item, controls.instantBookEnabled));
   }
 
   async getPublicExploreById(id: string) {
     const found = await this.prisma.hostApplication.findFirst({
-      where: { id, status: 'APPROVED' },
+      where: {
+        id,
+        status: 'APPROVED',
+        OR: [{ userId: null }, { user: { status: { not: 'SUSPENDED' } } }],
+      },
+      include: {
+        user: {
+          select: {
+            firstName: true,
+            avatarUrl: true,
+            isIdentityVerified: true,
+            createdAt: true,
+          },
+        },
+      },
     });
     if (!found) {
       throw new NotFoundException('Approved listing not found.');
     }
-    return this.serializePublicListing(found);
+    const controls = await this.getListingControls();
+    return this.serializePublicListing(found, controls.instantBookEnabled);
   }
 
   async hardDeleteApplication(id: string, adminUserId: string, password: string) {
@@ -653,21 +1052,88 @@ export class HostApplicationService {
       .map((url) => url.trim());
   }
 
+  private extractPhotoTourUrls(photoTour: unknown): string[] {
+    if (!photoTour || typeof photoTour !== 'object' || Array.isArray(photoTour)) {
+      return [];
+    }
+    const urls: string[] = [];
+    for (const spacePhotos of Object.values(photoTour as Record<string, unknown>)) {
+      if (!Array.isArray(spacePhotos)) continue;
+      for (const item of spacePhotos) {
+        if (typeof item === 'string' && item.trim()) {
+          urls.push(item.trim());
+        }
+      }
+    }
+    return urls;
+  }
+
+  private sanitizePhotoTour(photoTour: Record<string, string[]>): Record<string, string[]> {
+    const sanitized: Record<string, string[]> = {};
+    for (const [spaceKey, urls] of Object.entries(photoTour)) {
+      const cleanKey = spaceKey.trim();
+      if (!cleanKey || !Array.isArray(urls)) continue;
+      sanitized[cleanKey] = urls
+        .filter((u): u is string => typeof u === 'string' && Boolean(u.trim()))
+        .map((u) => u.trim());
+    }
+    return sanitized;
+  }
+
+  private sanitizeSleepingArrangements(
+    arrangements: Record<string, SleepingRoomPayload>,
+  ): Record<string, SleepingRoomPayload> {
+    const allowedBeds = new Set<string>(ALLOWED_BED_KEYS);
+    const sanitized: Record<string, SleepingRoomPayload> = {};
+    for (const [key, room] of Object.entries(arrangements)) {
+      const roomKey = key.trim();
+      if (!roomKey || !room || typeof room !== 'object') continue;
+      const beds: Record<string, number> = {};
+      if (room.beds && typeof room.beds === 'object') {
+        for (const [bedKey, rawCount] of Object.entries(room.beds)) {
+          if (!allowedBeds.has(bedKey)) continue;
+          const count = Number(rawCount);
+          if (!Number.isInteger(count) || count < 0 || count > 20) {
+            throw new BadRequestException(`Invalid bed count for ${bedKey} in ${roomKey}.`);
+          }
+          if (count > 0) {
+            beds[bedKey] = count;
+          }
+        }
+      }
+      sanitized[roomKey] = {
+        roomId: (room.roomId || roomKey).trim(),
+        label: (room.label || roomKey).trim(),
+        ...(room.photoUrl ? { photoUrl: room.photoUrl.trim() } : {}),
+        beds,
+      };
+    }
+    return sanitized;
+  }
+
+  private sanitizeDiscounts(discounts: HostDiscountsPayload): Record<string, number> {
+    const sanitized: Record<string, number> = {};
+    for (const key of ALLOWED_DISCOUNT_KEYS) {
+      const raw = discounts[key];
+      if (raw === undefined) continue;
+      const pct = Number(raw);
+      if (!Number.isInteger(pct) || pct < 0 || pct > 90) {
+        throw new BadRequestException(`Invalid discount percentage for ${key}. Must be 0-90.`);
+      }
+      sanitized[key] = pct;
+    }
+    return sanitized;
+  }
+
   /**
-   * Updates a host's listing photos, categorized photoTour segments, and title from the Listing Editor.
+   * Updates a host's listing photos, categorized photoTour segments, sleepingArrangements, and title.
    * Runs automated image moderation whenever new/changed photos are submitted and requires re-approval
    * if an already-approved listing's photos are replaced.
    */
   async updateEditorForHost(
     id: string,
     userId: string,
-    body: {
-      title?: string;
-      photos?: Array<string | { url: string; isCover?: boolean; orderIndex?: number }>;
-      photoTour?: Record<string, string[]>;
-      category?: string;
-      placeType?: string;
-    },
+    body: UpdateHostEditorDto,
     clientIp?: string | null,
   ) {
     const existing = await this.prisma.hostApplication.findUnique({
@@ -683,29 +1149,133 @@ export class HostApplicationService {
       throw new ForbiddenException('Rejected listings cannot be edited.');
     }
 
-    let requiresReapproval = false;
-    if (Array.isArray(body.photos)) {
-      const existingUrlSet = new Set(this.extractPhotoUrls(existing.photos));
-      const nextUrls = this.extractPhotoUrls(body.photos);
-      const addedOrChangedUrls = nextUrls.filter((url) => !existingUrlSet.has(url));
+    const sanitizedPhotoTour =
+      body.photoTour !== undefined ? this.sanitizePhotoTour(body.photoTour) : undefined;
 
-      if (addedOrChangedUrls.length > 0) {
-        const outcome = await this.moderationService.evaluateListingImages(
-          id,
-          userId,
-          addedOrChangedUrls,
-          clientIp ?? null,
+    let requiresReapproval = false;
+    const existingUrlSet = new Set([
+      ...this.extractPhotoUrls(existing.photos),
+      ...this.extractPhotoTourUrls(existing.photoTour),
+    ]);
+    const nextUrls = [
+      ...(Array.isArray(body.photos) ? this.extractPhotoUrls(body.photos) : []),
+      ...(sanitizedPhotoTour !== undefined ? this.extractPhotoTourUrls(sanitizedPhotoTour) : []),
+    ];
+    const addedOrChangedUrls = Array.from(
+      new Set(nextUrls.filter((url) => !existingUrlSet.has(url))),
+    );
+
+    if (addedOrChangedUrls.length > 0) {
+      const outcome = await this.moderationService.evaluateListingImages(
+        id,
+        userId,
+        addedOrChangedUrls,
+        clientIp ?? null,
+      );
+      if (!outcome.passed) {
+        throw new BadRequestException(
+          outcome.reasons.join('; ') || 'Listing images failed moderation checks.',
         );
-        if (!outcome.passed) {
-          throw new BadRequestException(
-            outcome.reasons.join('; ') || 'Listing images failed moderation checks.',
-          );
-        }
-        if (existing.status === 'APPROVED') {
-          requiresReapproval = true;
-        }
+      }
+      if (existing.status === 'APPROVED') {
+        requiresReapproval = true;
       }
     }
+
+    const sanitizedSleeping =
+      body.sleepingArrangements !== undefined
+        ? this.sanitizeSleepingArrangements(body.sleepingArrangements)
+        : undefined;
+    const sanitizedDiscounts =
+      body.discounts !== undefined ? this.sanitizeDiscounts(body.discounts) : undefined;
+    const normalizedBookingType =
+      body.bookingType !== undefined ? this.normalizeBookingType(body.bookingType) : undefined;
+    if (normalizedBookingType && normalizedBookingType !== 'MANUAL_REVIEW') {
+      const controls = await this.getListingControls();
+      if (!controls.instantBookEnabled) {
+        throw new BadRequestException(
+          'Instant Book is currently disabled portal-wide by Super Admin.',
+        );
+      }
+    }
+    const sanitizedPreBookingMessage =
+      body.preBookingMessage !== undefined
+        ? this.sanitizePreBookingMessage(body.preBookingMessage)
+        : undefined;
+    const sanitizedPropertyDescription =
+      body.propertyDescription !== undefined
+        ? this.sanitizeTextField(body.propertyDescription, 500)
+        : undefined;
+    const sanitizedPropertyDetailsText =
+      body.propertyDetailsText !== undefined
+        ? this.sanitizeTextField(body.propertyDetailsText, 2000)
+        : undefined;
+    const sanitizedGuestAccessText =
+      body.guestAccessText !== undefined
+        ? this.sanitizeTextField(body.guestAccessText, 2000)
+        : undefined;
+    const sanitizedGuestInteractionText =
+      body.guestInteractionText !== undefined
+        ? this.sanitizeTextField(body.guestInteractionText, 2000)
+        : undefined;
+    const sanitizedOtherDetailsText =
+      body.otherDetailsText !== undefined
+        ? this.sanitizeTextField(body.otherDetailsText, 2000)
+        : undefined;
+    const sanitizedAmenityIds =
+      body.amenityIds !== undefined ? this.sanitizeAmenityIds(body.amenityIds) : undefined;
+    const sanitizedAccessibilityFeatures =
+      body.accessibilityFeatures !== undefined
+        ? this.sanitizeAccessibilityFeatures(body.accessibilityFeatures)
+        : undefined;
+    const sanitizedPublicAddressParts =
+      body.publicAddressParts !== undefined
+        ? this.sanitizePublicAddressParts(body.publicAddressParts as Record<string, unknown>)
+        : undefined;
+    const sanitizedNeighbourhoodDescription =
+      body.neighbourhoodDescription !== undefined
+        ? this.sanitizeTextField(body.neighbourhoodDescription, 2000)
+        : undefined;
+    const sanitizedGettingAroundText =
+      body.gettingAroundText !== undefined
+        ? this.sanitizeTextField(body.gettingAroundText, 2000)
+        : undefined;
+    const sanitizedScenicViews =
+      body.scenicViews !== undefined ? this.sanitizeScenicViews(body.scenicViews) : undefined;
+    const sanitizedHouseRules =
+      body.houseRules !== undefined
+        ? this.sanitizeHouseRules(body.houseRules as Record<string, unknown>)
+        : undefined;
+    const sanitizedSafetyDisclosures =
+      body.safetyDisclosures !== undefined
+        ? this.sanitizeSafetyDisclosures(body.safetyDisclosures as Record<string, unknown>)
+        : undefined;
+
+    const nextTotalFloors =
+      body.totalFloors !== undefined ? body.totalFloors : existing.totalFloors ?? null;
+    const nextListingFloor =
+      body.listingFloor !== undefined ? body.listingFloor : existing.listingFloor ?? null;
+    if (
+      nextTotalFloors !== null &&
+      nextListingFloor !== null &&
+      nextListingFloor > nextTotalFloors
+    ) {
+      throw new BadRequestException(
+        `Listing floor (${nextListingFloor}) cannot exceed total floors (${nextTotalFloors}).`,
+      );
+    }
+
+    const nextMinNights = body.minNights ?? existing.minNights ?? 1;
+    const nextMaxNights = body.maxNights ?? existing.maxNights ?? 365;
+    if (nextMinNights > nextMaxNights) {
+      throw new BadRequestException(
+        `Minimum nights (${nextMinNights}) cannot exceed maximum nights (${nextMaxNights}).`,
+      );
+    }
+    const sanitizedCustomMinNightsByDay =
+      body.customMinNightsByDay !== undefined
+        ? this.sanitizeCustomMinNightsByDay(body.customMinNightsByDay, nextMaxNights)
+        : undefined;
 
     const updated = await this.prisma.hostApplication.update({
       where: { id },
@@ -713,12 +1283,132 @@ export class HostApplicationService {
         ...(body.title !== undefined && body.title.trim()
           ? { propertyTitle: body.title.trim().slice(0, 100) }
           : {}),
-        ...(Array.isArray(body.photos) ? { photos: body.photos } : {}),
+        ...(Array.isArray(body.photos) ? { photos: this.normalizePhotos(body.photos) } : {}),
+        ...(sanitizedPhotoTour !== undefined
+          ? { photoTour: sanitizedPhotoTour as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(sanitizedSleeping !== undefined
+          ? { sleepingArrangements: sanitizedSleeping as unknown as Prisma.InputJsonValue }
+          : {}),
         ...(body.category !== undefined && body.category.trim()
           ? { category: body.category.trim() }
           : {}),
         ...(body.placeType !== undefined && body.placeType.trim()
           ? { placeType: body.placeType.trim() }
+          : {}),
+        ...(body.basePricePaise !== undefined
+          ? { basePricePaise: BigInt(Math.round(body.basePricePaise)) }
+          : {}),
+        ...(body.hasWeekendSurcharge !== undefined
+          ? { hasWeekendSurcharge: Boolean(body.hasWeekendSurcharge) }
+          : {}),
+        ...(body.weekendSurchargeRate !== undefined
+          ? { weekendSurchargeRate: Math.round(body.weekendSurchargeRate) }
+          : {}),
+        ...(sanitizedDiscounts !== undefined
+          ? { discounts: sanitizedDiscounts as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(normalizedBookingType !== undefined ? { bookingType: normalizedBookingType } : {}),
+        ...(sanitizedPreBookingMessage !== undefined
+          ? { preBookingMessage: sanitizedPreBookingMessage }
+          : {}),
+        ...(body.minNights !== undefined ? { minNights: body.minNights } : {}),
+        ...(body.maxNights !== undefined ? { maxNights: body.maxNights } : {}),
+        ...(body.allowLongerStays !== undefined
+          ? { allowLongerStays: Boolean(body.allowLongerStays) }
+          : {}),
+        ...(body.advanceNotice !== undefined ? { advanceNotice: body.advanceNotice } : {}),
+        ...(body.allowSameDayRequests !== undefined
+          ? { allowSameDayRequests: Boolean(body.allowSameDayRequests) }
+          : {}),
+        ...(body.sameDayCutoffTime !== undefined
+          ? { sameDayCutoffTime: body.sameDayCutoffTime }
+          : {}),
+        ...(sanitizedCustomMinNightsByDay !== undefined
+          ? {
+              customMinNightsByDay:
+                sanitizedCustomMinNightsByDay as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+        ...(body.guestCapacity !== undefined ? { guestCapacity: body.guestCapacity } : {}),
+        ...(sanitizedPropertyDescription !== undefined
+          ? { propertyDescription: sanitizedPropertyDescription }
+          : {}),
+        ...(sanitizedPropertyDetailsText !== undefined
+          ? { propertyDetailsText: sanitizedPropertyDetailsText }
+          : {}),
+        ...(sanitizedGuestAccessText !== undefined
+          ? { guestAccessText: sanitizedGuestAccessText }
+          : {}),
+        ...(sanitizedGuestInteractionText !== undefined
+          ? { guestInteractionText: sanitizedGuestInteractionText }
+          : {}),
+        ...(sanitizedOtherDetailsText !== undefined
+          ? { otherDetailsText: sanitizedOtherDetailsText }
+          : {}),
+        ...(sanitizedAmenityIds !== undefined
+          ? { amenityIds: sanitizedAmenityIds as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(sanitizedAccessibilityFeatures !== undefined
+          ? {
+              accessibilityFeatures:
+                sanitizedAccessibilityFeatures as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+        ...(sanitizedPublicAddressParts !== undefined
+          ? {
+              publicAddressParts:
+                sanitizedPublicAddressParts as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+        ...(body.formattedAddress !== undefined && body.formattedAddress.trim()
+          ? { formattedAddress: body.formattedAddress.replace(/<[^>]*>/g, '').trim().slice(0, 500) }
+          : {}),
+        ...(body.city !== undefined && body.city.trim()
+          ? { city: body.city.replace(/<[^>]*>/g, '').trim().slice(0, 100) }
+          : {}),
+        ...(body.state !== undefined && body.state.trim()
+          ? { state: body.state.replace(/<[^>]*>/g, '').trim().slice(0, 100) }
+          : {}),
+        ...(body.postalCode !== undefined
+          ? { postalCode: body.postalCode.replace(/<[^>]*>/g, '').trim().slice(0, 20) || null }
+          : {}),
+        ...(body.latitude !== undefined ? { latitude: body.latitude } : {}),
+        ...(body.longitude !== undefined ? { longitude: body.longitude } : {}),
+        ...(body.isPreciseLocation !== undefined
+          ? { isPreciseLocation: Boolean(body.isPreciseLocation) }
+          : {}),
+        ...(sanitizedNeighbourhoodDescription !== undefined
+          ? { neighbourhoodDescription: sanitizedNeighbourhoodDescription }
+          : {}),
+        ...(sanitizedGettingAroundText !== undefined
+          ? { gettingAroundText: sanitizedGettingAroundText }
+          : {}),
+        ...(sanitizedScenicViews !== undefined
+          ? { scenicViews: sanitizedScenicViews as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(sanitizedHouseRules !== undefined
+          ? { houseRules: sanitizedHouseRules as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(body.totalFloors !== undefined ? { totalFloors: body.totalFloors } : {}),
+        ...(body.listingFloor !== undefined ? { listingFloor: body.listingFloor } : {}),
+        ...(body.yearBuilt !== undefined ? { yearBuilt: body.yearBuilt } : {}),
+        ...(body.propertySize !== undefined ? { propertySize: body.propertySize } : {}),
+        ...(body.sizeUnit !== undefined ? { sizeUnit: body.sizeUnit } : {}),
+        ...(sanitizedSafetyDisclosures !== undefined
+          ? {
+              safetyDisclosures:
+                sanitizedSafetyDisclosures as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+        ...(body.shortTermCancellationPolicy !== undefined
+          ? { shortTermCancellationPolicy: body.shortTermCancellationPolicy }
+          : {}),
+        ...(body.longTermCancellationPolicy !== undefined
+          ? { longTermCancellationPolicy: body.longTermCancellationPolicy }
+          : {}),
+        ...(body.nonRefundableOption !== undefined
+          ? { nonRefundableOption: Boolean(body.nonRefundableOption) }
           : {}),
         ...(requiresReapproval
           ? { status: 'PENDING_REVIEW', moderationTier: 2 }

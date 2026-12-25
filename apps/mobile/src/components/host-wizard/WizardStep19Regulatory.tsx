@@ -16,6 +16,8 @@ interface WizardStep19RegulatoryProps {
   setApplicantEmail: (val: string) => void;
   applicantPhone: string;
   setApplicantPhone: (val: string) => void;
+  alternatePhone: string;
+  setAlternatePhone: (val: string) => void;
 }
 
 export const WizardStep19Regulatory: React.FC<WizardStep19RegulatoryProps> = ({
@@ -29,6 +31,8 @@ export const WizardStep19Regulatory: React.FC<WizardStep19RegulatoryProps> = ({
   setApplicantEmail,
   applicantPhone,
   setApplicantPhone,
+  alternatePhone,
+  setAlternatePhone,
 }) => {
   const [selectedCountry, setSelectedCountry] = useState<CountryOption>(DEFAULT_COUNTRY);
   const [showCountryPicker, setShowCountryPicker] = useState(false);
@@ -169,14 +173,46 @@ export const WizardStep19Regulatory: React.FC<WizardStep19RegulatoryProps> = ({
         </Text>
         <TextInput
           style={{ flex: 1, fontSize: 14, color: COLORS.textPrimary }}
-          placeholder="9876543210"
+          placeholder="Primary phone (10 digits)"
           value={applicantPhone}
-          onChangeText={(v) => setApplicantPhone(v.replace(/\D/g, '').slice(0, 15))}
+          onChangeText={(v) => setApplicantPhone(v.replace(/\D/g, '').slice(0, 10))}
           keyboardType="number-pad"
-          maxLength={15}
+          maxLength={10}
           placeholderTextColor={COLORS.textMuted}
         />
       </View>
+
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          borderWidth: 1,
+          borderColor: COLORS.border,
+          borderRadius: 12,
+          paddingHorizontal: 14,
+          minHeight: 48,
+          marginTop: 10,
+        }}
+      >
+        <Text style={{ fontSize: 14, color: COLORS.textMuted, marginRight: 8 }}>
+          {selectedCountry.dialCode}
+        </Text>
+        <TextInput
+          style={{ flex: 1, fontSize: 14, color: COLORS.textPrimary }}
+          placeholder="Alternate phone (10 digits, different)"
+          value={alternatePhone}
+          onChangeText={(v) => setAlternatePhone(v.replace(/\D/g, '').slice(0, 10))}
+          keyboardType="number-pad"
+          maxLength={10}
+          placeholderTextColor={COLORS.textMuted}
+        />
+      </View>
+      {alternatePhone.length === 10 &&
+        alternatePhone === applicantPhone.replace(/\D/g, '') && (
+          <Text style={{ fontSize: 12, color: '#DC2626', marginTop: 4 }}>
+            Alternate phone must be different from primary phone.
+          </Text>
+        )}
 
       <CountryPickerModal
         visible={showCountryPicker}

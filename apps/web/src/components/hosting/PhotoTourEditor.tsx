@@ -2,19 +2,20 @@
 
 import React, { useState, useRef } from 'react';
 import { Plus, Images, Upload, X, Check, ArrowLeft, Loader2, GripVertical, Trash2 } from 'lucide-react';
-import { uploadMediaImages } from '@/lib/media-upload';
+import { PartialMediaUploadError, uploadMediaImages } from '@/lib/media-upload';
+import { SessionExpiredError } from '@/lib/auth-session';
+import { showAppAlert } from '@/components/common/AppDialogProvider';
 import { ALL_SPACE_OPTIONS, getSpaceLabel } from './photo-tour-presets';
+import { resolveWebMediaUrl, SafeImage } from '@/components/common/SafeImage';
 
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/api\/v1\/?$/, '');
-const resolvePhotoUrl = (url: unknown) => {
-  const str = typeof url === 'string' ? url : (url as any)?.url || '';
-  return str.startsWith('/') ? `${API_ORIGIN}${str}` : str;
-};
+const resolvePhotoUrl = (url: unknown) => resolveWebMediaUrl(url);
 
 interface PhotoTourEditorProps {
   allPhotos: string[];
   photoTour: Record<string, string[]>;
   activeSpaces: string[];
+  allowUpload?: boolean;
+  listingStatus?: string;
   onUpdate: (nextPhotos: string[], nextTour: Record<string, string[]>, nextSpaces: string[]) => void;
 }
 
@@ -22,6 +23,8 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
   allPhotos,
   photoTour,
   activeSpaces,
+  allowUpload = true,
+  listingStatus = '',
   onUpdate,
 }) => {
   const [selectedSpace, setSelectedSpace] = useState<string | null>(null);
@@ -76,7 +79,32 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
         onUpdate(nextPhotos, nextTour, activeSpaces);
       }
     } catch (err: any) {
-      alert(err?.message || 'Failed to upload photo.');
+      if (err instanceof PartialMediaUploadError && err.uploadedItems.length > 0) {
+        const uploadedUrls = err.uploadedItems.map((item) => item.url).filter(Boolean);
+        if (uploadedUrls.length > 0) {
+          const nextPhotos = Array.from(new Set([...allPhotos, ...uploadedUrls]));
+          const nextTour = { ...photoTour };
+          if (targetSpace && targetSpace !== 'additional') {
+            nextTour[targetSpace] = Array.from(
+              new Set([...(nextTour[targetSpace] || []), ...uploadedUrls]),
+            );
+          }
+          onUpdate(nextPhotos, nextTour, activeSpaces);
+        }
+      }
+      if (err instanceof SessionExpiredError) {
+        await showAppAlert({
+          variant: 'session_expired',
+          title: 'Session expired',
+          message: err.message,
+        });
+      } else {
+        await showAppAlert({
+          variant: 'error',
+          title: 'Photo upload failed',
+          message: err?.message || 'Failed to upload photo.',
+        });
+      }
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -90,6 +118,11 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
       nextTour[key] = (list || []).filter((p) => p !== url);
     });
     onUpdate(nextPhotos, nextTour, activeSpaces);
+  };
+
+  const setAsCover = (url: string) => {
+    const nextPhotos = [url, ...allPhotos.filter((p) => p !== url)];
+    onUpdate(nextPhotos, photoTour, activeSpaces);
   };
 
   const toggleSpace = (spaceId: string) => {
@@ -146,24 +179,28 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                 Delete section
               </button>
             )}
-            <button
-              type="button"
-              disabled={isUploading}
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-              Add photos
-            </button>
+            {allowUpload && (
+              <button
+                type="button"
+                disabled={isUploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                Add photos
+              </button>
+            )}
           </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={(e) => handleUploadFiles(e.target.files, selectedSpace)}
-          />
+          {allowUpload && (
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => handleUploadFiles(e.target.files, selectedSpace)}
+            />
+          )}
         </div>
 
         {spacePhotos.length === 0 ? (
@@ -171,22 +208,31 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
             <p className="text-sm text-neutral-600 mb-3">
               No photos in {getSpaceLabel(selectedSpace)} yet.
             </p>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2 rounded-xl border border-neutral-300 text-sm font-medium text-neutral-800 hover:bg-neutral-50 cursor-pointer"
-            >
-              Upload photos
-            </button>
+            {allowUpload && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="px-4 py-2 rounded-xl border border-neutral-300 text-sm font-medium text-neutral-800 hover:bg-neutral-50 cursor-pointer"
+              >
+                Upload photos
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            {spacePhotos.map((url) => (
+            {spacePhotos.map((url) => {
+              const isCover = allPhotos[0] === url;
+              return (
               <div
                 key={url}
                 className="group relative aspect-square rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-100"
               >
-                <img src={resolvePhotoUrl(url)} alt={getSpaceLabel(selectedSpace)} className="w-full h-full object-cover" />
+                <SafeImage src={resolvePhotoUrl(url)} alt={getSpaceLabel(selectedSpace)} className="w-full h-full object-cover" />
+                {isCover && (
+                  <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-neutral-900 text-white text-[11px] font-semibold">
+                    Cover
+                  </span>
+                )}
                 <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-between gap-2">
                   <select
                     value={selectedSpace}
@@ -200,18 +246,34 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                       </option>
                     ))}
                   </select>
-                  <button
-                    type="button"
-                    onClick={() => deletePhoto(url)}
-                    title="Delete photo"
-                    aria-label="Delete photo"
-                    className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {!isCover && (
+                      <button
+                        type="button"
+                        onClick={() => setAsCover(url)}
+                        className="px-2 py-1 rounded-lg bg-white text-neutral-900 text-[11px] font-semibold hover:bg-neutral-100 cursor-pointer"
+                      >
+                        Set cover
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        selectedSpace !== 'additional'
+                          ? movePhotoToSpace(url, selectedSpace, 'additional')
+                          : deletePhoto(url)
+                      }
+                      title={selectedSpace !== 'additional' ? 'Unassign from space' : 'Delete photo'}
+                      aria-label={selectedSpace !== 'additional' ? 'Unassign from space' : 'Delete photo'}
+                      className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -229,7 +291,7 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                   className="group relative aspect-square rounded-xl overflow-hidden border border-neutral-200 hover:border-neutral-900 transition-all cursor-pointer"
                   title={`Add to ${getSpaceLabel(selectedSpace)}`}
                 >
-                  <img src={resolvePhotoUrl(url)} alt="Unassigned" className="w-full h-full object-cover" />
+                  <SafeImage src={resolvePhotoUrl(url)} alt="Unassigned" className="w-full h-full object-cover" />
                   <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <span className="px-2 py-1 rounded-full bg-white text-neutral-900 text-xs font-semibold">
                       + Add
@@ -246,6 +308,11 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
 
   return (
     <div className="space-y-6">
+      {!allowUpload && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+          New photo uploads are locked on {listingStatus ? listingStatus.toLowerCase() : 'approved'} listings. You can still organize existing photos across spaces.
+        </div>
+      )}
       {/* Header matching Reference Image 1 */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -285,6 +352,9 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
           return (
             <div
               key={spaceId}
+              role="button"
+              tabIndex={0}
+              aria-label={`Open ${getSpaceLabel(spaceId)}`}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragOverSpace(spaceId);
@@ -299,7 +369,13 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                 }
               }}
               onClick={() => setSelectedSpace(spaceId)}
-              className={`group cursor-pointer rounded-2xl transition-all ${
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedSpace(spaceId);
+                }
+              }}
+              className={`group cursor-pointer rounded-2xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 ${
                 isOver ? 'ring-2 ring-neutral-900 scale-[1.02]' : ''
               }`}
             >
@@ -307,19 +383,20 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                 {spaceId !== 'additional' && (
                   <button
                     type="button"
+                    onKeyDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleSpace(spaceId);
                     }}
                     title={`Delete ${getSpaceLabel(spaceId)}`}
                     aria-label={`Delete ${getSpaceLabel(spaceId)}`}
-                    className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-white/90 hover:bg-rose-50 text-neutral-700 hover:text-rose-600 shadow-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                    className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-white/90 hover:bg-rose-50 text-neutral-700 hover:text-rose-600 shadow-xs opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
                 {cover ? (
-                  <img
+                  <SafeImage
                     src={resolvePhotoUrl(cover)}
                     alt={getSpaceLabel(spaceId)}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -360,7 +437,7 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
                 }}
                 className="relative w-20 h-20 rounded-xl overflow-hidden border border-neutral-200 cursor-grab active:cursor-grabbing hover:border-neutral-900 transition-colors"
               >
-                <img src={resolvePhotoUrl(url)} alt="Draggable" className="w-full h-full object-cover" />
+                <SafeImage src={resolvePhotoUrl(url)} alt="Draggable" className="w-full h-full object-cover" />
                 <div className="absolute top-1 left-1 bg-black/50 text-white rounded p-0.5">
                   <GripVertical className="w-3 h-3" />
                 </div>
@@ -439,16 +516,18 @@ export const PhotoTourEditor: React.FC<PhotoTourEditorProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 overflow-y-auto pr-1">
               {allPhotos.map((url) => (
                 <div key={url} className="group relative aspect-square rounded-xl overflow-hidden border border-neutral-200">
-                  <img src={resolvePhotoUrl(url)} alt="Listing photo" className="w-full h-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => deletePhoto(url)}
-                    title="Delete photo"
-                    aria-label="Delete photo"
-                    className="absolute top-2 right-2 p-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <SafeImage src={resolvePhotoUrl(url)} alt="Listing photo" className="w-full h-full object-cover" />
+                  {allowUpload && (
+                    <button
+                      type="button"
+                      onClick={() => deletePhoto(url)}
+                      title="Delete photo"
+                      aria-label="Delete photo"
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

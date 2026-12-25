@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import '../styles/globals.css';
 import { SessionBootstrap } from '@/components/common/SessionBootstrap';
+import { AppDialogProvider } from '@/components/common/AppDialogProvider';
 
 export const metadata: Metadata = {
   title: 'Experience Stays — Premium Accommodation & Stay Management',
@@ -29,10 +30,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full">
-      <body className="h-full flex flex-col font-sans text-neutral-900 bg-white antialiased">
-        <SessionBootstrap />
-        {children}
+    <html lang="en" className="min-h-full">
+      <body className="min-h-full flex flex-col font-sans text-neutral-900 bg-white antialiased overflow-x-clip">
+        <AppDialogProvider>
+          <SessionBootstrap />
+          {children}
+        </AppDialogProvider>
       </body>
     </html>
   );

@@ -1,0 +1,6 @@
+ALTER TABLE "host_applications"
+  ADD COLUMN IF NOT EXISTS "total_floors" INTEGER,
+  ADD COLUMN IF NOT EXISTS "listing_floor" INTEGER,
+  ADD COLUMN IF NOT EXISTS "year_built" INTEGER,
+  ADD COLUMN IF NOT EXISTS "property_size" INTEGER,
+  ADD COLUMN IF NOT EXISTS "size_unit" VARCHAR(10);

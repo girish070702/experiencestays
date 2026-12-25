@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Search, MapPin, Sparkles, RefreshCw } from 'lucide-react';
 import { PublicExploreListing, PublicListingDetailModal } from './PublicListingDetailModal';
+import { resolveListingCoverUrl, SafeImage } from '@/components/common/SafeImage';
 
 const CATEGORIES = ['All', 'House', 'Apartment', 'Villa', 'Cabin', 'Hotel', 'Tent', 'Farm'];
 
@@ -46,7 +47,7 @@ export const ExploreStaysSection: React.FC = () => {
   }, [fetchListings]);
 
   return (
-    <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-8 flex-1">
+    <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-8">
       {/* Search & Category Filter Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200">
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -118,7 +119,7 @@ export const ExploreStaysSection: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pt-8">
           {listings.map((item) => {
-            const cover = item.photos?.find((p) => p.isCover)?.url || item.photos?.[0]?.url;
+            const cover = resolveListingCoverUrl(item.photos, item.photoTour);
             const priceRupees = Math.round(item.basePriceRupees || (item.basePricePaise || 0) / 100);
             return (
               <Link
@@ -130,7 +131,7 @@ export const ExploreStaysSection: React.FC = () => {
               >
                 <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200/80">
                   {cover ? (
-                    <img
+                    <SafeImage
                       src={cover}
                       alt={item.propertyTitle}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
